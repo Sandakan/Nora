@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Nora Dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "options": {
+        "env": {
+          "V8_INSPECTOR_PORT": "5858",
+          "REMOTE_DEBUGGING_PORT": "9222"
+        }
+      },
+      "problemMatcher": {
+        "owner": "electron-vite",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "build:engine:debug|electron-vite dev|dev server running",
+          "endsPattern": "http://localhost:5173|Local:\\s+http://"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    }
+  ]
+}

@@ -22,8 +22,11 @@ const manageArtistsOfParsedSong = async (
 
   if (songArtists && songArtists.length > 0) {
     const isSingleArtist = songArtists.length === 1;
+    const linkedArtistIds = new Set<number>();
+
     for (const songArtist of songArtists) {
       const newArtistName = songArtist.trim();
+      if (!newArtistName) continue;
 
       const availableArtist = await getArtistWithName(newArtistName, trx);
 
@@ -32,8 +35,11 @@ const manageArtistsOfParsedSong = async (
           availableArtist.mbid = mbid;
           await updateArtistMbid(availableArtist.id, mbid, trx);
         }
-        await linkSongToArtist(availableArtist.id, songId, trx);
-        relevantArtists.push(availableArtist);
+        if (!linkedArtistIds.has(availableArtist.id)) {
+          linkedArtistIds.add(availableArtist.id);
+          await linkSongToArtist(availableArtist.id, songId, trx);
+          relevantArtists.push(availableArtist);
+        }
       } else {
         const artist = await createArtist(
           { name: newArtistName, mbid: isSingleArtist ? mbid : undefined },
@@ -43,6 +49,7 @@ const manageArtistsOfParsedSong = async (
         await linkArtworksToArtist([{ artistId: artist.id, artworkId: artworkId }], trx);
         await linkSongToArtist(artist.id, songId, trx);
 
+        linkedArtistIds.add(artist.id);
         relevantArtists.push(artist);
         newArtists.push(artist);
       }

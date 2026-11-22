@@ -324,6 +324,10 @@ if (process.platform === 'win32') {
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling');
 
+if (IS_DEVELOPMENT && process.env.REMOTE_DEBUGGING_PORT) {
+  app.commandLine.appendSwitch('remote-debugging-port', process.env.REMOTE_DEBUGGING_PORT);
+}
+
 let hideWindowOnClose = false;
 let isAppQuitting = false;
 
