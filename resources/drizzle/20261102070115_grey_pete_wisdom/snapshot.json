@@ -1,0 +1,32 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "48112555-c061-46c7-9daf-0d041611d577",
+  "prevIds": ["7b620427-93f9-4fae-a0ef-f1a96fcda70f"],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "user_settings", "lastfm_session_key"],
+      "writes": [
+        "s|colprop|public.user_settings.lastfm_session_key.type",
+        "s|colprop|public.user_settings.lastfm_session_key.default"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public",
+        "n|col|public.user_settings.lastfm_session_key"
+      ],
+      "sqlHash": "e856a70a216f6527"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"lastfm_session_key\"]",
+      "set": {
+        "type": "text"
+      }
+    }
+  ]
+}

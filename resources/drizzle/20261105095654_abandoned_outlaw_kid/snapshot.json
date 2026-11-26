@@ -1,0 +1,2785 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c2e1191e-f3d1-4b45-913a-abbb2c85b914",
+  "prevIds": ["48112555-c061-46c7-9daf-0d041611d577"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "albums_lastfm_tags"],
+      "writes": [
+        "s|tbl|public.albums_lastfm_tags",
+        "n|tbl|public.albums_lastfm_tags",
+        "e|tbl|public.albums_lastfm_tags",
+        "n|rel|public.albums_lastfm_tags",
+        "n|type|public.albums_lastfm_tags",
+        "n|rel|public.albums_lastfm_tags_album_id_tag_id_pk"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "artist_similarities"],
+      "writes": [
+        "s|tbl|public.artist_similarities",
+        "n|tbl|public.artist_similarities",
+        "e|tbl|public.artist_similarities",
+        "n|rel|public.artist_similarities",
+        "n|type|public.artist_similarities",
+        "n|rel|public.artist_similarities_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "artists_lastfm_tags"],
+      "writes": [
+        "s|tbl|public.artists_lastfm_tags",
+        "n|tbl|public.artists_lastfm_tags",
+        "e|tbl|public.artists_lastfm_tags",
+        "n|rel|public.artists_lastfm_tags",
+        "n|type|public.artists_lastfm_tags",
+        "n|rel|public.artists_lastfm_tags_artist_id_tag_id_pk"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "lastfm_tags"],
+      "writes": [
+        "s|tbl|public.lastfm_tags",
+        "n|tbl|public.lastfm_tags",
+        "e|tbl|public.lastfm_tags",
+        "n|rel|public.lastfm_tags",
+        "n|type|public.lastfm_tags",
+        "n|rel|public.lastfm_tags_pkey",
+        "n|rel|public.lastfm_tags_name_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "song_audio_features"],
+      "writes": [
+        "s|tbl|public.song_audio_features",
+        "n|tbl|public.song_audio_features",
+        "e|tbl|public.song_audio_features",
+        "n|rel|public.song_audio_features",
+        "n|type|public.song_audio_features",
+        "n|rel|public.song_audio_features_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "song_similarities"],
+      "writes": [
+        "s|tbl|public.song_similarities",
+        "n|tbl|public.song_similarities",
+        "e|tbl|public.song_similarities",
+        "n|rel|public.song_similarities",
+        "n|type|public.song_similarities",
+        "n|rel|public.song_similarities_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "songs_lastfm_tags"],
+      "writes": [
+        "s|tbl|public.songs_lastfm_tags",
+        "n|tbl|public.songs_lastfm_tags",
+        "e|tbl|public.songs_lastfm_tags",
+        "n|rel|public.songs_lastfm_tags",
+        "n|type|public.songs_lastfm_tags",
+        "n|rel|public.songs_lastfm_tags_song_id_tag_id_pk"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "albums", "mbid"],
+      "writes": [
+        "s|col|public.albums.mbid",
+        "n|col|public.albums.mbid",
+        "e|col|public.albums.mbid"
+      ],
+      "reads": ["n|tbl|public.albums", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "artists", "mbid"],
+      "writes": [
+        "s|col|public.artists.mbid",
+        "n|col|public.artists.mbid",
+        "e|col|public.artists.mbid"
+      ],
+      "reads": ["n|tbl|public.artists", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "play_events", "chosen_by_user"],
+      "writes": [
+        "s|col|public.play_events.chosen_by_user",
+        "n|col|public.play_events.chosen_by_user",
+        "e|col|public.play_events.chosen_by_user"
+      ],
+      "reads": ["n|tbl|public.play_events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "mbid"],
+      "writes": ["s|col|public.songs.mbid", "n|col|public.songs.mbid", "e|col|public.songs.mbid"],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "bpm"],
+      "writes": ["s|col|public.songs.bpm", "n|col|public.songs.bpm", "e|col|public.songs.bpm"],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "initial_key"],
+      "writes": [
+        "s|col|public.songs.initial_key",
+        "n|col|public.songs.initial_key",
+        "e|col|public.songs.initial_key"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "replay_gain_track_gain"],
+      "writes": [
+        "s|col|public.songs.replay_gain_track_gain",
+        "n|col|public.songs.replay_gain_track_gain",
+        "e|col|public.songs.replay_gain_track_gain"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "replay_gain_track_peak"],
+      "writes": [
+        "s|col|public.songs.replay_gain_track_peak",
+        "n|col|public.songs.replay_gain_track_peak",
+        "e|col|public.songs.replay_gain_track_peak"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "grouping"],
+      "writes": [
+        "s|col|public.songs.grouping",
+        "n|col|public.songs.grouping",
+        "e|col|public.songs.grouping"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "publisher"],
+      "writes": [
+        "s|col|public.songs.publisher",
+        "n|col|public.songs.publisher",
+        "e|col|public.songs.publisher"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "is_compilation"],
+      "writes": [
+        "s|col|public.songs.is_compilation",
+        "n|col|public.songs.is_compilation",
+        "e|col|public.songs.is_compilation"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "bits_per_sample"],
+      "writes": [
+        "s|col|public.songs.bits_per_sample",
+        "n|col|public.songs.bits_per_sample",
+        "e|col|public.songs.bits_per_sample"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "isrc"],
+      "writes": ["s|col|public.songs.isrc", "n|col|public.songs.isrc", "e|col|public.songs.isrc"],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "user_settings", "enable_smart_auto_play"],
+      "writes": [
+        "s|col|public.user_settings.enable_smart_auto_play",
+        "n|col|public.user_settings.enable_smart_auto_play",
+        "e|col|public.user_settings.enable_smart_auto_play"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "play_events", "playback_percentage"],
+      "writes": [
+        "s|colprop|public.play_events.playback_percentage.type",
+        "s|colprop|public.play_events.playback_percentage.default"
+      ],
+      "reads": [
+        "n|tbl|public.play_events",
+        "n|sch|public",
+        "n|col|public.play_events.playback_percentage"
+      ],
+      "sqlHash": "0e5dc5deed8112d2"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "albums", "idx_albums_mbid"],
+      "writes": [
+        "s|idx|public.idx_albums_mbid",
+        "n|idx|public.idx_albums_mbid",
+        "e|idx|public.idx_albums_mbid",
+        "n|rel|public.idx_albums_mbid"
+      ],
+      "reads": ["n|tbl|public.albums", "n|sch|public", "n|col|public.albums.mbid"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "albums_lastfm_tags",
+        "idx_albums_lastfm_tags_album_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_albums_lastfm_tags_album_id",
+        "n|idx|public.idx_albums_lastfm_tags_album_id",
+        "e|idx|public.idx_albums_lastfm_tags_album_id",
+        "n|rel|public.idx_albums_lastfm_tags_album_id"
+      ],
+      "reads": [
+        "n|tbl|public.albums_lastfm_tags",
+        "n|sch|public",
+        "n|col|public.albums_lastfm_tags.album_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "albums_lastfm_tags", "idx_albums_lastfm_tags_tag_id"],
+      "writes": [
+        "s|idx|public.idx_albums_lastfm_tags_tag_id",
+        "n|idx|public.idx_albums_lastfm_tags_tag_id",
+        "e|idx|public.idx_albums_lastfm_tags_tag_id",
+        "n|rel|public.idx_albums_lastfm_tags_tag_id"
+      ],
+      "reads": [
+        "n|tbl|public.albums_lastfm_tags",
+        "n|sch|public",
+        "n|col|public.albums_lastfm_tags.tag_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artist_similarities",
+        "idx_artist_similarities_source"
+      ],
+      "writes": [
+        "s|idx|public.idx_artist_similarities_source",
+        "n|idx|public.idx_artist_similarities_source",
+        "e|idx|public.idx_artist_similarities_source",
+        "n|rel|public.idx_artist_similarities_source"
+      ],
+      "reads": [
+        "n|tbl|public.artist_similarities",
+        "n|sch|public",
+        "n|col|public.artist_similarities.source_artist_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artist_similarities",
+        "idx_artist_similarities_target"
+      ],
+      "writes": [
+        "s|idx|public.idx_artist_similarities_target",
+        "n|idx|public.idx_artist_similarities_target",
+        "e|idx|public.idx_artist_similarities_target",
+        "n|rel|public.idx_artist_similarities_target"
+      ],
+      "reads": [
+        "n|tbl|public.artist_similarities",
+        "n|sch|public",
+        "n|col|public.artist_similarities.target_artist_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artist_similarities",
+        "idx_artist_similarities_target_mbid"
+      ],
+      "writes": [
+        "s|idx|public.idx_artist_similarities_target_mbid",
+        "n|idx|public.idx_artist_similarities_target_mbid",
+        "e|idx|public.idx_artist_similarities_target_mbid",
+        "n|rel|public.idx_artist_similarities_target_mbid"
+      ],
+      "reads": [
+        "n|tbl|public.artist_similarities",
+        "n|sch|public",
+        "n|col|public.artist_similarities.target_mbid"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artist_similarities",
+        "idx_artist_similarities_target_name_ci"
+      ],
+      "writes": [
+        "s|idx|public.idx_artist_similarities_target_name_ci",
+        "n|idx|public.idx_artist_similarities_target_name_ci",
+        "e|idx|public.idx_artist_similarities_target_name_ci",
+        "n|rel|public.idx_artist_similarities_target_name_ci"
+      ],
+      "reads": [
+        "n|tbl|public.artist_similarities",
+        "n|sch|public",
+        "n|col|public.artist_similarities.target_artist_name_ci"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artist_similarities",
+        "idx_artist_similarities_match_score"
+      ],
+      "writes": [
+        "s|idx|public.idx_artist_similarities_match_score",
+        "n|idx|public.idx_artist_similarities_match_score",
+        "e|idx|public.idx_artist_similarities_match_score",
+        "n|rel|public.idx_artist_similarities_match_score"
+      ],
+      "reads": [
+        "n|tbl|public.artist_similarities",
+        "n|sch|public",
+        "n|col|public.artist_similarities.match_score"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "artists", "idx_artists_mbid"],
+      "writes": [
+        "s|idx|public.idx_artists_mbid",
+        "n|idx|public.idx_artists_mbid",
+        "e|idx|public.idx_artists_mbid",
+        "n|rel|public.idx_artists_mbid"
+      ],
+      "reads": ["n|tbl|public.artists", "n|sch|public", "n|col|public.artists.mbid"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artists_lastfm_tags",
+        "idx_artists_lastfm_tags_artist_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_artists_lastfm_tags_artist_id",
+        "n|idx|public.idx_artists_lastfm_tags_artist_id",
+        "e|idx|public.idx_artists_lastfm_tags_artist_id",
+        "n|rel|public.idx_artists_lastfm_tags_artist_id"
+      ],
+      "reads": [
+        "n|tbl|public.artists_lastfm_tags",
+        "n|sch|public",
+        "n|col|public.artists_lastfm_tags.artist_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artists_lastfm_tags",
+        "idx_artists_lastfm_tags_tag_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_artists_lastfm_tags_tag_id",
+        "n|idx|public.idx_artists_lastfm_tags_tag_id",
+        "e|idx|public.idx_artists_lastfm_tags_tag_id",
+        "n|rel|public.idx_artists_lastfm_tags_tag_id"
+      ],
+      "reads": [
+        "n|tbl|public.artists_lastfm_tags",
+        "n|sch|public",
+        "n|col|public.artists_lastfm_tags.tag_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "lastfm_tags", "idx_lastfm_tags_name_ci"],
+      "writes": [
+        "s|idx|public.idx_lastfm_tags_name_ci",
+        "n|idx|public.idx_lastfm_tags_name_ci",
+        "e|idx|public.idx_lastfm_tags_name_ci",
+        "n|rel|public.idx_lastfm_tags_name_ci"
+      ],
+      "reads": ["n|tbl|public.lastfm_tags", "n|sch|public", "n|col|public.lastfm_tags.name_ci"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "song_audio_features",
+        "idx_song_audio_features_lastfm_synced"
+      ],
+      "writes": [
+        "s|idx|public.idx_song_audio_features_lastfm_synced",
+        "n|idx|public.idx_song_audio_features_lastfm_synced",
+        "e|idx|public.idx_song_audio_features_lastfm_synced",
+        "n|rel|public.idx_song_audio_features_lastfm_synced"
+      ],
+      "reads": [
+        "n|tbl|public.song_audio_features",
+        "n|sch|public",
+        "n|col|public.song_audio_features.lastfm_synced_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "song_audio_features",
+        "idx_song_audio_features_vector"
+      ],
+      "writes": [
+        "s|idx|public.idx_song_audio_features_vector",
+        "n|idx|public.idx_song_audio_features_vector",
+        "e|idx|public.idx_song_audio_features_vector",
+        "n|rel|public.idx_song_audio_features_vector"
+      ],
+      "reads": [
+        "n|tbl|public.song_audio_features",
+        "n|sch|public",
+        "n|col|public.song_audio_features.feature_vector"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "song_similarities", "idx_song_similarities_source"],
+      "writes": [
+        "s|idx|public.idx_song_similarities_source",
+        "n|idx|public.idx_song_similarities_source",
+        "e|idx|public.idx_song_similarities_source",
+        "n|rel|public.idx_song_similarities_source"
+      ],
+      "reads": [
+        "n|tbl|public.song_similarities",
+        "n|sch|public",
+        "n|col|public.song_similarities.source_song_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "song_similarities", "idx_song_similarities_target"],
+      "writes": [
+        "s|idx|public.idx_song_similarities_target",
+        "n|idx|public.idx_song_similarities_target",
+        "e|idx|public.idx_song_similarities_target",
+        "n|rel|public.idx_song_similarities_target"
+      ],
+      "reads": [
+        "n|tbl|public.song_similarities",
+        "n|sch|public",
+        "n|col|public.song_similarities.target_song_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "song_similarities",
+        "idx_song_similarities_target_mbid"
+      ],
+      "writes": [
+        "s|idx|public.idx_song_similarities_target_mbid",
+        "n|idx|public.idx_song_similarities_target_mbid",
+        "e|idx|public.idx_song_similarities_target_mbid",
+        "n|rel|public.idx_song_similarities_target_mbid"
+      ],
+      "reads": [
+        "n|tbl|public.song_similarities",
+        "n|sch|public",
+        "n|col|public.song_similarities.target_mbid"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "song_similarities",
+        "idx_song_similarities_target_title_ci"
+      ],
+      "writes": [
+        "s|idx|public.idx_song_similarities_target_title_ci",
+        "n|idx|public.idx_song_similarities_target_title_ci",
+        "e|idx|public.idx_song_similarities_target_title_ci",
+        "n|rel|public.idx_song_similarities_target_title_ci"
+      ],
+      "reads": [
+        "n|tbl|public.song_similarities",
+        "n|sch|public",
+        "n|col|public.song_similarities.target_title_ci"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "song_similarities",
+        "idx_song_similarities_match_score"
+      ],
+      "writes": [
+        "s|idx|public.idx_song_similarities_match_score",
+        "n|idx|public.idx_song_similarities_match_score",
+        "e|idx|public.idx_song_similarities_match_score",
+        "n|rel|public.idx_song_similarities_match_score"
+      ],
+      "reads": [
+        "n|tbl|public.song_similarities",
+        "n|sch|public",
+        "n|col|public.song_similarities.match_score"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "songs", "idx_songs_mbid"],
+      "writes": [
+        "s|idx|public.idx_songs_mbid",
+        "n|idx|public.idx_songs_mbid",
+        "e|idx|public.idx_songs_mbid",
+        "n|rel|public.idx_songs_mbid"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public", "n|col|public.songs.mbid"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "songs_lastfm_tags", "idx_songs_lastfm_tags_song_id"],
+      "writes": [
+        "s|idx|public.idx_songs_lastfm_tags_song_id",
+        "n|idx|public.idx_songs_lastfm_tags_song_id",
+        "e|idx|public.idx_songs_lastfm_tags_song_id",
+        "n|rel|public.idx_songs_lastfm_tags_song_id"
+      ],
+      "reads": [
+        "n|tbl|public.songs_lastfm_tags",
+        "n|sch|public",
+        "n|col|public.songs_lastfm_tags.song_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "songs_lastfm_tags", "idx_songs_lastfm_tags_tag_id"],
+      "writes": [
+        "s|idx|public.idx_songs_lastfm_tags_tag_id",
+        "n|idx|public.idx_songs_lastfm_tags_tag_id",
+        "e|idx|public.idx_songs_lastfm_tags_tag_id",
+        "n|rel|public.idx_songs_lastfm_tags_tag_id"
+      ],
+      "reads": [
+        "n|tbl|public.songs_lastfm_tags",
+        "n|sch|public",
+        "n|col|public.songs_lastfm_tags.tag_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "albums_lastfm_tags"],
+      "writes": [
+        "s|fk|public.albums_lastfm_tags.albums_lastfm_tags_album_id_albums_id_fk",
+        "n|fk|public.albums_lastfm_tags.albums_lastfm_tags_album_id_albums_id_fk",
+        "e|fk|public.albums_lastfm_tags.albums_lastfm_tags_album_id_albums_id_fk",
+        "n|con|public.albums_lastfm_tags.albums_lastfm_tags_album_id_albums_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.albums_lastfm_tags",
+        "n|sch|public",
+        "n|tbl|public.albums",
+        "n|sch|public",
+        "n|col|public.albums_lastfm_tags.album_id",
+        "n|col|public.albums.id",
+        "e|uniqueness|public.albums.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "albums_lastfm_tags"],
+      "writes": [
+        "s|fk|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "n|fk|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "e|fk|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "n|con|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.albums_lastfm_tags",
+        "n|sch|public",
+        "n|tbl|public.lastfm_tags",
+        "n|sch|public",
+        "n|col|public.albums_lastfm_tags.tag_id",
+        "n|col|public.lastfm_tags.id",
+        "e|uniqueness|public.lastfm_tags.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "artist_similarities"],
+      "writes": [
+        "s|fk|public.artist_similarities.artist_similarities_source_artist_id_artists_id_fk",
+        "n|fk|public.artist_similarities.artist_similarities_source_artist_id_artists_id_fk",
+        "e|fk|public.artist_similarities.artist_similarities_source_artist_id_artists_id_fk",
+        "n|con|public.artist_similarities.artist_similarities_source_artist_id_artists_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.artist_similarities",
+        "n|sch|public",
+        "n|tbl|public.artists",
+        "n|sch|public",
+        "n|col|public.artist_similarities.source_artist_id",
+        "n|col|public.artists.id",
+        "e|uniqueness|public.artists.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "artist_similarities"],
+      "writes": [
+        "s|fk|public.artist_similarities.artist_similarities_target_artist_id_artists_id_fk",
+        "n|fk|public.artist_similarities.artist_similarities_target_artist_id_artists_id_fk",
+        "e|fk|public.artist_similarities.artist_similarities_target_artist_id_artists_id_fk",
+        "n|con|public.artist_similarities.artist_similarities_target_artist_id_artists_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.artist_similarities",
+        "n|sch|public",
+        "n|tbl|public.artists",
+        "n|sch|public",
+        "n|col|public.artist_similarities.target_artist_id",
+        "n|col|public.artists.id",
+        "e|uniqueness|public.artists.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "artists_lastfm_tags"],
+      "writes": [
+        "s|fk|public.artists_lastfm_tags.artists_lastfm_tags_artist_id_artists_id_fk",
+        "n|fk|public.artists_lastfm_tags.artists_lastfm_tags_artist_id_artists_id_fk",
+        "e|fk|public.artists_lastfm_tags.artists_lastfm_tags_artist_id_artists_id_fk",
+        "n|con|public.artists_lastfm_tags.artists_lastfm_tags_artist_id_artists_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.artists_lastfm_tags",
+        "n|sch|public",
+        "n|tbl|public.artists",
+        "n|sch|public",
+        "n|col|public.artists_lastfm_tags.artist_id",
+        "n|col|public.artists.id",
+        "e|uniqueness|public.artists.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "artists_lastfm_tags"],
+      "writes": [
+        "s|fk|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "n|fk|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "e|fk|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "n|con|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.artists_lastfm_tags",
+        "n|sch|public",
+        "n|tbl|public.lastfm_tags",
+        "n|sch|public",
+        "n|col|public.artists_lastfm_tags.tag_id",
+        "n|col|public.lastfm_tags.id",
+        "e|uniqueness|public.lastfm_tags.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "song_audio_features"],
+      "writes": [
+        "s|fk|public.song_audio_features.song_audio_features_song_id_songs_id_fk",
+        "n|fk|public.song_audio_features.song_audio_features_song_id_songs_id_fk",
+        "e|fk|public.song_audio_features.song_audio_features_song_id_songs_id_fk",
+        "n|con|public.song_audio_features.song_audio_features_song_id_songs_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.song_audio_features",
+        "n|sch|public",
+        "n|tbl|public.songs",
+        "n|sch|public",
+        "n|col|public.song_audio_features.song_id",
+        "n|col|public.songs.id",
+        "e|uniqueness|public.songs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "song_similarities"],
+      "writes": [
+        "s|fk|public.song_similarities.song_similarities_source_song_id_songs_id_fk",
+        "n|fk|public.song_similarities.song_similarities_source_song_id_songs_id_fk",
+        "e|fk|public.song_similarities.song_similarities_source_song_id_songs_id_fk",
+        "n|con|public.song_similarities.song_similarities_source_song_id_songs_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.song_similarities",
+        "n|sch|public",
+        "n|tbl|public.songs",
+        "n|sch|public",
+        "n|col|public.song_similarities.source_song_id",
+        "n|col|public.songs.id",
+        "e|uniqueness|public.songs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "song_similarities"],
+      "writes": [
+        "s|fk|public.song_similarities.song_similarities_target_song_id_songs_id_fk",
+        "n|fk|public.song_similarities.song_similarities_target_song_id_songs_id_fk",
+        "e|fk|public.song_similarities.song_similarities_target_song_id_songs_id_fk",
+        "n|con|public.song_similarities.song_similarities_target_song_id_songs_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.song_similarities",
+        "n|sch|public",
+        "n|tbl|public.songs",
+        "n|sch|public",
+        "n|col|public.song_similarities.target_song_id",
+        "n|col|public.songs.id",
+        "e|uniqueness|public.songs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "songs_lastfm_tags"],
+      "writes": [
+        "s|fk|public.songs_lastfm_tags.songs_lastfm_tags_song_id_songs_id_fk",
+        "n|fk|public.songs_lastfm_tags.songs_lastfm_tags_song_id_songs_id_fk",
+        "e|fk|public.songs_lastfm_tags.songs_lastfm_tags_song_id_songs_id_fk",
+        "n|con|public.songs_lastfm_tags.songs_lastfm_tags_song_id_songs_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.songs_lastfm_tags",
+        "n|sch|public",
+        "n|tbl|public.songs",
+        "n|sch|public",
+        "n|col|public.songs_lastfm_tags.song_id",
+        "n|col|public.songs.id",
+        "e|uniqueness|public.songs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "songs_lastfm_tags"],
+      "writes": [
+        "s|fk|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "n|fk|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "e|fk|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "n|con|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.songs_lastfm_tags",
+        "n|sch|public",
+        "n|tbl|public.lastfm_tags",
+        "n|sch|public",
+        "n|col|public.songs_lastfm_tags.tag_id",
+        "n|col|public.lastfm_tags.id",
+        "e|uniqueness|public.lastfm_tags.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "albums_lastfm_tags",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "artist_similarities",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "artists_lastfm_tags",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "lastfm_tags",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "song_audio_features",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "song_similarities",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "songs_lastfm_tags",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums",
+        "name": "mbid",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "album_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "tag_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "weight",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "artist_similarities_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "source_artist_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "target_artist_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "target_artist_name",
+        "type": "varchar(1024)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "target_artist_name_ci",
+        "type": "citext",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "\"artist_similarities\".\"target_artist_name\"::citext",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "target_mbid",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "target_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "match_score",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists",
+        "name": "mbid",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "artist_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "tag_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "weight",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "lastfm_tags_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "name",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "name_ci",
+        "type": "citext",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "\"lastfm_tags\".\"name\"::citext",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "play_events",
+        "name": "chosen_by_user",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "song_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "rms_energy",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "crest_factor",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "zero_crossing_rate",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "spectral_centroid",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "low_energy_ratio",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "mid_energy_ratio",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "high_energy_ratio",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "estimated_bpm",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "pulse_clarity",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "feature_vector",
+        "type": "cube",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "global_listeners",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "global_playcount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "lastfm_synced_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "feature_version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "song_similarities_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "source_song_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "target_song_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "target_title",
+        "type": "varchar(4096)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "target_title_ci",
+        "type": "citext",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "\"song_similarities\".\"target_title\"::citext",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "target_artist",
+        "type": "varchar(1024)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "target_artist_ci",
+        "type": "citext",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "\"song_similarities\".\"target_artist\"::citext",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "target_mbid",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "target_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "match_score",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "mbid",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "bpm",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "initial_key",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "replay_gain_track_gain",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "replay_gain_track_peak",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "grouping",
+        "type": "varchar(512)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "publisher",
+        "type": "varchar(512)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "is_compilation",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "bits_per_sample",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "isrc",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "song_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "tag_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "weight",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "enable_smart_auto_play",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums",
+        "name": "idx_albums_mbid",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "mbid",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "idx_albums_lastfm_tags_album_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "album_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "idx_albums_lastfm_tags_tag_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tag_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "idx_artist_similarities_source",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "source_artist_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "idx_artist_similarities_target",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_artist_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "idx_artist_similarities_target_mbid",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_mbid",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "idx_artist_similarities_target_name_ci",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_artist_name_ci",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "idx_artist_similarities_match_score",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "match_score",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists",
+        "name": "idx_artists_mbid",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "mbid",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "idx_artists_lastfm_tags_artist_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "artist_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "idx_artists_lastfm_tags_tag_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tag_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "idx_lastfm_tags_name_ci",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "name_ci",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "idx_song_audio_features_lastfm_synced",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lastfm_synced_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "idx_song_audio_features_vector",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "feature_vector",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gist",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "idx_song_similarities_source",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "source_song_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "idx_song_similarities_target",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_song_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "idx_song_similarities_target_mbid",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_mbid",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "idx_song_similarities_target_title_ci",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_title_ci",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "idx_song_similarities_match_score",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "match_score",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "idx_songs_mbid",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "mbid",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "idx_songs_lastfm_tags_song_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "song_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "idx_songs_lastfm_tags_tag_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tag_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "albums_lastfm_tags_album_id_albums_id_fk",
+        "nameExplicit": false,
+        "columns": ["album_id"],
+        "schemaTo": "public",
+        "tableTo": "albums",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "albums_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "nameExplicit": false,
+        "columns": ["tag_id"],
+        "schemaTo": "public",
+        "tableTo": "lastfm_tags",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "artist_similarities_source_artist_id_artists_id_fk",
+        "nameExplicit": false,
+        "columns": ["source_artist_id"],
+        "schemaTo": "public",
+        "tableTo": "artists",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "artist_similarities_target_artist_id_artists_id_fk",
+        "nameExplicit": false,
+        "columns": ["target_artist_id"],
+        "schemaTo": "public",
+        "tableTo": "artists",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "artists_lastfm_tags_artist_id_artists_id_fk",
+        "nameExplicit": false,
+        "columns": ["artist_id"],
+        "schemaTo": "public",
+        "tableTo": "artists",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "artists_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "nameExplicit": false,
+        "columns": ["tag_id"],
+        "schemaTo": "public",
+        "tableTo": "lastfm_tags",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "song_audio_features_song_id_songs_id_fk",
+        "nameExplicit": false,
+        "columns": ["song_id"],
+        "schemaTo": "public",
+        "tableTo": "songs",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "song_similarities_source_song_id_songs_id_fk",
+        "nameExplicit": false,
+        "columns": ["source_song_id"],
+        "schemaTo": "public",
+        "tableTo": "songs",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "song_similarities_target_song_id_songs_id_fk",
+        "nameExplicit": false,
+        "columns": ["target_song_id"],
+        "schemaTo": "public",
+        "tableTo": "songs",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "songs_lastfm_tags_song_id_songs_id_fk",
+        "nameExplicit": false,
+        "columns": ["song_id"],
+        "schemaTo": "public",
+        "tableTo": "songs",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "songs_lastfm_tags_tag_id_lastfm_tags_id_fk",
+        "nameExplicit": false,
+        "columns": ["tag_id"],
+        "schemaTo": "public",
+        "tableTo": "lastfm_tags",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "albums_lastfm_tags",
+        "name": "albums_lastfm_tags_album_id_tag_id_pk",
+        "columns": ["album_id", "tag_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artist_similarities",
+        "name": "artist_similarities_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artists_lastfm_tags",
+        "name": "artists_lastfm_tags_artist_id_tag_id_pk",
+        "columns": ["artist_id", "tag_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "lastfm_tags_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_audio_features",
+        "name": "song_audio_features_pkey",
+        "columns": ["song_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "song_similarities",
+        "name": "song_similarities_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs_lastfm_tags",
+        "name": "songs_lastfm_tags_song_id_tag_id_pk",
+        "columns": ["song_id", "tag_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lastfm_tags",
+        "name": "lastfm_tags_name_unique",
+        "nameExplicit": false,
+        "columns": ["name"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"play_events\",\"playback_percentage\"]",
+      "set": {
+        "type": "numeric(5,3)"
+      }
+    }
+  ]
+}

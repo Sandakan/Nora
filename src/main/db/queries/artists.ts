@@ -1,6 +1,6 @@
 import { db } from '@db/db';
 import { albumsArtists, artists, artistsSongs } from '@db/schema';
-import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 export const isArtistWithNameAvailable = async (name: string, trx: DB | DBTransaction = db) => {
   const data = await trx.select({}).from(artists).where(eq(artists.name, name)).limit(1);
@@ -10,7 +10,7 @@ export const isArtistWithNameAvailable = async (name: string, trx: DB | DBTransa
 
 export const getArtistWithName = async (name: string, trx: DB | DBTransaction = db) => {
   const data = await trx.query.artists.findFirst({
-    where: (a) => eq(a.nameCI, name) // citext column for case-insensitive match
+    where: { nameCI: name } // citext column for case-insensitive match
   });
 
   return data;
@@ -18,7 +18,7 @@ export const getArtistWithName = async (name: string, trx: DB | DBTransaction = 
 
 export const getArtistById = async (id: number, trx: DB | DBTransaction = db) => {
   const data = await trx.query.artists.findFirst({
-    where: (a) => eq(a.id, id),
+    where: { id },
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
@@ -28,7 +28,7 @@ export const getArtistById = async (id: number, trx: DB | DBTransaction = db) =>
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -147,18 +147,9 @@ export const getAllArtists = async (
   const limit = end - start === 0 ? undefined : end - start;
 
   const data = await trx.query.artists.findMany({
-    where: (s) => {
-      const filters: SQL[] = [];
-
-      // Filter by artist IDs
-      if (artistIds && artistIds.length > 0) {
-        filters.push(inArray(s.id, artistIds));
-      }
-
-      // Apply additional filters based on filterType
-      if (filterType === 'favorites') filters.push(eq(s.isFavorite, true));
-
-      return and(...filters);
+    where: {
+      ...(artistIds && artistIds.length > 0 ? { id: { in: artistIds } } : {}),
+      ...(filterType === 'favorites' ? { isFavorite: true } : {})
     },
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
@@ -169,7 +160,7 @@ export const getAllArtists = async (
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -189,12 +180,8 @@ export const getAllArtists = async (
     },
     limit,
     offset: start,
-    orderBy: (artists) => {
-      if (sortType === 'aToZ') return [asc(artists.name)];
-      if (sortType === 'zToA') return [desc(artists.name)];
-
-      return [];
-    }
+    orderBy:
+      sortType === 'aToZ' ? { name: 'asc' } : sortType === 'zToA' ? { name: 'desc' } : undefined
   });
 
   return {
@@ -234,7 +221,7 @@ export const getArtistsOfASong = async (songId: number, trx: DB | DBTransaction 
 
 export const getArtistsByName = async (names: string[], trx: DB | DBTransaction = db) => {
   const data = await trx.query.artists.findMany({
-    where: (a) => inArray(a.name, names),
+    where: { name: { in: names } },
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
@@ -244,7 +231,7 @@ export const getArtistsByName = async (names: string[], trx: DB | DBTransaction 
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }

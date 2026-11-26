@@ -64,7 +64,7 @@ export const getAllSongsInHistory = async (
     }
 
     const songsData = await trx.query.songs.findMany({
-      where: (songs, { inArray }) => inArray(songs.id, orderedSongIds),
+      where: { id: { in: orderedSongIds } },
       with: {
         artists: {
           with: {
@@ -103,7 +103,7 @@ export const getAllSongsInHistory = async (
                 palette: {
                   columns: { id: true },
                   with: {
-                    swatches: {}
+                    swatches: true
                   }
                 }
               }
@@ -135,8 +135,10 @@ export const getAllSongsInHistory = async (
   }
 
   const data = await trx.query.songs.findMany({
-    where: (songs, { exists }) =>
-      exists(trx.select().from(playHistory).where(eq(playHistory.songId, songs.id))),
+    where: {
+      RAW: (t, { exists }) =>
+        exists(trx.select().from(playHistory).where(eq(playHistory.songId, t.id)))
+    },
     with: {
       artists: {
         with: {
@@ -175,7 +177,7 @@ export const getAllSongsInHistory = async (
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -190,14 +192,14 @@ export const getAllSongsInHistory = async (
         }
       }
     },
-    orderBy: (songs) => {
+    orderBy: (t) => {
       // Apply sorting based on sortType parameter
-      if (sortType === 'aToZ') return [asc(songs.title)];
-      if (sortType === 'zToA') return [desc(songs.title)];
-      if (sortType === 'mostSkipped') return [desc(songs.skipCount), asc(songs.title)];
-      if (sortType === 'leastSkipped') return [asc(songs.skipCount), asc(songs.title)];
+      if (sortType === 'aToZ') return [asc(t.title)];
+      if (sortType === 'zToA') return [desc(t.title)];
+      if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.title)];
+      if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.title)];
       // Add other sort types as needed
-      return [desc(songs.createdAt)]; // Default sorting
+      return [desc(t.createdAt)]; // Default sorting
     },
     limit: limit,
     offset: start

@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { EmptyFilter, eq, sql } from 'drizzle-orm';
 
 import { db } from '../db';
 import { playEvents, seekEvents, skipEvents, songs } from '../schema';
@@ -6,31 +6,25 @@ import { playEvents, seekEvents, skipEvents, songs } from '../schema';
 export type GetAllSongListeningDataReturnType = Awaited<ReturnType<typeof getAllSongListeningData>>;
 export const getAllSongListeningData = async (songIds?: number[], trx: DB | DBTransaction = db) => {
   const data = await trx.query.songs.findMany({
-    where: (songs) => {
-      if (Array.isArray(songIds) && songIds.length > 0) {
-        return inArray(songs.id, songIds);
-      }
-
-      return undefined;
-    },
+    where: Array.isArray(songIds) && songIds.length > 0 ? { id: { in: songIds } } : EmptyFilter,
     columns: {
       id: true
     },
     extras: {
-      songId: sql<number>`id`.as('songId')
+      songId: (t, { sql }) => sql<number>`${t.id}`
     },
     with: {
       playEvents: {
         columns: { songId: false },
-        orderBy: (playEvents, { desc }) => [desc(playEvents.createdAt)]
+        orderBy: { createdAt: 'desc' }
       },
       seekEvents: {
         columns: { songId: false },
-        orderBy: (seekEvents, { desc }) => [desc(seekEvents.createdAt)]
+        orderBy: { createdAt: 'desc' }
       },
       skipEvents: {
         columns: { songId: false },
-        orderBy: (skipEvents, { desc }) => [desc(skipEvents.createdAt)]
+        orderBy: { createdAt: 'desc' }
       }
     }
   });

@@ -147,7 +147,7 @@ const getMusicFolder = async (
 ): Promise<MusicFolder[]> => {
   // Fetch folders with the given parentId
   const folders = await trx.query.musicFolders.findMany({
-    where: parentId === null ? isNull(musicFolders.parentId) : eq(musicFolders.parentId, parentId),
+    where: parentId === null ? { parentId: { isNull: true } } : { parentId },
     with: {
       songs: {
         columns: { id: true }
@@ -181,7 +181,7 @@ const getMusicFolder = async (
 
 export const getAllMusicFolders = async (trx: DB | DBTransaction = db): Promise<MusicFolder[]> => {
   const rootFolders = await trx.query.musicFolders.findMany({
-    where: isNull(musicFolders.parentId),
+    where: { parentId: { isNull: true } },
     with: {
       songs: {
         columns: { id: true }
@@ -212,7 +212,7 @@ export const getAllMusicFolders = async (trx: DB | DBTransaction = db): Promise<
 
 export const getFoldersByIds = async (ids: number[], trx: DB | DBTransaction = db) => {
   const folders = await trx.query.musicFolders.findMany({
-    where: (f) => inArray(f.id, ids)
+    where: { id: { in: ids } }
   });
 
   return folders;
@@ -220,7 +220,7 @@ export const getFoldersByIds = async (ids: number[], trx: DB | DBTransaction = d
 
 export const getFoldersByPaths = async (paths: string[], trx: DB | DBTransaction = db) => {
   const folders = await trx.query.musicFolders.findMany({
-    where: (f) => inArray(f.path, paths)
+    where: { path: { in: paths } }
   });
 
   return folders;
@@ -228,7 +228,7 @@ export const getFoldersByPaths = async (paths: string[], trx: DB | DBTransaction
 
 export const getBlacklistedFolders = async () => {
   const data = await db.query.musicFolders.findMany({
-    where: (f) => eq(f.isBlacklisted, true)
+    where: { isBlacklisted: true }
   });
 
   return data;
@@ -239,7 +239,7 @@ export const getBlacklistedFolderPaths = async () => {
     columns: {
       path: true
     },
-    where: (f) => eq(f.isBlacklisted, true)
+    where: { isBlacklisted: true }
   });
 
   return data.map((folder) => folder.path);
@@ -247,7 +247,7 @@ export const getBlacklistedFolderPaths = async () => {
 
 export const isFolderBlacklisted = async (folderId: number) => {
   const data = await db.query.musicFolders.findFirst({
-    where: eq(musicFolders.id, folderId)
+    where: { id: folderId }
   });
   return !!data;
 };

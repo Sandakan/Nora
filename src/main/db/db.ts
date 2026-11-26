@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync } from 'fs';
 import path from 'path';
 
-import * as schema from '@db/schema';
+import { relations } from '@db/schema';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { cube } from '@electric-sql/pglite/contrib/cube';
@@ -47,13 +47,22 @@ const getMigrationsFolder = () => {
   const candidates = Array.from(new Set(rawCandidates.filter((c): c is string => Boolean(c))));
 
   for (const candidate of candidates) {
-    if (existsSync(path.join(candidate, 'meta/_journal.json'))) {
-      logger.info(`Migrations folder resolved to: ${candidate}`);
-      return candidate;
+    if (!existsSync(candidate)) continue;
+    try {
+      const hasV3Migrations = readdirSync(candidate, { withFileTypes: true }).some(
+        (entry) =>
+          entry.isDirectory() && existsSync(path.join(candidate, entry.name, 'migration.sql'))
+      );
+      if (hasV3Migrations) {
+        logger.info(`Migrations folder resolved to: ${candidate}`);
+        return candidate;
+      }
+    } catch {
+      // Ignore unreadable candidates and continue checking
     }
   }
 
-  const errorMsg = `Failed to locate drizzle migrations directory (meta/_journal.json not found)! Checked paths:\n${candidates.map((c) => ` - ${c}`).join('\n')}`;
+  const errorMsg = `Failed to locate drizzle migrations directory (no migration subfolders with migration.sql found)! Checked paths:\n${candidates.map((c) => ` - ${c}`).join('\n')}`;
   logger.error(errorMsg);
   throw new Error(errorMsg);
 };
@@ -87,8 +96,9 @@ await pgliteInstance.exec('CREATE EXTENSION IF NOT EXISTS pg_trgm;');
 await pgliteInstance.exec('CREATE EXTENSION IF NOT EXISTS cube;');
 
 // Initialize Drizzle ORM
-export const db = drizzle(pgliteInstance, {
-  schema
+export const db = drizzle({
+  client: pgliteInstance,
+  relations
 });
 
 export const closeDatabaseInstance = async () => {

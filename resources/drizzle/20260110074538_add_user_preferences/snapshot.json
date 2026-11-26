@@ -1,0 +1,930 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5fb66359-2e31-4936-97a2-114726806aed",
+  "prevIds": ["9ca7f748-3bf2-4e68-bb53-c5f7c06fa7d4"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ignored_artists"],
+      "writes": [
+        "s|tbl|public.ignored_artists",
+        "n|tbl|public.ignored_artists",
+        "e|tbl|public.ignored_artists",
+        "n|rel|public.ignored_artists",
+        "n|type|public.ignored_artists",
+        "n|rel|public.ignored_artists_pkey",
+        "n|rel|public.ignored_artists_artist_id_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ignored_duplicate_metadata"],
+      "writes": [
+        "s|tbl|public.ignored_duplicate_metadata",
+        "n|tbl|public.ignored_duplicate_metadata",
+        "e|tbl|public.ignored_duplicate_metadata",
+        "n|rel|public.ignored_duplicate_metadata",
+        "n|type|public.ignored_duplicate_metadata",
+        "n|rel|public.ignored_duplicate_metadata_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ignored_featuring_artists"],
+      "writes": [
+        "s|tbl|public.ignored_featuring_artists",
+        "n|tbl|public.ignored_featuring_artists",
+        "e|tbl|public.ignored_featuring_artists",
+        "n|rel|public.ignored_featuring_artists",
+        "n|type|public.ignored_featuring_artists",
+        "n|rel|public.ignored_featuring_artists_pkey",
+        "n|rel|public.ignored_featuring_artists_artist_id_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "user_equalizer_preset"],
+      "writes": [
+        "s|tbl|public.user_equalizer_preset",
+        "n|tbl|public.user_equalizer_preset",
+        "e|tbl|public.user_equalizer_preset",
+        "n|rel|public.user_equalizer_preset",
+        "n|type|public.user_equalizer_preset",
+        "n|rel|public.user_equalizer_preset_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "user_keyboard_shortcuts"],
+      "writes": [
+        "s|tbl|public.user_keyboard_shortcuts",
+        "n|tbl|public.user_keyboard_shortcuts",
+        "e|tbl|public.user_keyboard_shortcuts",
+        "n|rel|public.user_keyboard_shortcuts",
+        "n|type|public.user_keyboard_shortcuts",
+        "n|rel|public.user_keyboard_shortcuts_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ignored_artists", "idx_ignored_artists_artist_id"],
+      "writes": [
+        "s|idx|public.idx_ignored_artists_artist_id",
+        "n|idx|public.idx_ignored_artists_artist_id",
+        "e|idx|public.idx_ignored_artists_artist_id",
+        "n|rel|public.idx_ignored_artists_artist_id"
+      ],
+      "reads": [
+        "n|tbl|public.ignored_artists",
+        "n|sch|public",
+        "n|col|public.ignored_artists.artist_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ignored_duplicate_metadata",
+        "idx_ignored_duplicate_metadata_group"
+      ],
+      "writes": [
+        "s|idx|public.idx_ignored_duplicate_metadata_group",
+        "n|idx|public.idx_ignored_duplicate_metadata_group",
+        "e|idx|public.idx_ignored_duplicate_metadata_group",
+        "n|rel|public.idx_ignored_duplicate_metadata_group"
+      ],
+      "reads": [
+        "n|tbl|public.ignored_duplicate_metadata",
+        "n|sch|public",
+        "n|col|public.ignored_duplicate_metadata.duplicate_group_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ignored_duplicate_metadata",
+        "idx_ignored_duplicate_metadata_song"
+      ],
+      "writes": [
+        "s|idx|public.idx_ignored_duplicate_metadata_song",
+        "n|idx|public.idx_ignored_duplicate_metadata_song",
+        "e|idx|public.idx_ignored_duplicate_metadata_song",
+        "n|rel|public.idx_ignored_duplicate_metadata_song"
+      ],
+      "reads": [
+        "n|tbl|public.ignored_duplicate_metadata",
+        "n|sch|public",
+        "n|col|public.ignored_duplicate_metadata.song_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ignored_featuring_artists",
+        "idx_ignored_featuring_artists_artist_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_ignored_featuring_artists_artist_id",
+        "n|idx|public.idx_ignored_featuring_artists_artist_id",
+        "e|idx|public.idx_ignored_featuring_artists_artist_id",
+        "n|rel|public.idx_ignored_featuring_artists_artist_id"
+      ],
+      "reads": [
+        "n|tbl|public.ignored_featuring_artists",
+        "n|sch|public",
+        "n|col|public.ignored_featuring_artists.artist_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "user_equalizer_preset",
+        "idx_user_equalizer_preset_created_at"
+      ],
+      "writes": [
+        "s|idx|public.idx_user_equalizer_preset_created_at",
+        "n|idx|public.idx_user_equalizer_preset_created_at",
+        "e|idx|public.idx_user_equalizer_preset_created_at",
+        "n|rel|public.idx_user_equalizer_preset_created_at"
+      ],
+      "reads": [
+        "n|tbl|public.user_equalizer_preset",
+        "n|sch|public",
+        "n|col|public.user_equalizer_preset.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ignored_artists"],
+      "writes": [
+        "s|fk|public.ignored_artists.ignored_artists_artist_id_artists_id_fk",
+        "n|fk|public.ignored_artists.ignored_artists_artist_id_artists_id_fk",
+        "e|fk|public.ignored_artists.ignored_artists_artist_id_artists_id_fk",
+        "n|con|public.ignored_artists.ignored_artists_artist_id_artists_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ignored_artists",
+        "n|sch|public",
+        "n|tbl|public.artists",
+        "n|sch|public",
+        "n|col|public.ignored_artists.artist_id",
+        "n|col|public.artists.id",
+        "e|uniqueness|public.artists.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ignored_duplicate_metadata"],
+      "writes": [
+        "s|fk|public.ignored_duplicate_metadata.ignored_duplicate_metadata_song_id_songs_id_fk",
+        "n|fk|public.ignored_duplicate_metadata.ignored_duplicate_metadata_song_id_songs_id_fk",
+        "e|fk|public.ignored_duplicate_metadata.ignored_duplicate_metadata_song_id_songs_id_fk",
+        "n|con|public.ignored_duplicate_metadata.ignored_duplicate_metadata_song_id_songs_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ignored_duplicate_metadata",
+        "n|sch|public",
+        "n|tbl|public.songs",
+        "n|sch|public",
+        "n|col|public.ignored_duplicate_metadata.song_id",
+        "n|col|public.songs.id",
+        "e|uniqueness|public.songs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ignored_featuring_artists"],
+      "writes": [
+        "s|fk|public.ignored_featuring_artists.ignored_featuring_artists_artist_id_artists_id_fk",
+        "n|fk|public.ignored_featuring_artists.ignored_featuring_artists_artist_id_artists_id_fk",
+        "e|fk|public.ignored_featuring_artists.ignored_featuring_artists_artist_id_artists_id_fk",
+        "n|con|public.ignored_featuring_artists.ignored_featuring_artists_artist_id_artists_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ignored_featuring_artists",
+        "n|sch|public",
+        "n|tbl|public.artists",
+        "n|sch|public",
+        "n|col|public.ignored_featuring_artists.artist_id",
+        "n|col|public.artists.id",
+        "e|uniqueness|public.artists.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ignored_artists",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ignored_duplicate_metadata",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ignored_featuring_artists",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "user_equalizer_preset",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "user_keyboard_shortcuts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "ignored_artists_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "artist_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "ignored_duplicate_metadata_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "duplicate_group_id",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "song_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "ignored_featuring_artists_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "artist_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "user_equalizer_preset_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "preset_name",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'Default'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "frequency_bands",
+        "type": "json",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "is_enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_keyboard_shortcuts",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "name": "user_keyboard_shortcuts_id_seq",
+          "type": "always",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "increment": "1",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_keyboard_shortcuts",
+        "name": "shortcuts",
+        "type": "json",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_keyboard_shortcuts",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_keyboard_shortcuts",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "idx_ignored_artists_artist_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "artist_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "idx_ignored_duplicate_metadata_group",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "duplicate_group_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "idx_ignored_duplicate_metadata_song",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "song_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "idx_ignored_featuring_artists_artist_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "artist_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "idx_user_equalizer_preset_created_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "ignored_artists_artist_id_artists_id_fk",
+        "nameExplicit": false,
+        "columns": ["artist_id"],
+        "schemaTo": "public",
+        "tableTo": "artists",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "ignored_duplicate_metadata_song_id_songs_id_fk",
+        "nameExplicit": false,
+        "columns": ["song_id"],
+        "schemaTo": "public",
+        "tableTo": "songs",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "ignored_featuring_artists_artist_id_artists_id_fk",
+        "nameExplicit": false,
+        "columns": ["artist_id"],
+        "schemaTo": "public",
+        "tableTo": "artists",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "ignored_artists_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_duplicate_metadata",
+        "name": "ignored_duplicate_metadata_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "ignored_featuring_artists_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_equalizer_preset",
+        "name": "user_equalizer_preset_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_keyboard_shortcuts",
+        "name": "user_keyboard_shortcuts_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_artists",
+        "name": "ignored_artists_artist_id_unique",
+        "nameExplicit": false,
+        "columns": ["artist_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ignored_featuring_artists",
+        "name": "ignored_featuring_artists_artist_id_unique",
+        "nameExplicit": false,
+        "columns": ["artist_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

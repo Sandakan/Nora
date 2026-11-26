@@ -1,4 +1,4 @@
-import { relations, type SQL, sql } from 'drizzle-orm';
+import { defineRelations, type SQL, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
@@ -1000,145 +1000,6 @@ export const albumsLastfmTags = pgTable(
   ]
 );
 
-// ============================================================================
-// Relations
-// ============================================================================
-
-// User Preferences Relations
-export const userKeyboardShortcutsRelations = relations(userKeyboardShortcuts, () => ({}));
-
-export const userEqualizerPresetRelations = relations(userEqualizerPreset, () => ({}));
-
-export const ignoredArtistsRelations = relations(ignoredArtists, ({ one }) => ({
-  artist: one(artists, {
-    fields: [ignoredArtists.artistId],
-    references: [artists.id]
-  })
-}));
-
-export const ignoredFeaturingArtistsRelations = relations(ignoredFeaturingArtists, ({ one }) => ({
-  artist: one(artists, {
-    fields: [ignoredFeaturingArtists.artistId],
-    references: [artists.id]
-  })
-}));
-
-export const ignoredDuplicateMetadataRelations = relations(ignoredDuplicateMetadata, ({ one }) => ({
-  song: one(songs, {
-    fields: [ignoredDuplicateMetadata.songId],
-    references: [songs.id]
-  })
-}));
-
-// Main Table Relations
-export const albumsRelations = relations(albums, ({ many }) => ({
-  songs: many(albumsSongs),
-  artists: many(albumsArtists),
-  artworks: many(albumsArtworks),
-  lastfmTags: many(albumsLastfmTags)
-}));
-
-export const artistsRelations = relations(artists, ({ many }) => ({
-  songs: many(artistsSongs),
-  albums: many(albumsArtists),
-  artworks: many(artistsArtworks),
-  similarities: many(artistSimilarities, { relationName: 'artist_similarities_source' }),
-  lastfmTags: many(artistsLastfmTags)
-}));
-
-export const musicFoldersRelations = relations(musicFolders, ({ one, many }) => ({
-  children: many(musicFolders, {
-    relationName: 'music_folder_children'
-  }),
-  parent: one(musicFolders, {
-    fields: [musicFolders.parentId],
-    references: [musicFolders.id],
-    relationName: 'music_folder_children'
-  }),
-  songs: many(songs)
-}));
-
-export const songsRelations = relations(songs, ({ one, many }) => ({
-  folder: one(musicFolders, {
-    fields: [songs.folderId],
-    references: [musicFolders.id]
-  }),
-  audioFeatures: one(songAudioFeatures),
-  artists: many(artistsSongs),
-  albums: many(albumsSongs),
-  genres: many(genresSongs),
-  artworks: many(artworksSongs),
-  playlists: many(playlistsSongs),
-  playHistory: many(playHistory),
-  playEvents: many(playEvents),
-  seekEvents: many(seekEvents),
-  skipEvents: many(skipEvents),
-  similarities: many(songSimilarities, { relationName: 'song_similarities_source' }),
-  lastfmTags: many(songsLastfmTags)
-}));
-
-export const artworksRelations = relations(artworks, ({ many, one }) => ({
-  songs: many(artworksSongs),
-  artists: many(artistsArtworks),
-  albums: many(albumsArtworks),
-  genres: many(artworksGenres),
-  playlists: many(artworksPlaylists),
-  palette: one(palettes)
-}));
-
-export const palettesRelations = relations(palettes, ({ one, many }) => ({
-  artwork: one(artworks, {
-    fields: [palettes.artworkId],
-    references: [artworks.id]
-  }),
-  swatches: many(paletteSwatches)
-}));
-
-export const paletteSwatchesRelations = relations(paletteSwatches, ({ one }) => ({
-  palette: one(palettes, {
-    fields: [paletteSwatches.paletteId],
-    references: [palettes.id]
-  })
-}));
-
-export const genresRelations = relations(genres, ({ many }) => ({
-  songs: many(genresSongs),
-  artworks: many(artworksGenres)
-}));
-
-export const playlistsRelations = relations(playlists, ({ many }) => ({
-  songs: many(playlistsSongs),
-  artworks: many(artworksPlaylists)
-}));
-
-export const playEventsRelations = relations(playEvents, ({ one }) => ({
-  song: one(songs, {
-    fields: [playEvents.songId],
-    references: [songs.id]
-  })
-}));
-
-export const seekEventsRelations = relations(seekEvents, ({ one }) => ({
-  song: one(songs, {
-    fields: [seekEvents.songId],
-    references: [songs.id]
-  })
-}));
-
-export const skipEventsRelations = relations(skipEvents, ({ one }) => ({
-  song: one(songs, {
-    fields: [skipEvents.songId],
-    references: [songs.id]
-  })
-}));
-
-export const playHistoryRelations = relations(playHistory, ({ one }) => ({
-  song: one(songs, {
-    fields: [playHistory.songId],
-    references: [songs.id]
-  })
-}));
-
 export const scrobbleQueue = pgTable(
   'scrobble_queue',
   {
@@ -1162,192 +1023,424 @@ export const scrobbleQueue = pgTable(
   ]
 );
 
-export const scrobbleQueueRelations = relations(scrobbleQueue, ({ one }) => ({
-  song: one(songs, {
-    fields: [scrobbleQueue.songId],
-    references: [songs.id]
+// ============================================================================
+// Relations
+// ============================================================================
+
+export const relations = defineRelations(
+  {
+    artists,
+    musicFolders,
+    songs,
+    artworks,
+    palettes,
+    paletteSwatches,
+    albums,
+    genres,
+    playlists,
+    playEvents,
+    seekEvents,
+    skipEvents,
+    playHistory,
+    userSettings,
+    userKeyboardShortcuts,
+    userEqualizerPreset,
+    ignoredArtists,
+    ignoredFeaturingArtists,
+    ignoredDuplicateMetadata,
+    artworksSongs,
+    artistsArtworks,
+    albumsArtworks,
+    artistsSongs,
+    albumsSongs,
+    genresSongs,
+    artworksGenres,
+    playlistsSongs,
+    artworksPlaylists,
+    albumsArtists,
+    songAudioFeatures,
+    songSimilarities,
+    artistSimilarities,
+    lastfmTags,
+    songsLastfmTags,
+    artistsLastfmTags,
+    albumsLastfmTags,
+    scrobbleQueue
+  },
+  (r) => ({
+    // User Preferences Relations
+    ignoredArtists: {
+      artist: r.one.artists({
+        from: r.ignoredArtists.artistId,
+        to: r.artists.id,
+        optional: false
+      })
+    },
+
+    ignoredFeaturingArtists: {
+      artist: r.one.artists({
+        from: r.ignoredFeaturingArtists.artistId,
+        to: r.artists.id,
+        optional: false
+      })
+    },
+
+    ignoredDuplicateMetadata: {
+      song: r.one.songs({
+        from: r.ignoredDuplicateMetadata.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    // Main Table Relations
+    albums: {
+      songs: r.many.albumsSongs(),
+      artists: r.many.albumsArtists(),
+      artworks: r.many.albumsArtworks(),
+      lastfmTags: r.many.albumsLastfmTags()
+    },
+
+    artists: {
+      songs: r.many.artistsSongs(),
+      albums: r.many.albumsArtists(),
+      artworks: r.many.artistsArtworks(),
+      similarities: r.many.artistSimilarities({
+        from: r.artists.id,
+        to: r.artistSimilarities.sourceArtistId,
+        alias: 'artist_similarities_source'
+      }),
+      lastfmTags: r.many.artistsLastfmTags()
+    },
+
+    musicFolders: {
+      children: r.many.musicFolders({
+        from: r.musicFolders.id,
+        to: r.musicFolders.parentId,
+        alias: 'music_folder_children'
+      }),
+      parent: r.one.musicFolders({
+        from: r.musicFolders.parentId,
+        to: r.musicFolders.id,
+        alias: 'music_folder_children'
+      }),
+      songs: r.many.songs()
+    },
+
+    songs: {
+      folder: r.one.musicFolders({
+        from: r.songs.folderId,
+        to: r.musicFolders.id
+      }),
+      audioFeatures: r.one.songAudioFeatures({
+        from: r.songs.id,
+        to: r.songAudioFeatures.songId
+      }),
+      artists: r.many.artistsSongs(),
+      albums: r.many.albumsSongs(),
+      genres: r.many.genresSongs(),
+      artworks: r.many.artworksSongs(),
+      playlists: r.many.playlistsSongs(),
+      playHistory: r.many.playHistory(),
+      playEvents: r.many.playEvents(),
+      seekEvents: r.many.seekEvents(),
+      skipEvents: r.many.skipEvents(),
+      similarities: r.many.songSimilarities({
+        from: r.songs.id,
+        to: r.songSimilarities.sourceSongId,
+        alias: 'song_similarities_source'
+      }),
+      lastfmTags: r.many.songsLastfmTags()
+    },
+
+    artworks: {
+      songs: r.many.artworksSongs(),
+      artists: r.many.artistsArtworks(),
+      albums: r.many.albumsArtworks(),
+      genres: r.many.artworksGenres(),
+      playlists: r.many.artworksPlaylists(),
+      palette: r.one.palettes({
+        from: r.artworks.id,
+        to: r.palettes.artworkId
+      })
+    },
+
+    palettes: {
+      artwork: r.one.artworks({
+        from: r.palettes.artworkId,
+        to: r.artworks.id,
+        optional: false
+      }),
+      swatches: r.many.paletteSwatches()
+    },
+
+    paletteSwatches: {
+      palette: r.one.palettes({
+        from: r.paletteSwatches.paletteId,
+        to: r.palettes.id,
+        optional: false
+      })
+    },
+
+    genres: {
+      songs: r.many.genresSongs(),
+      artworks: r.many.artworksGenres()
+    },
+
+    playlists: {
+      songs: r.many.playlistsSongs(),
+      artworks: r.many.artworksPlaylists()
+    },
+
+    playEvents: {
+      song: r.one.songs({
+        from: r.playEvents.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    seekEvents: {
+      song: r.one.songs({
+        from: r.seekEvents.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    skipEvents: {
+      song: r.one.songs({
+        from: r.skipEvents.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    playHistory: {
+      song: r.one.songs({
+        from: r.playHistory.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    scrobbleQueue: {
+      song: r.one.songs({
+        from: r.scrobbleQueue.songId,
+        to: r.songs.id
+      })
+    },
+
+    // Junction Table Relations
+    artistsSongs: {
+      artist: r.one.artists({
+        from: r.artistsSongs.artistId,
+        to: r.artists.id,
+        optional: false
+      }),
+      song: r.one.songs({
+        from: r.artistsSongs.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    albumsSongs: {
+      album: r.one.albums({
+        from: r.albumsSongs.albumId,
+        to: r.albums.id,
+        optional: false
+      }),
+      song: r.one.songs({
+        from: r.albumsSongs.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    albumsArtists: {
+      album: r.one.albums({
+        from: r.albumsArtists.albumId,
+        to: r.albums.id,
+        optional: false
+      }),
+      artist: r.one.artists({
+        from: r.albumsArtists.artistId,
+        to: r.artists.id,
+        optional: false
+      })
+    },
+
+    artworksSongs: {
+      artwork: r.one.artworks({
+        from: r.artworksSongs.artworkId,
+        to: r.artworks.id,
+        optional: false
+      }),
+      song: r.one.songs({
+        from: r.artworksSongs.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    artistsArtworks: {
+      artist: r.one.artists({
+        from: r.artistsArtworks.artistId,
+        to: r.artists.id,
+        optional: false
+      }),
+      artwork: r.one.artworks({
+        from: r.artistsArtworks.artworkId,
+        to: r.artworks.id,
+        optional: false
+      })
+    },
+
+    albumsArtworks: {
+      album: r.one.albums({
+        from: r.albumsArtworks.albumId,
+        to: r.albums.id,
+        optional: false
+      }),
+      artwork: r.one.artworks({
+        from: r.albumsArtworks.artworkId,
+        to: r.artworks.id,
+        optional: false
+      })
+    },
+
+    genresSongs: {
+      genre: r.one.genres({
+        from: r.genresSongs.genreId,
+        to: r.genres.id,
+        optional: false
+      }),
+      song: r.one.songs({
+        from: r.genresSongs.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    artworksGenres: {
+      artwork: r.one.artworks({
+        from: r.artworksGenres.artworkId,
+        to: r.artworks.id,
+        optional: false
+      }),
+      genre: r.one.genres({
+        from: r.artworksGenres.genreId,
+        to: r.genres.id,
+        optional: false
+      })
+    },
+
+    playlistsSongs: {
+      playlist: r.one.playlists({
+        from: r.playlistsSongs.playlistId,
+        to: r.playlists.id,
+        optional: false
+      }),
+      song: r.one.songs({
+        from: r.playlistsSongs.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    artworksPlaylists: {
+      artwork: r.one.artworks({
+        from: r.artworksPlaylists.artworkId,
+        to: r.artworks.id,
+        optional: false
+      }),
+      playlist: r.one.playlists({
+        from: r.artworksPlaylists.playlistId,
+        to: r.playlists.id,
+        optional: false
+      })
+    },
+
+    songAudioFeatures: {
+      song: r.one.songs({
+        from: r.songAudioFeatures.songId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    songSimilarities: {
+      sourceSong: r.one.songs({
+        from: r.songSimilarities.sourceSongId,
+        to: r.songs.id,
+        optional: false,
+        alias: 'song_similarities_source'
+      }),
+      targetSong: r.one.songs({
+        from: r.songSimilarities.targetSongId,
+        to: r.songs.id,
+        alias: 'song_similarities_target'
+      })
+    },
+
+    artistSimilarities: {
+      sourceArtist: r.one.artists({
+        from: r.artistSimilarities.sourceArtistId,
+        to: r.artists.id,
+        optional: false,
+        alias: 'artist_similarities_source'
+      }),
+      targetArtist: r.one.artists({
+        from: r.artistSimilarities.targetArtistId,
+        to: r.artists.id,
+        alias: 'artist_similarities_target'
+      })
+    },
+
+    lastfmTags: {
+      songs: r.many.songsLastfmTags(),
+      artists: r.many.artistsLastfmTags(),
+      albums: r.many.albumsLastfmTags()
+    },
+
+    songsLastfmTags: {
+      song: r.one.songs({
+        from: r.songsLastfmTags.songId,
+        to: r.songs.id,
+        optional: false
+      }),
+      tag: r.one.lastfmTags({
+        from: r.songsLastfmTags.tagId,
+        to: r.lastfmTags.id,
+        optional: false
+      })
+    },
+
+    artistsLastfmTags: {
+      artist: r.one.artists({
+        from: r.artistsLastfmTags.artistId,
+        to: r.artists.id,
+        optional: false
+      }),
+      tag: r.one.lastfmTags({
+        from: r.artistsLastfmTags.tagId,
+        to: r.lastfmTags.id,
+        optional: false
+      })
+    },
+
+    albumsLastfmTags: {
+      album: r.one.albums({
+        from: r.albumsLastfmTags.albumId,
+        to: r.albums.id,
+        optional: false
+      }),
+      tag: r.one.lastfmTags({
+        from: r.albumsLastfmTags.tagId,
+        to: r.lastfmTags.id,
+        optional: false
+      })
+    }
   })
-}));
-
-// User settings has no relations as it's a single-row configuration table
-
-// Junction Table Relations
-export const artistsSongsRelations = relations(artistsSongs, ({ one }) => ({
-  artist: one(artists, {
-    fields: [artistsSongs.artistId],
-    references: [artists.id]
-  }),
-  song: one(songs, {
-    fields: [artistsSongs.songId],
-    references: [songs.id]
-  })
-}));
-
-export const albumsSongsRelations = relations(albumsSongs, ({ one }) => ({
-  album: one(albums, {
-    fields: [albumsSongs.albumId],
-    references: [albums.id]
-  }),
-  song: one(songs, {
-    fields: [albumsSongs.songId],
-    references: [songs.id]
-  })
-}));
-
-export const albumsArtistsRelations = relations(albumsArtists, ({ one }) => ({
-  album: one(albums, {
-    fields: [albumsArtists.albumId],
-    references: [albums.id]
-  }),
-  artist: one(artists, {
-    fields: [albumsArtists.artistId],
-    references: [artists.id]
-  })
-}));
-
-export const artworksSongsRelations = relations(artworksSongs, ({ one }) => ({
-  artwork: one(artworks, {
-    fields: [artworksSongs.artworkId],
-    references: [artworks.id]
-  }),
-  song: one(songs, {
-    fields: [artworksSongs.songId],
-    references: [songs.id]
-  })
-}));
-
-export const artistsArtworksRelations = relations(artistsArtworks, ({ one }) => ({
-  artist: one(artists, {
-    fields: [artistsArtworks.artistId],
-    references: [artists.id]
-  }),
-  artwork: one(artworks, {
-    fields: [artistsArtworks.artworkId],
-    references: [artworks.id]
-  })
-}));
-
-export const albumsArtworksRelations = relations(albumsArtworks, ({ one }) => ({
-  album: one(albums, {
-    fields: [albumsArtworks.albumId],
-    references: [albums.id]
-  }),
-  artwork: one(artworks, {
-    fields: [albumsArtworks.artworkId],
-    references: [artworks.id]
-  })
-}));
-
-export const genresSongsRelations = relations(genresSongs, ({ one }) => ({
-  genre: one(genres, {
-    fields: [genresSongs.genreId],
-    references: [genres.id]
-  }),
-  song: one(songs, {
-    fields: [genresSongs.songId],
-    references: [songs.id]
-  })
-}));
-
-export const artworksGenresRelations = relations(artworksGenres, ({ one }) => ({
-  artwork: one(artworks, {
-    fields: [artworksGenres.artworkId],
-    references: [artworks.id]
-  }),
-  genre: one(genres, {
-    fields: [artworksGenres.genreId],
-    references: [genres.id]
-  })
-}));
-
-export const playlistsSongsRelations = relations(playlistsSongs, ({ one }) => ({
-  playlist: one(playlists, {
-    fields: [playlistsSongs.playlistId],
-    references: [playlists.id]
-  }),
-  song: one(songs, {
-    fields: [playlistsSongs.songId],
-    references: [songs.id]
-  })
-}));
-
-export const artworksPlaylistsRelations = relations(artworksPlaylists, ({ one }) => ({
-  artwork: one(artworks, {
-    fields: [artworksPlaylists.artworkId],
-    references: [artworks.id]
-  }),
-  playlist: one(playlists, {
-    fields: [artworksPlaylists.playlistId],
-    references: [playlists.id]
-  })
-}));
-
-export const songAudioFeaturesRelations = relations(songAudioFeatures, ({ one }) => ({
-  song: one(songs, {
-    fields: [songAudioFeatures.songId],
-    references: [songs.id]
-  })
-}));
-
-export const songSimilaritiesRelations = relations(songSimilarities, ({ one }) => ({
-  sourceSong: one(songs, {
-    fields: [songSimilarities.sourceSongId],
-    references: [songs.id],
-    relationName: 'song_similarities_source'
-  }),
-  targetSong: one(songs, {
-    fields: [songSimilarities.targetSongId],
-    references: [songs.id]
-  })
-}));
-
-export const artistSimilaritiesRelations = relations(artistSimilarities, ({ one }) => ({
-  sourceArtist: one(artists, {
-    fields: [artistSimilarities.sourceArtistId],
-    references: [artists.id],
-    relationName: 'artist_similarities_source'
-  }),
-  targetArtist: one(artists, {
-    fields: [artistSimilarities.targetArtistId],
-    references: [artists.id]
-  })
-}));
-
-export const lastfmTagsRelations = relations(lastfmTags, ({ many }) => ({
-  songs: many(songsLastfmTags),
-  artists: many(artistsLastfmTags),
-  albums: many(albumsLastfmTags)
-}));
-
-export const songsLastfmTagsRelations = relations(songsLastfmTags, ({ one }) => ({
-  song: one(songs, {
-    fields: [songsLastfmTags.songId],
-    references: [songs.id]
-  }),
-  tag: one(lastfmTags, {
-    fields: [songsLastfmTags.tagId],
-    references: [lastfmTags.id]
-  })
-}));
-
-export const artistsLastfmTagsRelations = relations(artistsLastfmTags, ({ one }) => ({
-  artist: one(artists, {
-    fields: [artistsLastfmTags.artistId],
-    references: [artists.id]
-  }),
-  tag: one(lastfmTags, {
-    fields: [artistsLastfmTags.tagId],
-    references: [lastfmTags.id]
-  })
-}));
-
-export const albumsLastfmTagsRelations = relations(albumsLastfmTags, ({ one }) => ({
-  album: one(albums, {
-    fields: [albumsLastfmTags.albumId],
-    references: [albums.id]
-  }),
-  tag: one(lastfmTags, {
-    fields: [albumsLastfmTags.tagId],
-    references: [lastfmTags.id]
-  })
-}));
+);

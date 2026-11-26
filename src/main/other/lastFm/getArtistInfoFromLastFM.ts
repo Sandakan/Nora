@@ -59,7 +59,7 @@ const getArtistInfoFromLastFM = async (artistName: string, mbid?: string) => {
               const { artists, artistSimilarities } = await import('@main/db/schema');
               const { saveArtistLastFmTags } = await import('../../recommendations/lastFmEnricher');
               const localArtist = await db.query.artists.findFirst({
-                where: (a, { eq }) => eq(a.nameCI, artistName.trim())
+                where: { nameCI: artistName.trim() }
               });
 
               if (localArtist) {
@@ -84,14 +84,14 @@ const getArtistInfoFromLastFM = async (artistName: string, mbid?: string) => {
                   let matchedId: number | null = null;
                   if (targetMbid) {
                     const s = await db.query.artists.findFirst({
-                      where: eq(artists.mbid, targetMbid),
+                      where: { mbid: targetMbid },
                       columns: { id: true }
                     });
                     if (s) matchedId = s.id;
                   }
                   if (!matchedId) {
                     const s = await db.query.artists.findFirst({
-                      where: eq(artists.nameCI, targetName),
+                      where: { nameCI: targetName },
                       columns: { id: true }
                     });
                     if (s) matchedId = s.id;

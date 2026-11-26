@@ -24,7 +24,7 @@ export const upsertLastFmTag = async (
 
   try {
     const existing = await trx.query.lastfmTags.findFirst({
-      where: eq(lastfmTags.nameCI, cleanName)
+      where: { nameCI: cleanName }
     });
 
     if (existing) {
@@ -46,7 +46,7 @@ export const upsertLastFmTag = async (
 
     // In case of concurrent insert race condition:
     const fallback = await trx.query.lastfmTags.findFirst({
-      where: eq(lastfmTags.nameCI, cleanName)
+      where: { nameCI: cleanName }
     });
     return fallback?.id ?? null;
   } catch (err) {
@@ -146,7 +146,7 @@ export const harvestTrackInfo = async (
     // 2. Backfill artist MBID
     if (trackData.artist?.mbid && trackData.artist.mbid.trim()) {
       const songRow = await trx.query.songs.findFirst({
-        where: eq(songs.id, songId),
+        where: { id: songId },
         with: {
           artists: {
             with: { artist: true }
@@ -165,7 +165,7 @@ export const harvestTrackInfo = async (
     // 3. Backfill album MBID
     if (trackData.album?.mbid && trackData.album.mbid.trim()) {
       const songRow = await trx.query.songs.findFirst({
-        where: eq(songs.id, songId),
+        where: { id: songId },
         with: {
           albums: {
             with: { album: true }
@@ -236,7 +236,7 @@ export const harvestSimilarTracks = async (
     let matchedSongId: number | null = null;
     if (targetMbid) {
       const s = await trx.query.songs.findFirst({
-        where: eq(songs.mbid, targetMbid),
+        where: { mbid: targetMbid },
         columns: { id: true }
       });
       if (s) matchedSongId = s.id;
@@ -244,7 +244,7 @@ export const harvestSimilarTracks = async (
 
     if (!matchedSongId && targetTitle && targetArtist) {
       const candidates = await trx.query.songs.findMany({
-        where: eq(songs.titleCI, targetTitle),
+        where: { titleCI: targetTitle },
         columns: { id: true, mbid: true },
         with: {
           artists: {
@@ -286,7 +286,7 @@ export const harvestSimilarTracks = async (
 export const enrichSongOnPlayOrFavorite = async (songId: number) => {
   try {
     const existing = await db.query.songAudioFeatures.findFirst({
-      where: eq(songAudioFeatures.songId, songId),
+      where: { songId },
       columns: { lastfmSyncedAt: true }
     });
 
@@ -299,7 +299,7 @@ export const enrichSongOnPlayOrFavorite = async (songId: number) => {
     }
 
     const songRow = await db.query.songs.findFirst({
-      where: eq(songs.id, songId),
+      where: { id: songId },
       columns: { id: true, title: true, mbid: true },
       with: {
         artists: {

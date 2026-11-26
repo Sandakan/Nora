@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgraded `useSkipLyricsLines` to sample exact playback position synchronously on keypress for instantaneous line skipping.
 - Further reduced Main and Renderer memory usage (~71 MiB combined savings) by lazy-loading language/conversion, translation, palette, and database-dump modules (`pinyin-pro`, `romaja`, `wanakana`, `@vitalets/google-translate-api`, `node-vibrant`, `pg_dump`) on demand, stripping `ReactQueryDevtools` from production builds, tightening TanStack Query `gcTime` to 2 minutes, and clearing Chromium session cache when hiding to tray.
 - Prefixed the playing window title with `Nora — ` in `useWindowManagement.tsx` so Windows Task Manager and Alt+Tab clearly identify the app alongside the active track.
+- Upgraded Drizzle ORM and Drizzle Kit to `1.0.0-rc.6`, migrated schema relations to `defineRelations()` (RQB v2), and converted local migrations to v3 folder format.
 
 ### Fixed
 

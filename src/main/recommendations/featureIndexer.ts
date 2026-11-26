@@ -79,7 +79,7 @@ export const indexSongAudioFeatures = async (
     const dsp = await audioEngine.analyzeAudioFeatures(filePath);
 
     const songRow = await trx.query.songs.findFirst({
-      where: eq(songs.id, songId),
+      where: { id: songId },
       columns: {
         id: true,
         duration: true,
@@ -95,7 +95,7 @@ export const indexSongAudioFeatures = async (
 
     // Check if existing record has globalListeners or globalPlaycount
     const existingFeature = await trx.query.songAudioFeatures.findFirst({
-      where: eq(songAudioFeatures.songId, songId),
+      where: { songId },
       columns: {
         globalListeners: true,
         globalPlaycount: true,
@@ -220,10 +220,10 @@ export const indexSongOnPlayback = async (songId: number, filePath: string): Pro
 
   try {
     const existing = await db.query.songAudioFeatures.findFirst({
-      where: and(
-        eq(songAudioFeatures.songId, songId),
-        sql`${songAudioFeatures.featureVersion} >= ${CURRENT_FEATURE_VERSION}`
-      ),
+      where: {
+        songId,
+        featureVersion: { gte: CURRENT_FEATURE_VERSION }
+      },
       columns: {
         songId: true
       }
@@ -456,7 +456,7 @@ export const getSongAudioFeatures = async (
 ): Promise<SongAudioFeaturesData | null> => {
   try {
     const row = await db.query.songAudioFeatures.findFirst({
-      where: eq(songAudioFeatures.songId, songId)
+      where: { songId }
     });
 
     if (!row) {
@@ -494,7 +494,7 @@ export const analyzeAndIndexSingleSong = async (
 ): Promise<SongAudioFeaturesData | null> => {
   try {
     const song = await db.query.songs.findFirst({
-      where: eq(songs.id, songId),
+      where: { id: songId },
       columns: {
         id: true,
         path: true

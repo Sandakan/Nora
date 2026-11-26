@@ -1,14 +1,5 @@
 import { db } from '@main/db/db';
-import {
-  playEvents,
-  skipEvents,
-  songAudioFeatures,
-  songs,
-  songsLastfmTags,
-  songSimilarities
-} from '@main/db/schema';
 import logger from '@main/logger';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
 
 import getSongInfo from '../core/getSongInfo';
 
@@ -102,7 +93,7 @@ export const getPersonalizedRecommendations = async (
     } else {
       const recentPlays = await db.query.playEvents.findMany({
         columns: { songId: true },
-        orderBy: [desc(playEvents.createdAt)],
+        orderBy: { createdAt: 'desc' },
         limit: 12
       });
       sessionSongIds = [...new Set(recentPlays.map((p) => p.songId))];
@@ -114,7 +105,7 @@ export const getPersonalizedRecommendations = async (
 
     const historicalPlays = await db.query.playEvents.findMany({
       columns: { songId: true, createdAt: true },
-      orderBy: [desc(playEvents.createdAt)],
+      orderBy: { createdAt: 'desc' },
       limit: 100
     });
 
@@ -132,7 +123,7 @@ export const getPersonalizedRecommendations = async (
 
     // 3. Gather Long-Term Favorites & Completion Profile (0.35)
     const favoriteSongs = await db.query.songs.findMany({
-      where: eq(songs.isFavorite, true),
+      where: { isFavorite: true },
       columns: { id: true },
       limit: 30
     });
@@ -147,11 +138,11 @@ export const getPersonalizedRecommendations = async (
     // 4. Gather Skip Penalties (-0.35)
     const recentSkips = await db.query.skipEvents.findMany({
       columns: { songId: true },
-      orderBy: [desc(skipEvents.createdAt)],
+      orderBy: { createdAt: 'desc' },
       limit: 20
     });
     const skippedSongs = await db.query.songs.findMany({
-      where: sql`${songs.skipCount} > 1`,
+      where: { skipCount: { gt: 1 } },
       columns: { id: true },
       limit: 20
     });
@@ -167,7 +158,7 @@ export const getPersonalizedRecommendations = async (
     const featureRows =
       allQuerySongIds.length > 0
         ? await db.query.songAudioFeatures.findMany({
-            where: inArray(songAudioFeatures.songId, allQuerySongIds),
+            where: { songId: { in: allQuerySongIds } },
             columns: { songId: true, featureVector: true }
           })
         : [];
@@ -247,7 +238,7 @@ export const getPersonalizedRecommendations = async (
     if (candidates.length === 0) {
       // If no candidates in songAudioFeatures, fallback to songs directly
       const fallbackSongs = await db.query.songs.findMany({
-        where: eq(songs.isBlacklisted, false),
+        where: { isBlacklisted: false },
         columns: { id: true },
         limit
       });
@@ -273,7 +264,7 @@ export const getPersonalizedRecommendations = async (
     const graphSimilarities =
       userRelevantSongIds.length > 0
         ? await db.query.songSimilarities.findMany({
-            where: inArray(songSimilarities.sourceSongId, userRelevantSongIds),
+            where: { sourceSongId: { in: userRelevantSongIds } },
             columns: { targetSongId: true, matchScore: true, targetTitle: true }
           })
         : [];
@@ -295,7 +286,7 @@ export const getPersonalizedRecommendations = async (
     const userTagRows =
       userRelevantSongIds.length > 0
         ? await db.query.songsLastfmTags.findMany({
-            where: inArray(songsLastfmTags.songId, userRelevantSongIds),
+            where: { songId: { in: userRelevantSongIds } },
             columns: { tagId: true, weight: true }
           })
         : [];
@@ -309,7 +300,7 @@ export const getPersonalizedRecommendations = async (
     const candidateTagRows =
       candidateSongIds.length > 0
         ? await db.query.songsLastfmTags.findMany({
-            where: inArray(songsLastfmTags.songId, candidateSongIds),
+            where: { songId: { in: candidateSongIds } },
             columns: { songId: true, tagId: true, weight: true }
           })
         : [];
@@ -323,9 +314,9 @@ export const getPersonalizedRecommendations = async (
 
     // Play counts / play dates for novelty
     const candidatePlays = await db.query.playEvents.findMany({
-      where: inArray(playEvents.songId, candidateSongIds),
+      where: { songId: { in: candidateSongIds } },
       columns: { songId: true, createdAt: true },
-      orderBy: [desc(playEvents.createdAt)]
+      orderBy: { createdAt: 'desc' }
     });
     const lastPlayedBySong = new Map<number, Date>();
     for (const p of candidatePlays) {
@@ -498,7 +489,7 @@ export const getSimilarSongsForTrack = async (
 ): Promise<RecommendedSongResult[]> => {
   try {
     const seedFeature = await db.query.songAudioFeatures.findFirst({
-      where: eq(songAudioFeatures.songId, songId),
+      where: { songId },
       columns: { featureVector: true }
     });
 
@@ -506,7 +497,7 @@ export const getSimilarSongsForTrack = async (
 
     // Last.fm cached similarities
     const directSimilarities = await db.query.songSimilarities.findMany({
-      where: eq(songSimilarities.sourceSongId, songId),
+      where: { sourceSongId: songId },
       columns: { targetSongId: true, matchScore: true, targetTitle: true }
     });
 
@@ -600,7 +591,7 @@ export const getSongRadioQueue = async (
 ): Promise<number[]> => {
   try {
     const seedFeature = await db.query.songAudioFeatures.findFirst({
-      where: eq(songAudioFeatures.songId, seedSongId),
+      where: { songId: seedSongId },
       columns: { featureVector: true }
     });
 
@@ -618,7 +609,7 @@ export const getSongRadioQueue = async (
     if (parsedCandidates.length === 0) {
       // Fallback: return library songs
       const songsList = await db.query.songs.findMany({
-        where: eq(songs.isBlacklisted, false),
+        where: { isBlacklisted: false },
         columns: { id: true },
         limit: queueLength
       });
