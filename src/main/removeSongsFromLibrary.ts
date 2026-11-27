@@ -8,6 +8,7 @@ import { unlinkSongFromGenre } from './db/queries/genres';
 import { getSongByPath, removeSongById } from './db/queries/songs';
 import logger from './logger';
 import { dataUpdateEvent, sendMessageToRenderer } from './main';
+import { playbackService } from './playback';
 import { convertToSongData } from './utils/convert';
 
 export const removeDeletedArtistDataOfSong = async (song: SavableSongData, trx: DBTransaction) => {
@@ -147,6 +148,7 @@ const removeSongsFromLibrary = async (
   songPaths: string[],
   abortSignal: AbortSignal
 ): PromiseFunctionReturn => {
+  const deletedSongIds: number[] = [];
   for (let i = 0; i < songPaths.length; i += 1) {
     const songPath = songPaths[i];
 
@@ -170,10 +172,16 @@ const removeSongsFromLibrary = async (
       };
     }
 
+    deletedSongIds.push(song.id);
+
     sendMessageToRenderer({
       messageCode: 'SONG_REMOVE_PROCESS_UPDATE',
       data: { total: songPaths.length, value: i }
     });
+  }
+
+  if (deletedSongIds.length > 0) {
+    playbackService.onSongsRemoved(deletedSongIds);
   }
 
   dataUpdateEvent('songs/deletedSong');

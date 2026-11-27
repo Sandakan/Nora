@@ -1,49 +1,20 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import type AudioPlayer from '../other/player';
+import type PlaybackClient from '../other/playbackClient';
 import toggleSongIsFavorite from '../other/toggleSongIsFavorite';
-import { dispatch, store } from '../store/store';
+import { store } from '../store/store';
 import storage from '../utils/localStorage';
 import { useUserPreferences } from './useUserPreferences';
 
-/**
- * Hook for managing playback settings (repeat, volume, mute, position, favorites, equalizer).
- *
- * This hook provides functions to control various playback settings including repeat modes, volume
- * control, mute state, song position seeking, favorite song toggling, and equalizer presets. All
- * settings are persisted to localStorage where appropriate.
- *
- * @example
- *   ```tsx
- *   const {
- *   toggleRepeat,
- *   toggleMutedState,
- *   updateVolume,
- *   updateSongPosition,
- *   toggleIsFavorite,
- *   updateEqualizerOptions
- *   } = usePlaybackSettings(player);
- *
- *   // Use in UI controls
- *   <button onClick={() => toggleRepeat()}>Repeat</button>
- *   <input onChange={(e) => updateVolume(e.target.value)} />
- *   updateEqualizerOptions({ preset: 'rock', bands: [...] });
- *   ```;
- *
- * @param player - The AudioPlayer or HTMLAudioElement instance
- * @returns Object containing playback setting functions
- */
-export function usePlaybackSettings(player: AudioPlayer | HTMLAudioElement) {
+export function usePlaybackSettings(player: PlaybackClient) {
   const { equalizerPreset, saveEqualizerPreset } = useUserPreferences();
   const pendingPresetNameRef = useRef<string | undefined>(undefined);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPresetRef = useRef<Equalizer | null>(null);
 
-  // Synchronize database equalizer preset with player and native audio engine on startup/change
   useEffect(() => {
     const bands = equalizerPreset?.frequencyBands;
-    if (!bands || bands.length !== 10) return;
-
-    // Do not overwrite local edits in progress
-    if (pendingPresetRef.current) return;
+    if (!bands || bands.length !== 10 || pendingPresetRef.current) return;
 
     const eq: Equalizer = {
       thirtyTwoHertzFilter: bands[0] ?? 0,
@@ -59,12 +30,8 @@ export function usePlaybackSettings(player: AudioPlayer | HTMLAudioElement) {
     };
 
     storage.equalizerPreset.setEqualizerPreset(eq);
-    if ('applyEqualizerSettings' in player && typeof player.applyEqualizerSettings === 'function') {
-      player.applyEqualizerSettings(eq);
-    }
+    player.applyEqualizerSettings(eq);
   }, [equalizerPreset, player]);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPresetRef = useRef<Equalizer | null>(null);
 
   useEffect(() => {
     return () => {
@@ -81,37 +48,15 @@ export function usePlaybackSettings(player: AudioPlayer | HTMLAudioElement) {
   }, [saveEqualizerPreset]);
 
   const toggleRepeat = useCallback((newState?: RepeatTypes) => {
-    const repeatState =
-      newState ||
-      (store.state.player.isRepeating === 'false'
-        ? 'repeat'
-        : store.state.player.isRepeating === 'repeat'
-          ? 'repeat-1'
-          : 'false');
-
-    dispatch({
-      type: 'UPDATE_IS_REPEATING_STATE',
-      data: repeatState
-    });
+    void window.api.playback.setRepeatMode(newState);
   }, []);
 
   const toggleMutedState = useCallback((isMute?: boolean) => {
-    if (isMute !== undefined) {
-      if (isMute !== store.state.player.volume.isMuted) {
-        dispatch({ type: 'UPDATE_MUTED_STATE', data: isMute });
-      }
-    } else {
-      dispatch({ type: 'UPDATE_MUTED_STATE' });
-    }
+    void window.api.playback.toggleMute(isMute);
   }, []);
 
   const updateVolume = useCallback((volume: number) => {
-    storage.playback.setVolumeOptions('value', volume);
-
-    dispatch({
-      type: 'UPDATE_VOLUME_VALUE',
-      data: volume
-    });
+    void window.api.playback.setVolume(volume);
   }, []);
 
   const updateSongPosition = useCallback(
@@ -134,11 +79,7 @@ export function usePlaybackSettings(player: AudioPlayer | HTMLAudioElement) {
       )
         .then((newFavorite) => {
           if (typeof newFavorite === 'boolean') {
-            store.state.currentSongData.isAFavorite = newFavorite;
-            return dispatch({
-              type: 'TOGGLE_IS_FAVORITE_STATE',
-              data: newFavorite
-            });
+            return window.api.playback.updateCurrentSongFavorite(newFavorite);
           }
           return undefined;
         })
@@ -149,16 +90,9 @@ export function usePlaybackSettings(player: AudioPlayer | HTMLAudioElement) {
 
   const updateEqualizerOptions = useCallback(
     (options: Equalizer, presetName?: string) => {
-      // 1. Immediately apply to local storage cache and live audio player (0ms latency)
       storage.equalizerPreset.setEqualizerPreset(options);
-      if (
-        'applyEqualizerSettings' in player &&
-        typeof player.applyEqualizerSettings === 'function'
-      ) {
-        player.applyEqualizerSettings(options);
-      }
+      player.applyEqualizerSettings(options);
 
-      // 2. Debounce database persistence by 350ms to avoid flooding PostgreSQL transactions
       pendingPresetRef.current = options;
       pendingPresetNameRef.current = presetName;
       if (debounceTimerRef.current) {

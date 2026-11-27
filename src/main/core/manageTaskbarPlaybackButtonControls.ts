@@ -9,6 +9,7 @@ import skipBackLightIconPath from '../../../resources/taskbar buttons/baseline_s
 import pauseDarkIconPath from '../../../resources/taskbar buttons/outline_pause_black_24dp.png?asset';
 import pauseLightIconPath from '../../../resources/taskbar buttons/outline_pause_white_24dp.png?asset';
 import logger from '../logger';
+import { playbackService } from '../playback';
 
 const skipBackLightIcon = nativeImage.createFromPath(skipBackLightIconPath);
 const playLightIcon = nativeImage.createFromPath(playLightIconPath);
@@ -33,7 +34,7 @@ const manageTaskbarPlaybackButtonControls = (
         flags: isPlaybackSupported ? undefined : ['disabled'],
         click() {
           logger.verbose('Skip back button clicked');
-          mainWindow.webContents.send('app/player/skipBackward');
+          playbackService.skipBackward();
         }
       },
       {
@@ -48,7 +49,7 @@ const manageTaskbarPlaybackButtonControls = (
         flags: isPlaybackSupported ? undefined : ['disabled'],
         click: () => {
           logger.verbose('Play button clicked');
-          mainWindow.webContents.send('app/player/toggleSongPlaybackState');
+          void playbackService.togglePlayback();
         }
       },
       {
@@ -57,7 +58,7 @@ const manageTaskbarPlaybackButtonControls = (
         flags: isPlaybackSupported ? undefined : ['disabled'],
         click() {
           logger.verbose('Skip forward button clicked');
-          mainWindow.webContents.send('app/player/skipForward');
+          void playbackService.skipForward('USER_SKIP');
         }
       }
     ]);

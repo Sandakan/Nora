@@ -1,4 +1,4 @@
-import { dispatch, store } from '@renderer/store/store';
+import { store } from '@renderer/store/store';
 import { useStore } from '@tanstack/react-store';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,8 +34,8 @@ const AudioPlaybackSettings = () => {
 
   useEffect(() => {
     const interval = storage.preferences.getPreferences('seekbarScrollInterval');
-    const playbackRate = storage.playback.getPlaybackOptions('playbackRate');
-    const savedDevice = storage.playback.getPlaybackOptions('selectedAudioDevice') || '';
+    const playbackRate = store.state.player.playbackRate || 1;
+    const savedDevice = store.state.localStorage.playback.selectedAudioDevice || '';
 
     setPlaybackRateInterval(playbackRate);
     setSeekbarScrollInterval(interval.toString());
@@ -79,12 +79,9 @@ const AudioPlaybackSettings = () => {
 
   const handleDeviceChange = (deviceName: string) => {
     setSelectedDevice(deviceName);
-    storage.playback.setPlaybackOptions('selectedAudioDevice', deviceName);
-    if (window.api?.audioEngine?.setDevice) {
-      window.api.audioEngine.setDevice(deviceName).catch((err) => {
-        console.error('[AudioPlaybackSettings] Failed to switch audio device:', err);
-      });
-    }
+    window.api.playback.setAudioDevice(deviceName).catch((err) => {
+      console.error('[AudioPlaybackSettings] Failed to switch audio device:', err);
+    });
   };
 
   const deviceOptions: DropdownOption<string>[] = [
@@ -162,8 +159,7 @@ const AudioPlaybackSettings = () => {
                   onChange={(e) => {
                     const val = e.currentTarget.valueAsNumber;
                     setPlaybackRateInterval(val);
-                    storage.playback.setPlaybackOptions('playbackRate', val);
-                    dispatch({ type: 'UPDATE_PLAYBACK_RATE', data: val });
+                    void window.api.playback.setPlaybackRate(val);
                   }}
                   style={playbackRateSeekBarCssProperties}
                   title={`${playbackRateInterval}x`}
@@ -178,8 +174,7 @@ const AudioPlaybackSettings = () => {
               isDisabled={playbackRateInterval === 1}
               clickHandler={() => {
                 setPlaybackRateInterval(1);
-                storage.playback.setPlaybackOptions('playbackRate', 1);
-                dispatch({ type: 'UPDATE_PLAYBACK_RATE', data: 1 });
+                void window.api.playback.setPlaybackRate(1);
               }}
             />
           </div>

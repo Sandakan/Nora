@@ -2,7 +2,6 @@ import { existsSync, promises as fsPromises } from 'node:fs';
 
 import { addSongToPlayHistory } from '@main/db/queries/history';
 import { getPlayableSongById } from '@main/db/queries/songs';
-import { setDiscordRpcActivity } from '@main/other/discordRPC';
 import sharp from 'sharp';
 
 import {
@@ -50,53 +49,11 @@ export const recordSongPlayback = async (songId: number, data?: AudioPlayerData)
     let rawPath: string | undefined = data?.path;
 
     if (data) {
-      const firstArtist = data.artists?.find((a) => a.onlineArtworkPaths);
-      const artworkLink =
-        firstArtist?.onlineArtworkPaths?.picture_xl ??
-        firstArtist?.onlineArtworkPaths?.picture_medium ??
-        firstArtist?.onlineArtworkPaths?.picture_small;
-      const now = Date.now();
-      setDiscordRpcActivity({
-        details: data.title,
-        state: data.artists?.map((artist) => artist.name).join(', '),
-        timestamps: {
-          start: now,
-          end: now + data.duration * 1000
-        },
-        assets: {
-          large_image: artworkLink ?? 'nora_logo',
-          small_image: 'song_artwork'
-        }
-      });
       setCurrentSongPath(data.path);
     } else {
       const song = await getPlayableSongById(songId);
       if (song) {
         rawPath = song.path;
-        const artists =
-          song.artists?.map((a) => ({
-            artistId: a.artist.id,
-            name: a.artist.name,
-            onlineArtworkPaths: parseArtistOnlineArtworks(a.artist.artworks.map((aw) => aw.artwork))
-          })) ?? [];
-        const firstArtist = artists.find((a) => a.onlineArtworkPaths);
-        const artworkLink =
-          firstArtist?.onlineArtworkPaths?.picture_xl ??
-          firstArtist?.onlineArtworkPaths?.picture_medium ??
-          firstArtist?.onlineArtworkPaths?.picture_small;
-        const now = Date.now();
-        setDiscordRpcActivity({
-          details: song.title,
-          state: artists.map((a) => a.name).join(', '),
-          timestamps: {
-            start: now,
-            end: now + Number(song.duration) * 1000
-          },
-          assets: {
-            large_image: artworkLink ?? 'nora_logo',
-            small_image: 'song_artwork'
-          }
-        });
         setCurrentSongPath(song.path);
       }
     }

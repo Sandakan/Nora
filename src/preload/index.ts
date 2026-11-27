@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
+import type {
+  PlaybackErrorEvent,
+  PlaybackPositionTick,
+  PlaybackStateSnapshot,
+  QueueStateSnapshot
+} from '../main/playback/types';
 import type { LastFMAlbumInfo } from '../types/last_fm_album_info_api';
 // const { contextBridge, ipcRenderer } = require('electron');
 import type { LastFMTrackInfoApi } from '../types/last_fm_api';
@@ -766,8 +772,91 @@ const appUpdates = {
   quitAndInstallUpdate: (): Promise<void> => ipcRenderer.invoke('app/quitAndInstallUpdate')
 };
 
+const playback = {
+  getState: (): Promise<PlaybackStateSnapshot> => ipcRenderer.invoke('app/playback/getState'),
+  getQueue: (): Promise<QueueStateSnapshot> => ipcRenderer.invoke('app/playback/getQueue'),
+  playSong: (songId: number, autoPlay = true, chosenByUser = true): Promise<AudioPlayerData> =>
+    ipcRenderer.invoke('app/playback/playSong', songId, autoPlay, chosenByUser),
+  playUnknownSource: (filePath: string, autoPlay = true): Promise<AudioPlayerData> =>
+    ipcRenderer.invoke('app/playback/playUnknownSource', filePath, autoPlay),
+  togglePlayPause: (forcePlay?: boolean): Promise<void> =>
+    ipcRenderer.invoke('app/playback/togglePlayPause', forcePlay),
+  play: (): Promise<void> => ipcRenderer.invoke('app/playback/play'),
+  pause: (): Promise<void> => ipcRenderer.invoke('app/playback/pause'),
+  stop: (): Promise<void> => ipcRenderer.invoke('app/playback/stop'),
+  seek: (positionSecs: number): Promise<void> =>
+    ipcRenderer.invoke('app/playback/seek', positionSecs),
+  skipNext: (reason?: SongSkipReason): Promise<void> =>
+    ipcRenderer.invoke('app/playback/skipNext', reason),
+  skipPrevious: (): Promise<void> => ipcRenderer.invoke('app/playback/skipPrevious'),
+  setVolume: (volume: number): Promise<void> =>
+    ipcRenderer.invoke('app/playback/setVolume', volume),
+  toggleMute: (forceMuted?: boolean): Promise<void> =>
+    ipcRenderer.invoke('app/playback/toggleMute', forceMuted),
+  setRepeatMode: (mode?: RepeatTypes): Promise<void> =>
+    ipcRenderer.invoke('app/playback/setRepeatMode', mode),
+  toggleShuffle: (forceShuffling?: boolean): Promise<void> =>
+    ipcRenderer.invoke('app/playback/toggleShuffle', forceShuffling),
+  setPlaybackRate: (rate: number): Promise<void> =>
+    ipcRenderer.invoke('app/playback/setPlaybackRate', rate),
+  setAudioDevice: (deviceName: string): Promise<void> =>
+    ipcRenderer.invoke('app/playback/setAudioDevice', deviceName),
+  setEqualizer: (gains: number[]): Promise<void> =>
+    ipcRenderer.invoke('app/playback/setEqualizer', gains),
+  createQueue: (
+    songIds: number[],
+    queueType: QueueTypes,
+    isShuffle?: boolean,
+    queueId?: string | number,
+    startPlaying?: boolean
+  ): Promise<void> =>
+    ipcRenderer.invoke(
+      'app/playback/createQueue',
+      songIds,
+      queueType,
+      isShuffle,
+      queueId,
+      startPlaying
+    ),
+  addToQueue: (songIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('app/playback/addToQueue', songIds),
+  insertNext: (songIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('app/playback/insertNext', songIds),
+  removeFromQueue: (position: number): Promise<void> =>
+    ipcRenderer.invoke('app/playback/removeFromQueue', position),
+  reorderQueue: (fromIndex: number, toIndex: number): Promise<void> =>
+    ipcRenderer.invoke('app/playback/reorderQueue', fromIndex, toIndex),
+  clearQueue: (): Promise<void> => ipcRenderer.invoke('app/playback/clearQueue'),
+  jumpToQueueIndex: (position: number, autoPlay = true): Promise<void> =>
+    ipcRenderer.invoke('app/playback/jumpToQueueIndex', position, autoPlay),
+  updateCurrentSongFavorite: (isFavorite: boolean): Promise<void> =>
+    ipcRenderer.invoke('app/playback/updateCurrentSongFavorite', isFavorite),
+
+  onStateChanged: (callback: (state: PlaybackStateSnapshot) => void): (() => void) => {
+    const handler = (_: unknown, state: PlaybackStateSnapshot) => callback(state);
+    ipcRenderer.on('playback/stateChanged', handler);
+    return () => ipcRenderer.removeListener('playback/stateChanged', handler);
+  },
+  onQueueChanged: (callback: (queue: QueueStateSnapshot) => void): (() => void) => {
+    const handler = (_: unknown, queue: QueueStateSnapshot) => callback(queue);
+    ipcRenderer.on('playback/queueChanged', handler);
+    return () => ipcRenderer.removeListener('playback/queueChanged', handler);
+  },
+  onPositionTick: (callback: (tick: PlaybackPositionTick) => void): (() => void) => {
+    const handler = (_: unknown, tick: PlaybackPositionTick) => callback(tick);
+    ipcRenderer.on('playback/positionTick', handler);
+    return () => ipcRenderer.removeListener('playback/positionTick', handler);
+  },
+  onError: (callback: (err: PlaybackErrorEvent) => void): (() => void) => {
+    const handler = (_: unknown, err: PlaybackErrorEvent) => callback(err);
+    ipcRenderer.on('playback/error', handler);
+    return () => ipcRenderer.removeListener('playback/error', handler);
+  }
+};
+
 export const api = {
   appUpdates,
+  playback,
   properties,
   windowControls,
   theme,

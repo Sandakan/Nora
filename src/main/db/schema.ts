@@ -68,6 +68,7 @@ export const swatchTypeEnum = pgEnum('swatch_type', [
   'LIGHT_MUTED',
   'DARK_MUTED'
 ]);
+export const repeatModeEnum = pgEnum('repeat_mode', ['false', 'repeat', 'repeat-1']);
 
 // ============================================================================
 // Tables
@@ -1024,6 +1025,40 @@ export const scrobbleQueue = pgTable(
 );
 
 // ============================================================================
+// Playback & Queue Persistence Tables
+// ============================================================================
+
+export const playbackPreferences = pgTable('playback_preferences', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  volume: integer('volume').notNull().default(50),
+  isMuted: boolean('is_muted').notNull().default(false),
+  repeatMode: repeatModeEnum('repeat_mode').notNull().default('false'),
+  isShuffling: boolean('is_shuffling').notNull().default(false),
+  playbackRate: doublePrecision('playback_rate').notNull().default(1.0),
+  selectedAudioDevice: text('selected_audio_device').notNull().default(''),
+  updatedAt: timestamp('updated_at', { withTimezone: false }).notNull().defaultNow()
+});
+
+export const playbackSession = pgTable('playback_session', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  currentSongId: integer('current_song_id').references(() => songs.id, {
+    onDelete: 'set null',
+    onUpdate: 'cascade'
+  }),
+  stoppedPosition: doublePrecision('stopped_position').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: false }).notNull().defaultNow()
+});
+
+export const playbackQueue = pgTable('playback_queue', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  position: integer('position').notNull().default(0),
+  songIds: json('song_ids').$type<number[]>().notNull().default([]),
+  queueBeforeShuffle: json('queue_before_shuffle').$type<number[] | null>().default(null),
+  metadata: json('metadata').$type<PlayerQueueMetadata | null>().default(null),
+  updatedAt: timestamp('updated_at', { withTimezone: false }).notNull().defaultNow()
+});
+
+// ============================================================================
 // Relations
 // ============================================================================
 
@@ -1065,7 +1100,10 @@ export const relations = defineRelations(
     songsLastfmTags,
     artistsLastfmTags,
     albumsLastfmTags,
-    scrobbleQueue
+    scrobbleQueue,
+    playbackPreferences,
+    playbackSession,
+    playbackQueue
   },
   (r) => ({
     // User Preferences Relations

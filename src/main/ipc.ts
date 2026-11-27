@@ -101,6 +101,7 @@ import getSimilarTracks from './other/lastFm/getSimilarTracks';
 import scrobbleSong from './other/lastFm/scrobbleSong';
 import sendNowPlayingSongDataToLastFM from './other/lastFm/sendNowPlayingSongDataToLastFM';
 import reParseSong from './parseSong/reParseSong';
+import { playbackService } from './playback';
 import {
   analyzeAndIndexSingleSong,
   getFeatureIndexingStatus,
@@ -188,13 +189,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     powerMonitor.addListener('on-battery', toggleOnBatteryPower);
     powerMonitor.addListener('suspend', () => {
       logger.info('System is suspending. Pausing audio playback...');
-      if (!mainWindow || mainWindow.isDestroyed()) return;
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState', false);
-      try {
-        audioEngine.pause();
-      } catch (err) {
-        logger.warn('Failed to pause audio engine on system suspend', { error: String(err) });
-      }
+      void playbackService.togglePlayback(false);
     });
 
     // ipcMain.on('app/getSongPosition', (_, position: number) =>
@@ -779,41 +774,85 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       audioEngine.setEqGains(gains)
     );
     ipcMain.handle('app/audioEngine/resetEq', () => audioEngine.resetEq());
+
+    // ? / / / / / / / / /  PLAYBACK SERVICE IPC  / / / / / / / / / / / /
+    ipcMain.handle('app/playback/getState', () => playbackService.getStateSnapshot());
+    ipcMain.handle('app/playback/getQueue', () => playbackService.getQueueSnapshot());
+    ipcMain.handle(
+      'app/playback/playSong',
+      (_, songId: number, autoPlay = true, chosenByUser = true) =>
+        playbackService.playSong(songId, autoPlay, chosenByUser)
+    );
+    ipcMain.handle('app/playback/playUnknownSource', (_, filePath: string, autoPlay = true) =>
+      playbackService.playUnknownSource(filePath, autoPlay)
+    );
+    ipcMain.handle('app/playback/togglePlayPause', (_, forcePlay?: boolean) =>
+      playbackService.togglePlayback(forcePlay)
+    );
+    ipcMain.handle('app/playback/play', () => playbackService.play());
+    ipcMain.handle('app/playback/pause', () => playbackService.pause());
+    ipcMain.handle('app/playback/stop', () => playbackService.stop());
+    ipcMain.handle('app/playback/seek', (_, positionSecs: number) =>
+      playbackService.seek(positionSecs)
+    );
+    ipcMain.handle('app/playback/skipNext', (_, reason?: SongSkipReason) =>
+      playbackService.skipForward(reason)
+    );
+    ipcMain.handle('app/playback/skipPrevious', () => playbackService.skipBackward());
+    ipcMain.handle('app/playback/setVolume', (_, volume: number) =>
+      playbackService.setVolume(volume)
+    );
+    ipcMain.handle('app/playback/toggleMute', (_, forceMuted?: boolean) =>
+      playbackService.toggleMute(forceMuted)
+    );
+    ipcMain.handle('app/playback/setRepeatMode', (_, mode?: RepeatTypes) =>
+      playbackService.setRepeatMode(mode)
+    );
+    ipcMain.handle('app/playback/toggleShuffle', (_, forceShuffling?: boolean) =>
+      playbackService.toggleShuffle(forceShuffling)
+    );
+    ipcMain.handle('app/playback/setPlaybackRate', (_, rate: number) =>
+      playbackService.setPlaybackRate(rate)
+    );
+    ipcMain.handle('app/playback/setAudioDevice', (_, deviceName: string) =>
+      playbackService.setAudioDevice(deviceName)
+    );
+    ipcMain.handle('app/playback/setEqualizer', (_, gains: number[]) =>
+      playbackService.setEqualizer(gains)
+    );
+    ipcMain.handle(
+      'app/playback/createQueue',
+      (
+        _,
+        songIds: number[],
+        queueType: QueueTypes,
+        isShuffle?: boolean,
+        queueId?: string | number,
+        startPlaying?: boolean
+      ) => playbackService.createQueue(songIds, queueType, isShuffle, queueId, startPlaying)
+    );
+    ipcMain.handle('app/playback/addToQueue', (_, songIds: number[]) =>
+      playbackService.addToQueue(songIds)
+    );
+    ipcMain.handle('app/playback/insertNext', (_, songIds: number[]) =>
+      playbackService.insertNext(songIds)
+    );
+    ipcMain.handle('app/playback/removeFromQueue', (_, position: number) =>
+      playbackService.removeFromQueue(position)
+    );
+    ipcMain.handle('app/playback/reorderQueue', (_, fromIndex: number, toIndex: number) =>
+      playbackService.reorderQueue(fromIndex, toIndex)
+    );
+    ipcMain.handle('app/playback/clearQueue', () => playbackService.clearQueue());
+    ipcMain.handle('app/playback/jumpToQueueIndex', (_, position: number, autoPlay = true) =>
+      playbackService.jumpToQueueIndex(position, autoPlay)
+    );
+    ipcMain.handle('app/playback/updateCurrentSongFavorite', (_, isFavorite: boolean) =>
+      playbackService.updateCurrentSongFavorite(isFavorite)
+    );
+
     ipcMain.handle('app/downloadUpdate', async () => downloadAppUpdate());
     ipcMain.handle('app/quitAndInstallUpdate', () => quitAndInstallAppUpdate());
-
-    audioEngine.onEnded(() => {
-      if (!mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('app/audioEngine/trackEnded');
-      }
-    });
-
-    audioEngine.onError((message) => {
-      if (!mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('app/audioEngine/playbackError', {
-          message,
-          target: 'AUDIO_ENGINE'
-        });
-      }
-    });
-
-    audioEngine.onTick((payload) => {
-      if (!mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('app/audioEngine/positionTick', payload);
-      }
-    });
-
-    audioEngine.onTransitioned((path) => {
-      if (!mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('app/audioEngine/trackTransitioned', path);
-      }
-    });
-
-    audioEngine.onDevicesChanged((payload) => {
-      if (!mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('app/audioEngine/devicesChanged', payload);
-      }
-    });
 
     audioEngine.initLogger((record) => {
       if (!record || typeof record !== 'object' || !record.level) return;

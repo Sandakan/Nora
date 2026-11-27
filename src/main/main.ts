@@ -45,6 +45,7 @@ import logger from './logger';
 import { clearTempArtworkFolder } from './other/artworks';
 import { clearDiscordRpcActivity } from './other/discordRPC';
 import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
+import { playbackService } from './playback';
 import {
   startBackgroundFeatureIndexer,
   stopBackgroundFeatureIndexer
@@ -277,21 +278,21 @@ const createWindow = async () => {
   const hwnd = process.platform === 'win32' ? mainWindow.getNativeWindowHandle() : undefined;
   audioEngine.initMediaControls(hwnd, (event) => {
     logger.debug(`OS Media Control Event received: ${event}`);
-    if (!mainWindow || mainWindow.isDestroyed()) return;
 
     if (event === 'toggle') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState');
+      void playbackService.togglePlayback();
     } else if (event === 'play') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState', true);
+      void playbackService.togglePlayback(true);
     } else if (event === 'pause') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState', false);
+      void playbackService.togglePlayback(false);
     } else if (event === 'next') {
-      mainWindow.webContents.send('app/player/skipForward');
+      void playbackService.skipForward('USER_SKIP');
     } else if (event === 'previous') {
-      mainWindow.webContents.send('app/player/skipBackward');
+      playbackService.skipBackward();
     } else if (event === 'stop') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState', false);
+      playbackService.stop();
     } else if (event === 'raise') {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
@@ -410,9 +411,14 @@ app
     });
 
     mainWindow.on('hide', () => {
+      playbackService.setRendererVisible(false);
       mainWindow.webContents.session.clearCache().catch((err) => {
         logger.debug('Failed to clear session cache on window hide:', { err });
       });
+    });
+
+    mainWindow.on('show', () => {
+      playbackService.setRendererVisible(true);
     });
 
     mainWindow.on('moved', manageAppMoveEvent);
@@ -424,11 +430,17 @@ app
 
     mainWindow.on('maximize', () => recordWindowState('maximized'));
 
-    mainWindow.on('minimize', () => recordWindowState('minimized'));
+    mainWindow.on('minimize', () => {
+      playbackService.setRendererVisible(false);
+      recordWindowState('minimized');
+    });
 
     mainWindow.on('unmaximize', () => recordWindowState('normal'));
 
-    mainWindow.on('restore', () => recordWindowState('normal'));
+    mainWindow.on('restore', () => {
+      playbackService.setRendererVisible(true);
+      recordWindowState('normal');
+    });
 
     // app.setPath('crashDumps', path.join(app.getPath('userData'), 'crashDumps'));
 
@@ -451,6 +463,18 @@ app
 
     // ? / / / / / / / / /  IPC RENDERER EVENTS  / / / / / / / / / / / /
     if (mainWindow) {
+      playbackService.configure({
+        sendToRenderer: (channel, payload) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send(channel, payload);
+          }
+        },
+        onPlaybackStateSideEffects: (isPlaying) => {
+          toggleAudioPlayingState(isPlaying);
+        }
+      });
+      await playbackService.initialize();
+
       initializeIPC(mainWindow, abortController.signal);
       flushScrobbleQueue();
       checkForUpdates();
@@ -540,8 +564,10 @@ async function handleBeforeQuit() {
       await Promise.all([promise1, promise2, promise3, promise4, promise5]);
 
       stopBackgroundFeatureIndexer();
+      await playbackService.flushPersistence();
 
       try {
+        playbackService.destroy();
         audioEngine.destroy();
       } catch (err) {
         logger.error('Failed to destroy audio-engine during quit', { err });
@@ -735,7 +761,12 @@ async function handleSecondInstances(_: unknown, argv: string[]) {
   process.argv = argv;
 
   manageSecondInstanceArgs(argv);
-  mainWindow?.webContents.send('app/playSongFromUnknownSource', await checkForStartUpSongs());
+  const startupSong = await checkForStartUpSongs();
+  if (startupSong) {
+    await playbackService.playUnknownSource(startupSong.path, true).catch((err) => {
+      logger.error('Failed to play startup song from second instance', { error: String(err) });
+    });
+  }
 }
 
 function manageSecondInstanceArgs(args: string[]) {

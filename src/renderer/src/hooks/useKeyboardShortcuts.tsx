@@ -191,11 +191,11 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
             toggleIsFavorite();
             break;
           case i18n.t('appShortcutsPrompt.upPlaybackRate'):
-            updatedPlaybackRate = store.state.localStorage.playback.playbackRate || 1;
+            updatedPlaybackRate = store.state.player.playbackRate || 1;
             if (updatedPlaybackRate + 0.05 > 4) updatedPlaybackRate = 4;
             else updatedPlaybackRate += 0.05;
             updatedPlaybackRate = parseFloat(updatedPlaybackRate.toFixed(2));
-            storage.setItem('playback', 'playbackRate', updatedPlaybackRate);
+            void window.api.playback.setPlaybackRate(updatedPlaybackRate);
             addNewNotifications([
               {
                 id: 'playbackRate',
@@ -205,11 +205,11 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
             ]);
             break;
           case i18n.t('appShortcutsPrompt.downPlaybackRate'):
-            updatedPlaybackRate = store.state.localStorage.playback.playbackRate || 1;
+            updatedPlaybackRate = store.state.player.playbackRate || 1;
             if (updatedPlaybackRate - 0.05 < 0.25) updatedPlaybackRate = 0.25;
             else updatedPlaybackRate -= 0.05;
             updatedPlaybackRate = parseFloat(updatedPlaybackRate.toFixed(2));
-            storage.setItem('playback', 'playbackRate', updatedPlaybackRate);
+            void window.api.playback.setPlaybackRate(updatedPlaybackRate);
             addNewNotifications([
               {
                 id: 'playbackRate',
@@ -219,7 +219,7 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
             ]);
             break;
           case i18n.t('appShortcutsPrompt.resetPlaybackRate'):
-            storage.setItem('playback', 'playbackRate', 1);
+            void window.api.playback.setPlaybackRate(1);
             addNewNotifications([
               {
                 id: 'playbackRate',
