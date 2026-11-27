@@ -419,6 +419,7 @@ app
 
     mainWindow.on('show', () => {
       playbackService.setRendererVisible(true);
+      manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
     });
 
     mainWindow.on('moved', manageAppMoveEvent);
@@ -439,6 +440,7 @@ app
 
     mainWindow.on('restore', () => {
       playbackService.setRendererVisible(true);
+      manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
       recordWindowState('normal');
     });
 
@@ -537,7 +539,7 @@ async function manageWindowFinishLoad() {
   logger.debug(`Starting up the renderer.`);
   logMemoryCheckpoint('window-finish-load');
 
-  manageTaskbarPlaybackButtonControls(mainWindow, true, false);
+  manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
 
   nativeTheme.addListener('updated', () => {
     watchForSystemThemeChanges();
