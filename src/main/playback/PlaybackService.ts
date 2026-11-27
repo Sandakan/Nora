@@ -5,7 +5,7 @@ import sendAudioData, { recordSongPlayback } from '../core/sendAudioData';
 import sendAudioDataFromPath from '../core/sendAudioDataFromPath';
 import { getUserSettings } from '../db/queries/settings';
 import { getAllSongs } from '../db/queries/songs';
-import { getUserEqualizerPreset } from '../db/queries/userPreferences';
+import { getUserEqualizerPreset, saveUserEqualizerPreset } from '../db/queries/userPreferences';
 import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
 import logger from '../logger';
 import { getSongRadioQueue } from '../recommendations/recommendationEngine';
@@ -196,7 +196,7 @@ export class PlaybackService {
     });
 
     audioEngine.onDevicesChanged((payload) => {
-      this.emitToRenderer('app/audioEngine/devicesChanged', payload);
+      this.emitToRenderer('playback/devicesChanged', payload);
     });
   }
 
@@ -252,6 +252,7 @@ export class PlaybackService {
       isPlaying: this.isPlaying,
       isStalled: this.isStalled,
       currentSong: this.currentSong,
+      upNextSong: this.preloadedSong,
       isKnownSource: this.currentSong?.isKnownSource ?? true,
       position: this.position,
       duration: this.duration,
@@ -480,8 +481,23 @@ export class PlaybackService {
     this.emitStateChanged();
   }
 
-  setEqualizer(gains: number[]): void {
+  listAudioDevices(): string[] {
+    return audioEngine.listDevices();
+  }
+
+  getDefaultAudioDevice(): string {
+    return audioEngine.getDefaultDevice();
+  }
+
+  setEqualizer(gains: number[], presetName?: string): void {
     audioEngine.setEqGains(gains);
+    void saveUserEqualizerPreset({
+      frequencyBands: gains,
+      isEnabled: gains.some((g) => g !== 0),
+      ...(presetName ? { presetName } : {})
+    }).catch((err) => {
+      logger.warn('Failed to persist equalizer preset', { error: String(err) });
+    });
   }
 
   createQueue(
@@ -654,28 +670,32 @@ export class PlaybackService {
   }
 
   private async preloadNextTrack(): Promise<void> {
+    const prevPreloadedId = this.preloadedSong?.songId ?? null;
     try {
       if (this.repeatMode === 'repeat-1' && this.currentSong) {
         const rawPath = removeDefaultAppProtocolFromFilePath(this.currentSong.path);
         this.preloadedSong = this.currentSong;
         audioEngine.preload(rawPath, this.currentSong.duration);
-        return;
-      }
-
-      let nextId: number | null = null;
-      if (this.queue.hasNext) {
-        nextId = this.queue.nextSongId;
-      } else if (this.repeatMode === 'repeat' && this.queue.length > 0) {
-        nextId = this.queue.songIds[0];
-      }
-
-      if (nextId !== null) {
-        const nextSong = await sendAudioData(nextId, false);
-        this.preloadedSong = nextSong;
-        const rawPath = removeDefaultAppProtocolFromFilePath(nextSong.path);
-        audioEngine.preload(rawPath, nextSong.duration);
       } else {
-        this.preloadedSong = null;
+        let nextId: number | null = null;
+        if (this.queue.hasNext) {
+          nextId = this.queue.nextSongId;
+        } else if (this.repeatMode === 'repeat' && this.queue.length > 0) {
+          nextId = this.queue.songIds[0];
+        }
+
+        if (nextId !== null) {
+          const nextSong = await sendAudioData(nextId, false);
+          this.preloadedSong = nextSong;
+          const rawPath = removeDefaultAppProtocolFromFilePath(nextSong.path);
+          audioEngine.preload(rawPath, nextSong.duration);
+        } else {
+          this.preloadedSong = null;
+        }
+      }
+
+      if ((this.preloadedSong?.songId ?? null) !== prevPreloadedId) {
+        this.emitStateChanged();
       }
     } catch (err) {
       logger.debug('Failed to preload next track', { error: String(err) });

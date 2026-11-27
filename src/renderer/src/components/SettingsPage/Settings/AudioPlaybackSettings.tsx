@@ -41,8 +41,8 @@ const AudioPlaybackSettings = () => {
     setSeekbarScrollInterval(interval.toString());
     setSelectedDevice(savedDevice);
 
-    if (window.api?.audioEngine?.listDevices) {
-      window.api.audioEngine
+    if (window.api?.playback?.listDevices) {
+      window.api.playback
         .listDevices()
         .then((devices) => {
           setAvailableDevices(devices);
@@ -51,8 +51,8 @@ const AudioPlaybackSettings = () => {
           console.error('[AudioPlaybackSettings] Failed to list audio devices:', err);
         });
     }
-    if (window.api?.audioEngine?.getDefaultDevice) {
-      window.api.audioEngine
+    if (window.api?.playback?.getDefaultDevice) {
+      window.api.playback
         .getDefaultDevice()
         .then((dev) => {
           if (dev) setDefaultDeviceName(dev);
@@ -63,8 +63,8 @@ const AudioPlaybackSettings = () => {
     }
 
     let cleanupDevicesListener: (() => void) | undefined;
-    if (window.api?.audioEngine?.onDevicesChanged) {
-      cleanupDevicesListener = window.api.audioEngine.onDevicesChanged(
+    if (window.api?.playback?.onDevicesChanged) {
+      cleanupDevicesListener = window.api.playback.onDevicesChanged(
         ({ defaultDevice, devices }) => {
           setAvailableDevices(devices);
           if (defaultDevice) setDefaultDeviceName(defaultDevice);

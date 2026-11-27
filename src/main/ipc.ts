@@ -44,7 +44,7 @@ import { resolveSeparateArtists } from './core/resolveSeparateArtists';
 import restoreBlacklistedFolders from './core/restoreBlacklistedFolder';
 import restoreBlacklistedSongs from './core/restoreBlacklistedSongs';
 import saveArtworkToSystem from './core/saveArtworkToSystem';
-import sendAudioData, { recordSongPlayback } from './core/sendAudioData';
+import sendAudioData from './core/sendAudioData';
 import sendAudioDataFromPath from './core/sendAudioDataFromPath';
 import sendPlaylistData from './core/sendPlaylistData';
 import sendSongID3Tags from './core/sendSongMetadata';
@@ -85,14 +85,12 @@ import {
   revealSongInFileExplorer,
   sendMessageToRenderer,
   stopScreenSleeping,
-  toggleAudioPlayingState,
   toggleAutoLaunch,
   toggleMiniPlayerAlwaysOnTop,
   toggleOnBatteryPower,
   updateHideWindowOnClose,
   updateTraySingleClickBehavior
 } from './main';
-import { setDiscordRpcActivity } from './other/discordRPC';
 import { generatePalettes } from './other/generatePalette';
 import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
 import getAlbumInfoFromLastFM from './other/lastFm/getAlbumInfoFromLastFM';
@@ -158,14 +156,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.on('app/changeAppTheme', (_, theme?: AppTheme) => changeAppTheme(theme));
 
-    ipcMain.on('app/player/songPlaybackStateChange', (_: unknown, isPlaying: boolean) =>
-      toggleAudioPlayingState(isPlaying)
-    );
-
-    ipcMain.on('app/setDiscordRpcActivity', (_: unknown, activity: DiscordActivity) =>
-      setDiscordRpcActivity(activity)
-    );
-
     ipcMain.on('app/stopScreenSleeping', stopScreenSleeping);
     ipcMain.on('app/allowScreenSleeping', allowScreenSleeping);
 
@@ -203,8 +193,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/getSong', (_, id: number, recordHistory = true) =>
       sendAudioData(id, recordHistory)
     );
-
-    ipcMain.handle('app/recordSongPlayback', (_, id: number) => recordSongPlayback(id));
 
     ipcMain.handle('app/getSongFromUnknownSource', (_, songPath: string) =>
       sendAudioDataFromPath(songPath)
@@ -700,81 +688,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.on('app/restartApp', (_: unknown, reason: string) => restartApp(reason));
 
-    // Native Audio Engine IPC Handlers
-    ipcMain.handle('app/audioEngine/ping', () => audioEngine.ping());
-    ipcMain.handle(
-      'app/audioEngine/load',
-      (
-        _,
-        filePath: string,
-        options?: {
-          autoPlay?: boolean;
-          volume?: number;
-          playbackRate?: number;
-          fallbackDuration?: number;
-          metadata?: {
-            title?: string;
-            artist?: string;
-            album?: string;
-            durationSecs?: number;
-            coverUrl?: string;
-          };
-        }
-      ) => audioEngine.load(filePath, options)
-    );
-    ipcMain.handle('app/audioEngine/preload', (_, filePath: string, fallbackDuration?: number) =>
-      audioEngine.preload(filePath, fallbackDuration)
-    );
-    ipcMain.handle(
-      'app/audioEngine/updateMetadata',
-      (
-        _,
-        metadata: {
-          title?: string;
-          artist?: string;
-          album?: string;
-          durationSecs?: number;
-          coverUrl?: string;
-        }
-      ) => audioEngine.updateMetadata(metadata)
-    );
-    ipcMain.handle('app/audioEngine/play', (_, filePath: string) => audioEngine.play(filePath));
-    ipcMain.handle('app/audioEngine/pause', () => audioEngine.pause());
-    ipcMain.handle('app/audioEngine/resume', () => audioEngine.resume());
-    ipcMain.handle('app/audioEngine/stop', () => audioEngine.stop());
-    ipcMain.handle(
-      'app/audioEngine/setPlaybackStatus',
-      (_, status: string, progressSecs?: number) =>
-        audioEngine.setPlaybackStatus(status, progressSecs)
-    );
-    ipcMain.handle('app/audioEngine/seek', (_, positionSecs: number) =>
-      audioEngine.seek(positionSecs)
-    );
-    ipcMain.handle('app/audioEngine/setVolume', (_, volume: number) =>
-      audioEngine.setVolume(volume)
-    );
-    ipcMain.handle('app/audioEngine/setVolumeWithRamp', (_, target: number, durationMs: number) =>
-      audioEngine.setVolumeWithRamp(target, durationMs)
-    );
-    ipcMain.handle('app/audioEngine/getPosition', () => audioEngine.getPosition());
-    ipcMain.handle('app/audioEngine/getDuration', () => audioEngine.getDuration());
-    ipcMain.handle('app/audioEngine/isEnded', () => audioEngine.isEnded());
-    ipcMain.handle('app/audioEngine/getDefaultDevice', () => audioEngine.getDefaultDevice());
-    ipcMain.handle('app/audioEngine/listDevices', () => audioEngine.listDevices());
-    ipcMain.handle('app/audioEngine/setDevice', (_, deviceName: string) =>
-      audioEngine.setDevice(deviceName)
-    );
-    ipcMain.handle('app/audioEngine/setPlaybackRate', (_, rate: number) =>
-      audioEngine.setPlaybackRate(rate)
-    );
-    ipcMain.handle('app/audioEngine/setEqBand', (_, frequencyHz: number, gainDb: number) =>
-      audioEngine.setEqBand(frequencyHz, gainDb)
-    );
-    ipcMain.handle('app/audioEngine/setEqGains', (_, gains: number[]) =>
-      audioEngine.setEqGains(gains)
-    );
-    ipcMain.handle('app/audioEngine/resetEq', () => audioEngine.resetEq());
-
     // ? / / / / / / / / /  PLAYBACK SERVICE IPC  / / / / / / / / / / / /
     ipcMain.handle('app/playback/getState', () => playbackService.getStateSnapshot());
     ipcMain.handle('app/playback/getQueue', () => playbackService.getQueueSnapshot());
@@ -817,8 +730,12 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/playback/setAudioDevice', (_, deviceName: string) =>
       playbackService.setAudioDevice(deviceName)
     );
-    ipcMain.handle('app/playback/setEqualizer', (_, gains: number[]) =>
-      playbackService.setEqualizer(gains)
+    ipcMain.handle('app/playback/listDevices', () => playbackService.listAudioDevices());
+    ipcMain.handle('app/playback/getDefaultDevice', () =>
+      playbackService.getDefaultAudioDevice()
+    );
+    ipcMain.handle('app/playback/setEqualizer', (_, gains: number[], presetName?: string) =>
+      playbackService.setEqualizer(gains, presetName)
     );
     ipcMain.handle(
       'app/playback/createQueue',

@@ -79,6 +79,7 @@ export const reducer = (state: AppReducer, action: AppReducerStateActions): AppR
       return {
         ...state,
         currentSongData: snap.currentSong ?? ({} as AudioPlayerData),
+        upNextSongData: snap.upNextSong ?? ({} as AudioPlayerData),
         player: {
           ...state.player,
           isCurrentSongPlaying: snap.isPlaying,

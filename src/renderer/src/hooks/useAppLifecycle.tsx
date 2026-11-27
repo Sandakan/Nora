@@ -1,15 +1,12 @@
 import { useEffect } from 'react';
 
 import type PlaybackClient from '../other/playbackClient';
-import type { QueueClient } from '../other/playbackClient';
 import { dispatch } from '../store/store';
 import storage from '../utils/localStorage';
 
 export interface AppLifecycleDependencies {
   audio: PlaybackClient;
-  playerQueue: QueueClient;
   playSongFromUnknownSource: (audioPlayerData: AudioPlayerData, isStartPlay?: boolean) => void;
-  changeUpNextSongData: (upNextSongData?: AudioPlayerData) => void;
   windowManagement: {
     addSongTitleToTitleBar: () => void;
     resetTitleBarInfo: () => void;
@@ -17,12 +14,11 @@ export interface AppLifecycleDependencies {
 }
 
 /**
- * Slimmed app lifecycle hook: initializes PlaybackClient from Main,
- * syncs upNextSongData on queue position changes, and updates window title bar on play/pause.
+ * Slimmed app lifecycle hook: initializes PlaybackClient from Main
+ * and updates window title bar on play/pause.
  */
 export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
-  const { audio: player, playerQueue, playSongFromUnknownSource, changeUpNextSongData, windowManagement } =
-    dependencies;
+  const { audio: player, playSongFromUnknownSource, windowManagement } = dependencies;
 
   useEffect(() => {
     player.initialize();
@@ -47,27 +43,6 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
 
     return () => {
       document.removeEventListener('localStorage', syncLocalStorage);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const unsubscribeUpNext = playerQueue.on('positionChange', async () => {
-      const nextSongId = playerQueue.nextSongId;
-      if (nextSongId) {
-        try {
-          const songData = await window.api.audioLibraryControls.getSong(nextSongId, false);
-          if (songData) changeUpNextSongData(songData);
-        } catch (err) {
-          console.error('Failed to fetch up next song:', err);
-        }
-      } else {
-        changeUpNextSongData(undefined);
-      }
-    });
-
-    return () => {
-      unsubscribeUpNext();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

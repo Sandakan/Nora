@@ -69,7 +69,6 @@ window.addEventListener('offline', updateNetworkStatus);
 export default function App() {
   // ? INITIALIZE PLAYER AND QUEUE (thin IPC client adapters)
   const player = useAudioPlayer();
-  const playerQueue = player.queue;
 
   // const [content, dispatch] = useReducer(reducer, DEFAULT_REDUCER_DATA);
   // // Had to use a Ref in parallel with the Reducer to avoid an issue that happens when using content.* not giving the intended data in useCallback functions even though it was added as a dependency of that function.
@@ -212,9 +211,7 @@ export default function App() {
   // This hook now manages all player event listeners, IPC controls, and lifecycle events
   useAppLifecycle({
     audio: player,
-    playerQueue,
     playSongFromUnknownSource,
-    changeUpNextSongData,
     windowManagement
   });
 

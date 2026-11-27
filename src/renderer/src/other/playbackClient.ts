@@ -206,6 +206,7 @@ class PlaybackClient extends EventTarget {
     isPlaying: false,
     isStalled: false,
     currentSong: null,
+    upNextSong: null,
     isKnownSource: true,
     position: 0,
     duration: 0,
@@ -427,7 +428,7 @@ class PlaybackClient extends EventTarget {
     return window.api.playback.playSong(songId, autoPlay, true);
   }
 
-  applyEqualizerSettings(eq: Equalizer): void {
+  applyEqualizerSettings(eq: Equalizer, presetName?: string): void {
     const gains = [
       eq.thirtyTwoHertzFilter ?? 0,
       eq.sixtyFourHertzFilter ?? 0,
@@ -440,7 +441,7 @@ class PlaybackClient extends EventTarget {
       eq.eightThousandHertzFilter ?? 0,
       eq.sixteenThousandHertzFilter ?? 0
     ];
-    void window.api.playback.setEqualizer(gains);
+    void window.api.playback.setEqualizer(gains, presetName);
   }
 
   destroy(): void {

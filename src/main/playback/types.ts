@@ -2,6 +2,7 @@ export interface PlaybackStateSnapshot {
   isPlaying: boolean;
   isStalled: boolean;
   currentSong: AudioPlayerData | null;
+  upNextSong: AudioPlayerData | null;
   isKnownSource: boolean;
   position: number;
   duration: number;
