@@ -152,13 +152,13 @@ describe('recommendationEngine helpers', () => {
       vi.mocked(db.query.songAudioFeatures.findFirst).mockResolvedValueOnce({
         songId: 1,
         featureVector: candidate1Vec
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findFirst>>);
 
       vi.mocked(db.query.songAudioFeatures.findMany).mockResolvedValueOnce([
         { songId: 1, featureVector: candidate1Vec },
         { songId: 2, featureVector: candidate2Vec },
         { songId: 3, featureVector: candidate3Vec }
-      ] as any);
+      ] as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findMany>>);
 
       const queue = await getSongRadioQueue(1, 2);
       expect(queue).toEqual([2, 3]);

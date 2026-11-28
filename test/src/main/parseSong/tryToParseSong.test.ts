@@ -112,19 +112,41 @@ describe('tryToParseSong', () => {
       await import('../../../../src/main/parseSong/manageAlbumArtistOfParsedSong')
     ).default;
 
-    vi.mocked(fs.default.stat).mockResolvedValue(createMockFileStats() as any);
-    vi.mocked(taglib.File.createFromPath).mockReturnValue(createMockSongMetadata() as any);
+    vi.mocked(fs.default.stat).mockResolvedValue(
+      createMockFileStats() as unknown as Awaited<ReturnType<typeof fs.default.stat>>
+    );
+    vi.mocked(taglib.File.createFromPath).mockReturnValue(
+      createMockSongMetadata() as unknown as ReturnType<typeof taglib.File.createFromPath>
+    );
     vi.mocked(isSongWithPathAvailable).mockResolvedValue(false);
-    vi.mocked(saveSong).mockResolvedValue(createMockSongData() as any);
-    vi.mocked(storeArtworks).mockResolvedValue(createMockArtworkData() as any);
-    vi.mocked(linkArtworksToSong).mockResolvedValue([] as any);
-    vi.mocked(manageAlbumsOfParsedSong).mockResolvedValue(createMockAlbumManagerResult() as any);
-    vi.mocked(manageArtistsOfParsedSong).mockResolvedValue(createMockArtistManagerResult() as any);
-    vi.mocked(manageGenresOfParsedSong).mockResolvedValue(createMockGenreManagerResult() as any);
+    vi.mocked(saveSong).mockResolvedValue(
+      createMockSongData() as unknown as Awaited<ReturnType<typeof saveSong>>
+    );
+    vi.mocked(storeArtworks).mockResolvedValue(
+      createMockArtworkData() as unknown as Awaited<ReturnType<typeof storeArtworks>>
+    );
+    vi.mocked(linkArtworksToSong).mockResolvedValue(
+      [] as unknown as Awaited<ReturnType<typeof linkArtworksToSong>>
+    );
+    vi.mocked(manageAlbumsOfParsedSong).mockResolvedValue(
+      createMockAlbumManagerResult() as unknown as Awaited<
+        ReturnType<typeof manageAlbumsOfParsedSong>
+      >
+    );
+    vi.mocked(manageArtistsOfParsedSong).mockResolvedValue(
+      createMockArtistManagerResult() as unknown as Awaited<
+        ReturnType<typeof manageArtistsOfParsedSong>
+      >
+    );
+    vi.mocked(manageGenresOfParsedSong).mockResolvedValue(
+      createMockGenreManagerResult() as unknown as Awaited<
+        ReturnType<typeof manageGenresOfParsedSong>
+      >
+    );
     vi.mocked(manageAlbumArtistOfParsedSong).mockResolvedValue({
       newAlbumArtists: [],
       relevantAlbumArtists: []
-    } as any);
+    } as unknown as Awaited<ReturnType<typeof manageAlbumArtistOfParsedSong>>);
   });
 
   afterEach(() => {

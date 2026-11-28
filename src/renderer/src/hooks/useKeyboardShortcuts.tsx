@@ -2,13 +2,12 @@ import i18n from '@renderer/i18n';
 import { normalizedKeys } from '@renderer/other/appShortcuts';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { lazy, useCallback, useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { AppShortcutsPrompt } from '../components/LazyPrompts';
 import storage from '../utils/localStorage';
 import { useAudioPlayer } from './useAudioPlayer';
-
-const AppShortcutsPrompt = lazy(() => import('../components/SettingsPage/AppShortcutsPrompt'));
 
 /** Dependencies required by the keyboard shortcuts hook */
 export interface KeyboardShortcutDependencies {

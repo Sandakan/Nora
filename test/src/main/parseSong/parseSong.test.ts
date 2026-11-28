@@ -105,19 +105,41 @@ describe('parseSong', () => {
       await import('../../../../src/main/parseSong/manageAlbumArtistOfParsedSong')
     ).default;
 
-    vi.mocked(fs.default.stat).mockResolvedValue(createMockFileStats() as any);
-    vi.mocked(taglib.File.createFromPath).mockReturnValue(createMockSongMetadata() as any);
+    vi.mocked(fs.default.stat).mockResolvedValue(
+      createMockFileStats() as unknown as Awaited<ReturnType<typeof fs.default.stat>>
+    );
+    vi.mocked(taglib.File.createFromPath).mockReturnValue(
+      createMockSongMetadata() as unknown as ReturnType<typeof taglib.File.createFromPath>
+    );
     vi.mocked(isSongWithPathAvailable).mockResolvedValue(false);
-    vi.mocked(saveSong).mockResolvedValue(createMockSongData() as any);
-    vi.mocked(storeArtworks).mockResolvedValue(createMockArtworkData() as any);
-    vi.mocked(linkArtworksToSong).mockResolvedValue([] as any);
-    vi.mocked(manageAlbumsOfParsedSong).mockResolvedValue(createMockAlbumManagerResult() as any);
-    vi.mocked(manageArtistsOfParsedSong).mockResolvedValue(createMockArtistManagerResult() as any);
-    vi.mocked(manageGenresOfParsedSong).mockResolvedValue(createMockGenreManagerResult() as any);
+    vi.mocked(saveSong).mockResolvedValue(
+      createMockSongData() as unknown as Awaited<ReturnType<typeof saveSong>>
+    );
+    vi.mocked(storeArtworks).mockResolvedValue(
+      createMockArtworkData() as unknown as Awaited<ReturnType<typeof storeArtworks>>
+    );
+    vi.mocked(linkArtworksToSong).mockResolvedValue(
+      [] as unknown as Awaited<ReturnType<typeof linkArtworksToSong>>
+    );
+    vi.mocked(manageAlbumsOfParsedSong).mockResolvedValue(
+      createMockAlbumManagerResult() as unknown as Awaited<
+        ReturnType<typeof manageAlbumsOfParsedSong>
+      >
+    );
+    vi.mocked(manageArtistsOfParsedSong).mockResolvedValue(
+      createMockArtistManagerResult() as unknown as Awaited<
+        ReturnType<typeof manageArtistsOfParsedSong>
+      >
+    );
+    vi.mocked(manageGenresOfParsedSong).mockResolvedValue(
+      createMockGenreManagerResult() as unknown as Awaited<
+        ReturnType<typeof manageGenresOfParsedSong>
+      >
+    );
     vi.mocked(manageAlbumArtistOfParsedSong).mockResolvedValue({
       newAlbumArtists: [],
       relevantAlbumArtists: []
-    } as any);
+    } as unknown as Awaited<ReturnType<typeof manageAlbumArtistOfParsedSong>>);
   });
 
   afterEach(() => {
@@ -140,7 +162,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -200,19 +224,19 @@ describe('parseSong', () => {
         createMockArtistManagerResult({
           newArtists: [{ id: 1, name: 'New Artist' }],
           relevantArtists: [{ id: 1, name: 'New Artist' }]
-        }) as any
+        }) as unknown as Awaited<ReturnType<typeof manageArtistsOfParsedSong>>
       );
       vi.mocked(manageAlbumsOfParsedSong).mockResolvedValue(
         createMockAlbumManagerResult({
           newAlbum: { id: 1, title: 'New Album' },
           relevantAlbum: { id: 1, title: 'New Album' }
-        }) as any
+        }) as unknown as Awaited<ReturnType<typeof manageAlbumsOfParsedSong>>
       );
       vi.mocked(manageGenresOfParsedSong).mockResolvedValue(
         createMockGenreManagerResult({
           newGenres: [{ id: 1, name: 'New Genre' }],
           relevantGenres: [{ id: 1, name: 'New Genre' }]
-        }) as any
+        }) as unknown as Awaited<ReturnType<typeof manageGenresOfParsedSong>>
       );
 
       await parseSong(songPath);
@@ -246,7 +270,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -269,7 +295,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -289,7 +317,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -311,7 +341,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -333,7 +365,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -357,7 +391,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -379,7 +415,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -401,7 +439,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -421,7 +461,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -441,7 +483,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -463,7 +507,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -482,7 +528,9 @@ describe('parseSong', () => {
       });
 
       const taglib = await import('node-taglib-sharp');
-      vi.mocked(taglib.File.createFromPath).mockReturnValue(mockMetadata as any);
+      vi.mocked(taglib.File.createFromPath).mockReturnValue(
+        mockMetadata as unknown as ReturnType<typeof taglib.File.createFromPath>
+      );
 
       await parseSong(songPath);
 
@@ -497,8 +545,12 @@ describe('parseSong', () => {
 
       const { saveSong } = await import('../../../../src/main/db/queries/songs');
       const { storeArtworks } = await import('../../../../src/main/other/artworks');
-      vi.mocked(saveSong).mockResolvedValue(mockSongData as any);
-      vi.mocked(storeArtworks).mockResolvedValue(mockArtworkData as any);
+      vi.mocked(saveSong).mockResolvedValue(
+        mockSongData as unknown as Awaited<ReturnType<typeof saveSong>>
+      );
+      vi.mocked(storeArtworks).mockResolvedValue(
+        mockArtworkData as unknown as Awaited<ReturnType<typeof storeArtworks>>
+      );
 
       await parseSong(songPath);
 
@@ -542,7 +594,7 @@ describe('parseSong', () => {
       vi.mocked(taglib.File.createFromPath).mockReturnValue({
         tag: null,
         properties: createMockSongMetadata().properties
-      } as any);
+      } as unknown as ReturnType<typeof taglib.File.createFromPath>);
 
       await parseSong(songPath);
 
@@ -582,7 +634,8 @@ describe('parseSong', () => {
       const songPath = '/test/trx-context-song.mp3';
       const mockTrx = { some: 'transaction' };
       const { db } = await import('../../../../src/main/db/db');
-      vi.mocked(db.transaction).mockImplementation((callback: any) => callback(mockTrx));
+      vi.mocked(db.transaction).mockImplementation(((callback: (trx: unknown) => unknown) =>
+        callback(mockTrx)) as unknown as typeof db.transaction);
 
       await parseSong(songPath);
 
@@ -627,7 +680,9 @@ describe('parseSong', () => {
       await expect(parseSong(songPath)).rejects.toThrow();
 
       // parseQueue cleanup is implicit - verify by attempting to parse again
-      vi.mocked(saveSong).mockResolvedValue(createMockSongData() as any);
+      vi.mocked(saveSong).mockResolvedValue(
+        createMockSongData() as unknown as Awaited<ReturnType<typeof saveSong>>
+      );
       await parseSong(songPath);
 
       // Should be called (not blocked by parseQueue)
@@ -649,7 +704,9 @@ describe('parseSong', () => {
       const songPath = '/test/message-song.mp3';
       const mockSongData = createMockSongData({ id: 123, title: 'Message Song' });
       const { saveSong } = await import('../../../../src/main/db/queries/songs');
-      vi.mocked(saveSong).mockResolvedValue(mockSongData as any);
+      vi.mocked(saveSong).mockResolvedValue(
+        mockSongData as unknown as Awaited<ReturnType<typeof saveSong>>
+      );
 
       await parseSong(songPath);
 
@@ -701,7 +758,9 @@ describe('parseSong', () => {
       });
 
       const fs = await import('fs/promises');
-      vi.mocked(fs.default.stat).mockResolvedValue(mockStats as any);
+      vi.mocked(fs.default.stat).mockResolvedValue(
+        mockStats as unknown as Awaited<ReturnType<typeof fs.default.stat>>
+      );
 
       await parseSong(songPath);
 
@@ -718,7 +777,9 @@ describe('parseSong', () => {
     test('should use current date when stats are null', async () => {
       const songPath = '/test/no-stats-song.mp3';
       const fs = await import('fs/promises');
-      vi.mocked(fs.default.stat).mockResolvedValue(null as any);
+      vi.mocked(fs.default.stat).mockResolvedValue(
+        null as unknown as Awaited<ReturnType<typeof fs.default.stat>>
+      );
 
       const beforeParse = new Date();
       await parseSong(songPath);
@@ -749,7 +810,9 @@ describe('parseSong', () => {
       const songPath = '/test/logs/complete-song.mp3';
       const mockSongData = createMockSongData({ id: 456, title: 'Complete Song' });
       const { saveSong } = await import('../../../../src/main/db/queries/songs');
-      vi.mocked(saveSong).mockResolvedValue(mockSongData as any);
+      vi.mocked(saveSong).mockResolvedValue(
+        mockSongData as unknown as Awaited<ReturnType<typeof saveSong>>
+      );
 
       await parseSong(songPath);
 

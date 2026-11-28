@@ -14,7 +14,7 @@ import Checkbox from '../Checkbox';
 import Img from '../Img';
 import ReleaseNotesAppUpdateInfo from './ReleaseNotesAppUpdateInfo';
 import Version from './Version';
-import { parseMarkdownLinks } from './VersionNote';
+import { parseMarkdownLinks } from './parseReleaseNoteText';
 
 const ReleaseNotesPrompt = () => {
   const appUpdatesState = useStore(store, (state) => state.appUpdatesState);

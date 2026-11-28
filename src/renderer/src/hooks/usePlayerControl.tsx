@@ -1,11 +1,9 @@
-import { lazy, useCallback, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ErrorPrompt, SongUnplayableErrorPrompt } from '../components/LazyPrompts';
 import type PlaybackClient from '../other/playbackClient';
 import { dispatch, store } from '../store/store';
-
-const ErrorPrompt = lazy(() => import('../components/ErrorPrompt'));
-const SongUnplayableErrorPrompt = lazy(() => import('../components/SongUnplayableErrorPrompt'));
 
 export function usePlayerControl(
   _playerInstance: PlaybackClient,

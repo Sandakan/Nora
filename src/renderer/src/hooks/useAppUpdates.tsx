@@ -1,15 +1,12 @@
-import { lazy, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { releaseNotes, version } from '../../../../package.json';
+import { ReleaseNotesPrompt } from '../components/LazyPrompts';
 import { store } from '../store/store';
 import isLatestVersion from '../utils/isLatestVersion';
 import storage from '../utils/localStorage';
 import log from '../utils/log';
 import { parseChangelog } from '../utils/parseChangelog';
-
-const ReleaseNotesPrompt = lazy(
-  () => import('../components/ReleaseNotesPrompt/ReleaseNotesPrompt')
-);
 
 /** Dependencies required by the useAppUpdates hook. */
 export interface AppUpdatesDependencies {

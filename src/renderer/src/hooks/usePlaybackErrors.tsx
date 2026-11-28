@@ -1,9 +1,8 @@
-import { lazy, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { ErrorPrompt } from '../components/LazyPrompts';
 import type PlaybackClient from '../other/playbackClient';
-
-const ErrorPrompt = lazy(() => import('../components/ErrorPrompt'));
 
 /**
  * Subscribes to Main-process PlaybackService error events and surfaces a prompt
