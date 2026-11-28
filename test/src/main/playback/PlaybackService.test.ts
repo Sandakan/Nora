@@ -191,7 +191,7 @@ describe('PlaybackService', () => {
     vi.clearAllMocks();
 
     await engineCallbacks.ended?.();
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(service.queue.currentSongId).toBe(20);
     expect(audioEngine.load).toHaveBeenCalled();
@@ -199,11 +199,11 @@ describe('PlaybackService', () => {
 
   it('keeps playback active and does not reload with autoPlay=false on gapless transition', async () => {
     await service.playSong(10, true);
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
     vi.clearAllMocks();
 
     await engineCallbacks.transitioned?.('C:/music/20.mp3');
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(service.queue.currentSongId).toBe(20);
     expect(service.getStateSnapshot().isPlaying).toBe(true);

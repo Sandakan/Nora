@@ -112,9 +112,9 @@ export class ListeningSessionManager {
     }
   }
 
-  stopCurrentSession(isSongEnded = false): void {
+  stopCurrentSession(isSongEnded = false): Promise<void> {
     const session = this.session;
-    if (!session) return;
+    if (!session) return Promise.resolve();
     this.session = null;
 
     if (session.nowPlayingTimer) clearTimeout(session.nowPlayingTimer);
@@ -131,15 +131,18 @@ export class ListeningSessionManager {
         const rawRatio = elapsed / duration;
         const clampedRatio =
           session.passedFullListenRange && rawRatio > 0.99 ? 1 : Math.min(1, rawRatio);
-        void updateSongListeningData(songData.songId, 'LISTEN', clampedRatio, chosenByUser).catch(
-          (err) => logger.error('Failed to record LISTEN event', { error: String(err) })
+        return updateSongListeningData(songData.songId, 'LISTEN', clampedRatio, chosenByUser).catch(
+          (err) => {
+            logger.error('Failed to record LISTEN event', { error: String(err) });
+          }
         );
       } else if (!isSongEnded) {
-        void updateSongListeningData(songData.songId, 'SKIP', 1).catch((err) =>
-          logger.error('Failed to record SKIP event', { error: String(err) })
-        );
+        return updateSongListeningData(songData.songId, 'SKIP', 1).catch((err) => {
+          logger.error('Failed to record SKIP event', { error: String(err) });
+        });
       }
     }
+    return Promise.resolve();
   }
 
   getAccumulatedSeconds(): number {

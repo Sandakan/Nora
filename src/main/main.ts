@@ -228,6 +228,14 @@ const handleZoomFactorChanged = async () => {
   await persistWindowZoomFactor(zoomFactor);
 };
 
+const clearWindowSessionCache = async () => {
+  try {
+    await mainWindow.webContents.session.clearCache();
+  } catch (err) {
+    logger.debug('Failed to clear session cache on window hide:', { err });
+  }
+};
+
 const restoreWindowZoomOnFocus = () => {
   applyWindowZoomFactor(currentWindowZoomFactor, 'window-focus');
 };
@@ -396,12 +404,10 @@ app
 
     mainWindow.webContents.once('did-finish-load', manageWindowFinishLoad);
 
-    app.on('before-quit', () => {
+    app.on('before-quit', (event) => {
       isAppQuitting = true;
+      handleBeforeQuit(event);
     });
-    app.on('before-quit', handleBeforeQuit);
-
-    app.on('will-quit', closeDatabaseInstance);
 
     mainWindow.on('close', (event) => {
       if (!isAppQuitting && hideWindowOnClose) {
@@ -412,9 +418,7 @@ app
 
     mainWindow.on('hide', () => {
       playbackService.setRendererVisible(false);
-      mainWindow.webContents.session.clearCache().catch((err) => {
-        logger.debug('Failed to clear session cache on window hide:', { err });
-      });
+      void clearWindowSessionCache();
     });
 
     mainWindow.on('show', () => {
@@ -548,8 +552,14 @@ async function manageWindowFinishLoad() {
 }
 
 let asyncOperationDone = false;
-async function handleBeforeQuit() {
-  if (!asyncOperationDone) {
+let isQuitCleanupRunning = false;
+function handleBeforeQuit(event: Electron.Event) {
+  if (asyncOperationDone) return;
+  event.preventDefault();
+  if (isQuitCleanupRunning) return;
+  isQuitCleanupRunning = true;
+
+  void (async () => {
     try {
       try {
         await clearDiscordRpcActivity();
@@ -575,17 +585,20 @@ async function handleBeforeQuit() {
         logger.error('Failed to destroy audio-engine during quit', { err });
       }
 
-      mainWindow.webContents.send('app/beforeQuitEvent');
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('app/beforeQuitEvent');
+      }
       await closeDatabaseInstance();
 
       logger.debug(`Quiting Nora`, { uptime: `${Math.floor(process.uptime())} seconds` });
-      asyncOperationDone = true;
     } catch (error) {
-      asyncOperationDone = true;
       console.error(error);
       logger.error('Error occurred when quiting the app.', { error });
+    } finally {
+      asyncOperationDone = true;
+      app.quit();
     }
-  }
+  })();
 }
 
 export function toggleAudioPlayingState(isPlaying: boolean) {

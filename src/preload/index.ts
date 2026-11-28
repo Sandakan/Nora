@@ -644,7 +644,7 @@ const recommendations = {
 };
 
 const appUpdates = {
-  downloadUpdate: (): Promise<any> => ipcRenderer.invoke('app/downloadUpdate'),
+  downloadUpdate: (): Promise<unknown> => ipcRenderer.invoke('app/downloadUpdate'),
   quitAndInstallUpdate: (): Promise<void> => ipcRenderer.invoke('app/quitAndInstallUpdate')
 };
 

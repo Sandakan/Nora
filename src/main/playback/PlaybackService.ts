@@ -576,7 +576,10 @@ export class PlaybackService {
   }
 
   async flushPersistence(): Promise<void> {
-    this.listening.stopCurrentSession(false);
+    if (this.isPlaying) {
+      this.position = audioEngine.getPosition();
+    }
+    await this.listening.stopCurrentSession(false);
     if (this.currentSong?.isKnownSource) {
       this.persistence.saveSession(
         { currentSongId: this.currentSong.songId, stoppedPosition: this.position },

@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exported `getPlayer()` singleton accessor from `useAudioPlayer.tsx`.
 - Added smooth 60 FPS `requestAnimationFrame` duration counter animation to `LyricsEditingPageDurationCounter` during playback.
 - Added centralized `useActiveLyricLine` coordinator hook to track active lyric lines at 60 FPS using monotonic clock interpolation while keeping inactive lines idle.
+- Added central Main-process playback architecture (`src/main/playback/`): `PlaybackService`, `QueueManager`, `ListeningSessionManager` (monotonic elapsed-time analytics, Last.fm scrobbling, unified Discord RPC), and `PlaybackPersistence` backed by 3 PGlite/Drizzle singleton tables (`playback_preferences`, `playback_session`, `playback_queue`).
+- Added unified `window.api.playback` IPC namespace and thin renderer `PlaybackClient` / `QueueClient` adapter.
 
 ### Changed
 
@@ -42,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Further reduced Main and Renderer memory usage (~71 MiB combined savings) by lazy-loading language/conversion, translation, palette, and database-dump modules (`pinyin-pro`, `romaja`, `wanakana`, `@vitalets/google-translate-api`, `node-vibrant`, `pg_dump`) on demand, stripping `ReactQueryDevtools` from production builds, tightening TanStack Query `gcTime` to 2 minutes, and clearing Chromium session cache when hiding to tray.
 - Prefixed the playing window title with `Nora — ` in `useWindowManagement.tsx` so Windows Task Manager and Alt+Tab clearly identify the app alongside the active track.
 - Upgraded Drizzle ORM and Drizzle Kit to `1.0.0-rc.6`, migrated schema relations to `defineRelations()` (RQB v2), and converted local migrations to v3 folder format.
+- Moved queue management, listening session recording, `upNextSong` tracking, audio device switching, and equalizer preset persistence from the renderer into Main's `PlaybackService`, removing legacy renderer playback/queue/listening/RPC modules and dead `app/audioEngine/*` and `app/player/*` IPC channels.
+- Routed OS media controls, Windows taskbar thumbnail buttons, and system suspend events directly to `PlaybackService`, and gated 100ms position tick IPC broadcasts on window visibility (`0 Hz` when hidden or minimized).
 
 ### Fixed
 
@@ -53,6 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed up to 100ms lyric timestamp quantization jitter when syncing lyrics in the lyrics editor.
 - Fixed up to 100ms line transition delay and word-level karaoke timing jitter across Lyrics Page, Full Screen Player, and Mini Player.
 - Fixed `[INEFFECTIVE_DYNAMIC_IMPORT]` build warning and circular dependency between `featureIndexer.ts` and `main.ts` by resolving the window via `BrowserWindow.getAllWindows()`.
+- Fixed gapless track transitions reloading the next song in a paused state due to `positionChange` bypassing the `currentLoadedSongId` guard.
+- Fixed Windows taskbar thumbnail playback buttons (`setThumbarButtons`) not appearing or disappearing after hide/restore cycles by adding bounded registration retries and re-applying buttons on `show` and `restore`.
 
 ## [4.0.0-alpha.5] - 2026-08-05
 
