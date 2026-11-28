@@ -3,34 +3,22 @@
   "version": "10",
   "dialect": "postgres",
   "id": "204cc04e-9f97-45e0-a636-83c31116f7cb",
-  "prevIds": [
-    "c2e1191e-f3d1-4b45-913a-abbb2c85b914"
-  ],
+  "prevIds": ["c2e1191e-f3d1-4b45-913a-abbb2c85b914"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "repeat_mode"
-      ],
+      "statementTarget": ["enum", "public", "repeat_mode"],
       "writes": [
         "s|enum|public.repeat_mode",
         "n|enum|public.repeat_mode",
         "e|enum|public.repeat_mode",
         "n|type|public.repeat_mode"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "playback_preferences"
-      ],
+      "statementTarget": ["table", "public", "playback_preferences"],
       "writes": [
         "s|tbl|public.playback_preferences",
         "n|tbl|public.playback_preferences",
@@ -39,18 +27,11 @@
         "n|type|public.playback_preferences",
         "n|rel|public.playback_preferences_pkey"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.repeat_mode"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.repeat_mode"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "playback_queue"
-      ],
+      "statementTarget": ["table", "public", "playback_queue"],
       "writes": [
         "s|tbl|public.playback_queue",
         "n|tbl|public.playback_queue",
@@ -59,17 +40,11 @@
         "n|type|public.playback_queue",
         "n|rel|public.playback_queue_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "playback_session"
-      ],
+      "statementTarget": ["table", "public", "playback_session"],
       "writes": [
         "s|tbl|public.playback_session",
         "n|tbl|public.playback_session",
@@ -78,17 +53,11 @@
         "n|type|public.playback_session",
         "n|rel|public.playback_session_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "playback_session"
-      ],
+      "statementTarget": ["table", "public", "playback_session"],
       "writes": [
         "s|fk|public.playback_session.playback_session_current_song_id_songs_id_fkey",
         "n|fk|public.playback_session.playback_session_current_song_id_songs_id_fkey",
@@ -139,11 +108,7 @@
       "row": {
         "schema": "public",
         "name": "repeat_mode",
-        "values": [
-          "false",
-          "repeat",
-          "repeat-1"
-        ],
+        "values": ["false", "repeat", "repeat-1"],
         "entityType": "enums"
       }
     },
@@ -469,14 +434,10 @@
         "table": "playback_session",
         "name": "playback_session_current_song_id_songs_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "current_song_id"
-        ],
+        "columns": ["current_song_id"],
         "schemaTo": "public",
         "tableTo": "songs",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -488,9 +449,7 @@
         "schema": "public",
         "table": "playback_preferences",
         "name": "playback_preferences_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -501,9 +460,7 @@
         "schema": "public",
         "table": "playback_queue",
         "name": "playback_queue_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -514,9 +471,7 @@
         "schema": "public",
         "table": "playback_session",
         "name": "playback_session_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }

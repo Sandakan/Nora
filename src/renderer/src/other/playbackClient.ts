@@ -4,7 +4,6 @@ import type {
   PlaybackStateSnapshot,
   QueueStateSnapshot
 } from '../../../main/playback/types';
-
 import { dispatch, store } from '../store/store';
 
 type PlayerEventType =
@@ -25,8 +24,8 @@ type EventCallback<T = unknown> = (data: T) => void;
 type QueueEventType = 'positionChange' | 'queueChange' | 'metadataChange';
 
 /**
- * Thin renderer-side adapter for the Main-process QueueManager.
- * Mirrors QueueStateSnapshot for synchronous UI reads and forwards mutations over IPC.
+ * Thin renderer-side adapter for the Main-process QueueManager. Mirrors QueueStateSnapshot for
+ * synchronous UI reads and forwards mutations over IPC.
  */
 class QueueClient {
   songIds: number[] = [];
@@ -192,8 +191,8 @@ class QueueClient {
 }
 
 /**
- * Thin renderer-side adapter over Main's PlaybackService.
- * Maintains EventTarget + `.on()`/`.off()` compatibility for seekbars, lyrics, and UI hooks.
+ * Thin renderer-side adapter over Main's PlaybackService. Maintains EventTarget + `.on()`/`.off()`
+ * compatibility for seekbars, lyrics, and UI hooks.
  */
 class PlaybackClient extends EventTarget {
   readonly queue = new QueueClient();

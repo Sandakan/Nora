@@ -25,9 +25,9 @@ const truncateText = (text: string, maxLength: number) =>
   text.length > maxLength ? `${text.slice(0, maxLength - 3)}...` : text;
 
 /**
- * Tracks active listening sessions in Main using monotonic elapsed time,
- * records LISTEN / SKIP / SEEK analytics to PGlite, dispatches Last.fm Now Playing & Scrobbles,
- * and owns unified Discord Rich Presence updates.
+ * Tracks active listening sessions in Main using monotonic elapsed time, records LISTEN / SKIP /
+ * SEEK analytics to PGlite, dispatches Last.fm Now Playing & Scrobbles, and owns unified Discord
+ * Rich Presence updates.
  */
 export class ListeningSessionManager {
   private session: ActiveSession | null = null;

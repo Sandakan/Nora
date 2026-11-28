@@ -19,7 +19,10 @@ export function usePlayerControl(
 
   const toggleSongPlayback = useCallback(
     (startPlay?: boolean | unknown) => {
-      if (store.state.currentSongData?.songId || store.state.localStorage.queue.songIds.length > 0) {
+      if (
+        store.state.currentSongData?.songId ||
+        store.state.localStorage.queue.songIds.length > 0
+      ) {
         const forcePlay = typeof startPlay === 'boolean' ? startPlay : undefined;
         return window.api.playback.togglePlayPause(forcePlay).catch((err) => {
           console.error('[usePlayerControl] togglePlayPause error:', err);

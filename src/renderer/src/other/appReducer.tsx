@@ -1,8 +1,8 @@
-import type { PlaybackStateSnapshot, QueueStateSnapshot } from '../../../main/playback/types';
 import i18n from '@renderer/i18n';
 import storage from '@renderer/utils/localStorage';
 import { type ReactNode } from 'react';
 
+import type { PlaybackStateSnapshot, QueueStateSnapshot } from '../../../main/playback/types';
 import { normalizedKeys } from './appShortcuts';
 
 export interface AppReducer {

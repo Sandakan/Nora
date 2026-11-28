@@ -21,7 +21,8 @@ export interface HydratedPlaybackData {
 }
 
 /**
- * Debounced write-behind persistence for playback_preferences, playback_session, and playback_queue.
+ * Debounced write-behind persistence for playback_preferences, playback_session, and
+ * playback_queue.
  */
 export class PlaybackPersistence {
   private pendingPrefs: PlaybackPreferencesPatch | null = null;

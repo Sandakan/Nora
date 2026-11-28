@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ListeningSessionManager } from '../../../../src/main/playback/ListeningSessionManager';
 import updateSongListeningData from '../../../../src/main/core/updateSongListeningData';
 import { setDiscordRpcActivity } from '../../../../src/main/other/discordRPC';
 import scrobbleSong from '../../../../src/main/other/lastFm/scrobbleSong';
 import sendNowPlayingSongDataToLastFM from '../../../../src/main/other/lastFm/sendNowPlayingSongDataToLastFM';
+import { ListeningSessionManager } from '../../../../src/main/playback/ListeningSessionManager';
 
 vi.mock('../../../../src/main/core/updateSongListeningData', () => ({
   default: vi.fn().mockResolvedValue(undefined)

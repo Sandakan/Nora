@@ -28,8 +28,8 @@ export interface PlaybackServiceDeps {
 }
 
 /**
- * Central Main-process playback orchestrator.
- * Owns playback state, queue state, gapless preloading, listening analytics, and DB persistence.
+ * Central Main-process playback orchestrator. Owns playback state, queue state, gapless preloading,
+ * listening analytics, and DB persistence.
  */
 export class PlaybackService {
   readonly queue = new QueueManager();
@@ -85,12 +85,7 @@ export class PlaybackService {
     this.selectedAudioDevice = preferences.selectedAudioDevice;
 
     if (queue.songIds.length > 0) {
-      this.queue.replaceQueue(
-        queue.songIds,
-        queue.position,
-        true,
-        queue.metadata ?? undefined
-      );
+      this.queue.replaceQueue(queue.songIds, queue.position, true, queue.metadata ?? undefined);
       if (queue.queueBeforeShuffle) {
         this.queue.queueBeforeShuffle = [...queue.queueBeforeShuffle];
       }
@@ -118,7 +113,11 @@ export class PlaybackService {
       }
     }
 
-    if (eqPreset && Array.isArray(eqPreset.frequencyBands) && eqPreset.frequencyBands.length === 10) {
+    if (
+      eqPreset &&
+      Array.isArray(eqPreset.frequencyBands) &&
+      eqPreset.frequencyBands.length === 10
+    ) {
       try {
         audioEngine.setEqGains(eqPreset.frequencyBands);
       } catch (err) {
@@ -602,7 +601,12 @@ export class PlaybackService {
 
   private async loadSongById(
     songId: number,
-    options: { autoPlay?: boolean; recordHistory?: boolean; chosenByUser?: boolean; startPositionSecs?: number } = {}
+    options: {
+      autoPlay?: boolean;
+      recordHistory?: boolean;
+      chosenByUser?: boolean;
+      startPositionSecs?: number;
+    } = {}
   ): Promise<AudioPlayerData> {
     const songData = await sendAudioData(songId, options.recordHistory ?? true);
     await this.loadSongData(songData, options);
@@ -719,7 +723,10 @@ export class PlaybackService {
     }
 
     let nextSong = this.preloadedSong;
-    if (!nextSong || (newPath && !removeDefaultAppProtocolFromFilePath(nextSong.path).includes(newPath))) {
+    if (
+      !nextSong ||
+      (newPath && !removeDefaultAppProtocolFromFilePath(nextSong.path).includes(newPath))
+    ) {
       const nextId =
         this.queue.nextSongId ?? (this.repeatMode === 'repeat' ? this.queue.songIds[0] : null);
       if (nextId !== null) {
@@ -888,9 +895,7 @@ export class PlaybackService {
     this.persistence.saveQueue({
       position: this.queue.position,
       songIds: [...this.queue.songIds],
-      queueBeforeShuffle: this.queue.queueBeforeShuffle
-        ? [...this.queue.queueBeforeShuffle]
-        : null,
+      queueBeforeShuffle: this.queue.queueBeforeShuffle ? [...this.queue.queueBeforeShuffle] : null,
       metadata: this.queue.metadata ?? null
     });
   }

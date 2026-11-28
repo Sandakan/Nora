@@ -5,8 +5,8 @@ import { ErrorPrompt } from '../components/LazyPrompts';
 import type PlaybackClient from '../other/playbackClient';
 
 /**
- * Subscribes to Main-process PlaybackService error events and surfaces a prompt
- * when a fatal playback error occurs while the window is visible.
+ * Subscribes to Main-process PlaybackService error events and surfaces a prompt when a fatal
+ * playback error occurs while the window is visible.
  */
 export function usePlaybackErrors(
   player: PlaybackClient,

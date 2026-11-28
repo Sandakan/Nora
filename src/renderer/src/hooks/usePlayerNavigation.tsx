@@ -1,12 +1,9 @@
 import { useCallback } from 'react';
 
 export function usePlayerNavigation() {
-  const changeQueueCurrentSongIndex = useCallback(
-    (currentSongIndex: number, isPlaySong = true) => {
-      void window.api.playback.jumpToQueueIndex(currentSongIndex, isPlaySong);
-    },
-    []
-  );
+  const changeQueueCurrentSongIndex = useCallback((currentSongIndex: number, isPlaySong = true) => {
+    void window.api.playback.jumpToQueueIndex(currentSongIndex, isPlaySong);
+  }, []);
 
   const handleSkipBackwardClick = useCallback(() => {
     void window.api.playback.skipPrevious();

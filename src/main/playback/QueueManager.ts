@@ -30,8 +30,8 @@ type QueueEventKey = keyof QueueEventMap;
 type Listener<T> = (data: T) => void;
 
 /**
- * Framework-free in-memory playback queue manager for the Electron Main process.
- * Maintains song IDs, active index, shuffle restoration mapping, and source metadata.
+ * Framework-free in-memory playback queue manager for the Electron Main process. Maintains song
+ * IDs, active index, shuffle restoration mapping, and source metadata.
  */
 export class QueueManager {
   songIds: number[];
@@ -202,8 +202,8 @@ export class QueueManager {
   }
 
   /**
-   * Prunes deleted/blacklisted song IDs from the queue while keeping the active song index coherent.
-   * Returns true if the currently playing song was removed.
+   * Prunes deleted/blacklisted song IDs from the queue while keeping the active song index
+   * coherent. Returns true if the currently playing song was removed.
    */
   removeSongIds(idsToRemove: number[]): boolean {
     if (idsToRemove.length === 0 || this.songIds.length === 0) return false;

@@ -731,9 +731,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       playbackService.setAudioDevice(deviceName)
     );
     ipcMain.handle('app/playback/listDevices', () => playbackService.listAudioDevices());
-    ipcMain.handle('app/playback/getDefaultDevice', () =>
-      playbackService.getDefaultAudioDevice()
-    );
+    ipcMain.handle('app/playback/getDefaultDevice', () => playbackService.getDefaultAudioDevice());
     ipcMain.handle('app/playback/setEqualizer', (_, gains: number[], presetName?: string) =>
       playbackService.setEqualizer(gains, presetName)
     );

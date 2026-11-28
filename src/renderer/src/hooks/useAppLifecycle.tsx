@@ -14,8 +14,8 @@ export interface AppLifecycleDependencies {
 }
 
 /**
- * Slimmed app lifecycle hook: initializes PlaybackClient from Main
- * and updates window title bar on play/pause.
+ * Slimmed app lifecycle hook: initializes PlaybackClient from Main and updates window title bar on
+ * play/pause.
  */
 export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
   const { audio: player, playSongFromUnknownSource, windowManagement } = dependencies;
