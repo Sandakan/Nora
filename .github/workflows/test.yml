@@ -3,10 +3,59 @@ name: Run Tests
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_js_tests:
+        description: 'Run TypeScript typecheck and Vitest tests'
+        required: false
+        type: boolean
+        default: true
+      run_rust_tests:
+        description: 'Run Rust audio-engine tests'
+        required: false
+        type: boolean
+        default: true
+      rust_os:
+        description: 'OS runner(s) for Rust tests'
+        required: false
+        type: choice
+        default: 'all'
+        options:
+          - all
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
 
 jobs:
+  prepare:
+    name: Prepare Test Matrix
+    runs-on: ubuntu-latest
+    outputs:
+      os_matrix: ${{ steps.config.outputs.os_matrix }}
+      run_js_tests: ${{ steps.config.outputs.run_js_tests }}
+      run_rust_tests: ${{ steps.config.outputs.run_rust_tests }}
+    steps:
+      - name: Compute test configuration
+        id: config
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo 'os_matrix=["ubuntu-latest","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
+            echo "run_js_tests=true" >> "$GITHUB_OUTPUT"
+            echo "run_rust_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            if [ "${{ inputs.rust_os }}" = "all" ]; then
+              echo 'os_matrix=["ubuntu-latest","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
+            else
+              echo "os_matrix=[\"${{ inputs.rust_os }}\"]" >> "$GITHUB_OUTPUT"
+            fi
+            echo "run_js_tests=${{ inputs.run_js_tests }}" >> "$GITHUB_OUTPUT"
+            echo "run_rust_tests=${{ inputs.run_rust_tests }}" >> "$GITHUB_OUTPUT"
+          fi
+
   test-js:
     name: Test JS/TS
+    needs: [prepare]
+    if: needs.prepare.outputs.run_js_tests == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out Git repository
@@ -22,6 +71,16 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-fund --no-audit --include=optional --ignore-scripts
 
+      - name: Cache Vitest & TypeScript incremental state
+        uses: actions/cache@v5
+        with:
+          path: |
+            node_modules/.vite
+            node_modules/.vitest
+          key: ${{ runner.os }}-vitest-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'vitest.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-vitest-
+
       - name: Run TypeScript typecheck
         run: npm run typecheck
 
@@ -30,11 +89,13 @@ jobs:
 
   test-rust:
     name: Test Rust (${{ matrix.os }})
+    needs: [prepare]
+    if: needs.prepare.outputs.run_rust_tests == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJson(needs.prepare.outputs.os_matrix) }}
     steps:
       - name: Check out Git repository
         uses: actions/checkout@v7
@@ -50,6 +111,12 @@ jobs:
         with:
           cache-workspaces: audio-engine
 
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
       - name: Run Cargo tests
         working-directory: audio-engine
+        env:
+          RUSTC_WRAPPER: sccache
+          SCCACHE_GHA_ENABLED: 'true'
         run: cargo test --lib --features noop
