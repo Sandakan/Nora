@@ -146,6 +146,7 @@
     "@vitalets/google-translate-api": "^9.2.1",
     "@vitejs/plugin-react": "^6.1.2",
     "audio-engine": "^0.1.0",
+    "chokidar": "^6.0.0",
     "didyoumean2": "^7.0.4",
     "discord-rpc": "^4.0.1",
     "dotenv": "^18.0.8",

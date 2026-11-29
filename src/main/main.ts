@@ -30,15 +30,14 @@ import roundTo from '../common/roundTo';
 import manageLastFmAuth from './auth/manageLastFmAuth';
 import audioEngine, { clearSmtcCoversFolder } from './core/audioEngine';
 import changeAppTheme from './core/changeAppTheme';
-import checkForNewSongs from './core/checkForNewSongs';
 import checkForStartUpSongs from './core/checkForStartUpSongs';
 import manageTaskbarPlaybackButtonControls from './core/manageTaskbarPlaybackButtonControls';
 // import { fileURLToPath, pathToFileURL } from 'url';
 import { closeDatabaseInstance } from './db/db';
 import { getUserSettings, saveUserSettings } from './db/queries/settings';
-import addWatchersToFolders from './fs/addWatchersToFolders';
-import addWatchersToParentFolders from './fs/addWatchersToParentFolders';
 import { closeAllAbortControllers, saveAbortController } from './fs/controlAbortControllers';
+import { startWatchingAllRoots, stopAllFolderWatchers } from './fs/folderWatcherManager';
+import { reconcileLibraryFolders } from './fs/reconcileLibraryFolders';
 import { handleFileProtocol } from './handleFileProtocol';
 import { initializeIPC } from './ipc';
 import logger from './logger';
@@ -272,9 +271,11 @@ const createWindow = async () => {
     if (app.hasSingleInstanceLock()) {
       logger.info('Started checking for new songs during the application start.');
       void clearSmtcCoversFolder();
-      checkForNewSongs();
-      addWatchersToFolders();
-      addWatchersToParentFolders();
+      void reconcileLibraryFolders()
+        .then(() => startWatchingAllRoots())
+        .catch((error) => {
+          logger.error('Failed to reconcile or watch library folders on startup.', { error });
+        });
       startBackgroundFeatureIndexer();
     }
   });
@@ -570,10 +571,11 @@ function handleBeforeQuit(event: Electron.Event) {
       const promise1 = savePendingSongLyrics(currentSongPath, true);
       const promise2 = savePendingMetadataUpdates(currentSongPath, true);
       const promise3 = closeAllAbortControllers();
-      const promise4 = clearTempArtworkFolder();
-      const promise5 = clearSmtcCoversFolder();
+      const promise4 = stopAllFolderWatchers();
+      const promise5 = clearTempArtworkFolder();
+      const promise6 = clearSmtcCoversFolder();
 
-      await Promise.all([promise1, promise2, promise3, promise4, promise5]);
+      await Promise.all([promise1, promise2, promise3, promise4, promise5, promise6]);
 
       stopBackgroundFeatureIndexer();
       await playbackService.flushPersistence();
@@ -799,6 +801,7 @@ export function restartApp(reason: string, noQuitEvents = false) {
     savePendingSongLyrics(currentSongPath, true);
     savePendingMetadataUpdates(currentSongPath, true);
     closeAllAbortControllers();
+    void stopAllFolderWatchers();
   }
   app.relaunch();
   app.exit(0);

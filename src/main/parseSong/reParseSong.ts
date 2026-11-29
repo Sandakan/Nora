@@ -57,7 +57,9 @@ const reParseSong = async (filePath: string) => {
 
         const updatedSong: Partial<typeof songs.$inferInsert> = {
           title: songTitle,
-          duration: getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2),
+          duration: Number(
+            getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2)
+          ),
           year: metadata.year || undefined,
           path: songPath,
           sampleRate: file.properties.audioSampleRate,

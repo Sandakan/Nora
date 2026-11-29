@@ -95,6 +95,9 @@ export default defineConfig({
     }
   },
   renderer: {
+    define: {
+      __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString())
+    },
     build: {
       minify: true,
       sourcemap: true

@@ -166,7 +166,9 @@ export const parseSong = async (
 
       const songInfo: typeof songs.$inferInsert = {
         title: songTitle,
-        duration: getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2),
+        duration: Number(
+          getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2)
+        ),
         year: metadata.year || undefined,
         path: absoluteFilePath,
         sampleRate: file.properties.audioSampleRate,

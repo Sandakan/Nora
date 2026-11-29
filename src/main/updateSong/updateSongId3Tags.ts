@@ -1144,7 +1144,7 @@ const updateSongId3Tags = async (
             : undefined,
           artwork: artworkBuffer ? Buffer.from(artworkBuffer).toString('base64') : undefined,
           artworkPath: getSongArtworkPath(songId, !!artworkBuffer).artworkPath,
-          duration: parseFloat(updatedSong.duration),
+          duration: updatedSong.duration,
           isAFavorite: updatedSong.isFavorite,
           isBlacklisted: await isSongBlacklisted(songId, updatedSong.path),
           path: updatedSong.path,

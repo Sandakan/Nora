@@ -34,7 +34,7 @@ export const getAllSongListeningData = async (songIds?: number[], trx: DB | DBTr
 
 export const addSongPlayEvent = (
   songId: number,
-  playbackPercentage: string,
+  playbackPercentage: number,
   chosenByUser = false,
   trx: DB | DBTransaction = db
 ) => {
@@ -43,7 +43,7 @@ export const addSongPlayEvent = (
 
 export const addSongSeekEvent = (
   songId: number,
-  position: string,
+  position: number,
   trx: DB | DBTransaction = db
 ) => {
   return trx.insert(seekEvents).values({ position, songId });
@@ -51,7 +51,7 @@ export const addSongSeekEvent = (
 
 export const addSongSkipEvent = (
   songId: number,
-  position: string,
+  position: number,
   trx: DB | DBTransaction = db
 ) => {
   return trx.insert(skipEvents).values({ position, songId });

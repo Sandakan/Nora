@@ -24,8 +24,8 @@ const updateSongListeningData = async (
     });
 
     if (dataType === 'LISTEN' && typeof value === 'number') {
-      const percentageStr = Number(value.toFixed(3)).toString();
-      await addSongPlayEvent(songId, percentageStr, chosenByUser);
+      const percentage = Number(value.toFixed(3));
+      await addSongPlayEvent(songId, percentage, chosenByUser);
 
       // Trigger Last.fm enrichment asynchronously on play
       import('../recommendations/lastFmEnricher')
@@ -33,11 +33,11 @@ const updateSongListeningData = async (
         .catch(() => {});
     } else if (dataType === 'SKIP' && typeof value === 'number') {
       await db.transaction(async (trx) => {
-        await addSongSkipEvent(songId, value.toString(), trx);
+        await addSongSkipEvent(songId, value, trx);
         await incrementSongSkipCount(songId, trx);
       });
     } else if (dataType === 'SEEK' && typeof value === 'number')
-      await addSongSeekEvent(songId, value.toString());
+      await addSongSeekEvent(songId, value);
     else {
       logger.error(`Requested to update song listening data with unknown data type`, { dataType });
       throw new Error(

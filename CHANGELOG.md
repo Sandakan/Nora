@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgraded Drizzle ORM and Drizzle Kit to `1.0.0-rc.6`, migrated schema relations to `defineRelations()` (RQB v2), and converted local migrations to v3 folder format.
 - Moved queue management, listening session recording, `upNextSong` tracking, audio device switching, and equalizer preset persistence from the renderer into Main's `PlaybackService`, removing legacy renderer playback/queue/listening/RPC modules and dead `app/audioEngine/*` and `app/player/*` IPC channels.
 - Routed OS media controls, Windows taskbar thumbnail buttons, and system suspend events directly to `PlaybackService`, and gated 100ms position tick IPC broadcasts on window visibility (`0 Hz` when hidden or minimized).
+- Refactored TanStack Router route files into thin route definitions by extracting page components into `src/renderer/src/components/`, moving module-scope `lazy(...)` prompts into `LazyPrompts.tsx`, and separating helper utilities from `VersionNote.tsx` to support React Fast Refresh (HMR) cleanly.
+- Replaced explicit `any` type assertions in `parseSong`, `tryToParseSong`, and `recommendationEngine` test mocks with `unknown`-based type assertions, resolving all remaining `oxlint` warnings across the repository.
 
 ### Fixed
 
@@ -59,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed `[INEFFECTIVE_DYNAMIC_IMPORT]` build warning and circular dependency between `featureIndexer.ts` and `main.ts` by resolving the window via `BrowserWindow.getAllWindows()`.
 - Fixed gapless track transitions reloading the next song in a paused state due to `positionChange` bypassing the `currentLoadedSongId` guard.
 - Fixed Windows taskbar thumbnail playback buttons (`setThumbarButtons`) not appearing or disappearing after hide/restore cycles by adding bounded registration retries and re-applying buttons on `show` and `restore`.
+- Fixed a shutdown race condition where `playback_session` persistence and `enrichSongOnPlayOrFavorite` queries could fail after the PGlite database closed during app quit.
 
 ## [4.0.0-alpha.5] - 2026-08-05
 
