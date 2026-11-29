@@ -151,7 +151,7 @@ export const reconcileLibraryFolders = async (abortSignal?: AbortSignal): Promis
       if (abortSignal?.aborted) break;
       try {
         const folderId = folderMap.get(toPathKey(added.folderPath))?.id;
-        await tryToParseSong(added.path, folderId, false, false);
+        await tryToParseSong(added.path, folderId, false, false, true, abortSignal);
         hasNewOrModifiedSongs = true;
       } catch (error) {
         logger.error('Failed to parse added song during startup reconciliation.', {

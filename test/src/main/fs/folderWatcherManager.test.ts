@@ -115,7 +115,14 @@ describe('folderWatcherManager', () => {
     mockWatcher.emit('add', songPath);
     await vi.advanceTimersByTimeAsync(60);
     expect(mockEnsureFolderHierarchy).toHaveBeenCalledWith(path.dirname(songPath), root);
-    expect(mockTryToParseSong).toHaveBeenCalledWith(songPath, 42, false, true);
+    expect(mockTryToParseSong).toHaveBeenCalledWith(
+      songPath,
+      42,
+      false,
+      true,
+      false,
+      expect.any(AbortSignal)
+    );
 
     // change suppressed during Nora tag write
     mockIsMetadataUpdatesPending.mockReturnValueOnce(true);

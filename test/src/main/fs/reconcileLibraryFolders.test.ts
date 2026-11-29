@@ -135,7 +135,7 @@ describe('reconcileLibraryFolders', () => {
     expect(mockDeleteFoldersByIds).toHaveBeenCalledWith([2]);
     expect(mockRemoveSongsFromLibrary).toHaveBeenCalledWith([deletedSong], expect.any(AbortSignal));
     expect(mockReParseSong).toHaveBeenCalledWith(modifiedSong);
-    expect(mockTryToParseSong).toHaveBeenCalledWith(addedSong, 101, false, false);
+    expect(mockTryToParseSong).toHaveBeenCalledWith(addedSong, 101, false, false, true, undefined);
   });
 
   test('auto-removes missing root folders', async () => {

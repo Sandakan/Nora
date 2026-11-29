@@ -65,7 +65,14 @@ export const startWatchingRoot = (rootPath: string): void => {
       `add:${toPathKey(filePath)}`,
       async () => {
         const folder = await ensureFolderHierarchy(path.dirname(filePath), normalizedRoot);
-        await tryToParseSong(filePath, folder.id, false, true);
+        await tryToParseSong(
+          filePath,
+          folder.id,
+          false,
+          true,
+          false,
+          watcherAbortController.signal
+        );
       },
       50
     );

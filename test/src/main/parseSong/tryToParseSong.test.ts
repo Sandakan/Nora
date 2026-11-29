@@ -265,84 +265,96 @@ describe('tryToParseSong', () => {
   });
 
   describe('Retry Logic', () => {
-    test('should retry parsing on error up to 5 times', async () => {
+    const createTransientError = (code = 'EBUSY', message = 'EBUSY: resource busy or locked') => {
+      const err = new Error(message) as NodeJS.ErrnoException;
+      err.code = code;
+      return err;
+    };
+
+    test('should fail fast with 0 retries on permanent format errors', async () => {
+      const songPath = '/test/song-permanent-err.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const { sendMessageToRenderer } = await import('../../../../src/main/main');
+      const logger = (await import('../../../../src/main/logger')).default;
+
+      vi.mocked(isSongWithPathAvailable).mockRejectedValueOnce(
+        new Error('MPEG audio header not found')
+      );
+
+      await expect(tryToParseSong(songPath)).rejects.toThrow('MPEG audio header not found');
+
+      expect(isSongWithPathAvailable).toHaveBeenCalledTimes(1);
+      const retryLogs = vi
+        .mocked(logger.debug)
+        .mock.calls.filter(
+          (call) => typeof call[0] === 'string' && call[0].includes('Retrying in')
+        );
+      expect(retryLogs).toHaveLength(0);
+      expectMessageSentToRenderer(sendMessageToRenderer, 'PARSE_FAILED', 'song-permanent-err.mp3');
+    });
+
+    test('should retry transient errors with exponential backoff up to 4 times', async () => {
       vi.useFakeTimers();
       const songPath = '/test/song10.mp3';
       const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
       const logger = (await import('../../../../src/main/logger')).default;
 
-      // Make parsing fail
-      vi.mocked(isSongWithPathAvailable).mockRejectedValue(new Error('Read error'));
+      vi.mocked(isSongWithPathAvailable).mockRejectedValue(createTransientError());
 
       const promise = tryToParseSong(songPath);
+      const caught = promise ? promise.catch((err) => err) : undefined;
 
-      // Catch the rejection to avoid unhandled promise
-      if (promise) promise.catch(() => {});
-
-      // Wait for initial attempt and all retries
-      for (let i = 0; i < 6; i++) {
-        await vi.runOnlyPendingTimersAsync();
-        if (i < 5) {
-          await vi.advanceTimersByTimeAsync(5000);
-        }
+      for (const delayMs of [500, 1000, 2000, 4000]) {
+        await vi.advanceTimersByTimeAsync(delayMs);
       }
 
-      // Verify retry attempts were logged
+      const result = await caught;
+      expect(result).toBeInstanceOf(Error);
+
       const retryLogs = vi
         .mocked(logger.debug)
         .mock.calls.filter(
-          (call) => typeof call[0] === 'string' && call[0].includes('Retrying in 5 seconds')
+          (call) => typeof call[0] === 'string' && call[0].includes('Retrying in')
         );
-      expect(retryLogs.length).toBeGreaterThanOrEqual(1);
+      expect(retryLogs).toHaveLength(4);
 
       vi.useRealTimers();
     });
 
-    test('should send PARSE_FAILED message after 5 failed retries', async () => {
+    test('should send PARSE_FAILED message after 4 failed transient retries', async () => {
       vi.useFakeTimers();
       const songPath = '/test/song11.mp3';
       const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
       const { sendMessageToRenderer } = await import('../../../../src/main/main');
 
-      vi.mocked(isSongWithPathAvailable).mockRejectedValue(new Error('Read error'));
+      vi.mocked(isSongWithPathAvailable).mockRejectedValue(createTransientError('EACCES'));
 
       const promise = tryToParseSong(songPath);
+      const caught = promise ? promise.catch((err) => err) : undefined;
 
-      // Catch rejection to prevent unhandled promise
-      if (promise) promise.catch(() => {});
-
-      // Advance through all retries
-      for (let i = 0; i < 6; i++) {
-        await vi.runOnlyPendingTimersAsync();
-        if (i < 5) {
-          await vi.advanceTimersByTimeAsync(5000);
-        }
+      for (const delayMs of [500, 1000, 2000, 4000]) {
+        await vi.advanceTimersByTimeAsync(delayMs);
       }
 
+      await caught;
       expectMessageSentToRenderer(sendMessageToRenderer, 'PARSE_FAILED', 'song11.mp3');
 
       vi.useRealTimers();
     });
 
-    test('should succeed on retry after initial failure', async () => {
+    test('should succeed on retry after initial transient failure', async () => {
       vi.useFakeTimers();
       const songPath = '/test/song12.mp3';
       const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
       const { dataUpdateEvent } = await import('../../../../src/main/main');
 
-      // Fail first attempt, succeed on second
       vi.mocked(isSongWithPathAvailable)
-        .mockRejectedValueOnce(new Error('Read error'))
+        .mockRejectedValueOnce(createTransientError())
         .mockResolvedValue(false);
 
       const promise = tryToParseSong(songPath);
 
-      // Wait for initial failure
-      await vi.runOnlyPendingTimersAsync();
-
-      // Advance to retry
-      await vi.advanceTimersByTimeAsync(5000);
-
+      await vi.advanceTimersByTimeAsync(500);
       await promise;
 
       expect(dataUpdateEvent).toHaveBeenCalledWith('songs/newSong');
@@ -350,24 +362,45 @@ describe('tryToParseSong', () => {
       vi.useRealTimers();
     });
 
-    test('should clear previous timeout when retrying', async () => {
-      vi.useFakeTimers();
-      const songPath = '/test/song13.mp3';
+    test('should suppress PARSE_FAILED when noRendererMessages is true', async () => {
+      const songPath = '/test/song-silent-fail.mp3';
       const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const { sendMessageToRenderer } = await import('../../../../src/main/main');
 
-      // Fail twice, then succeed
-      vi.mocked(isSongWithPathAvailable)
-        .mockRejectedValueOnce(new Error('Error 1'))
-        .mockRejectedValueOnce(new Error('Error 2'))
-        .mockResolvedValue(false);
+      vi.mocked(isSongWithPathAvailable).mockRejectedValueOnce(
+        new Error('MPEG audio header not found')
+      );
 
-      const promise = tryToParseSong(songPath);
+      await expect(tryToParseSong(songPath, undefined, false, false, true)).rejects.toThrow(
+        'MPEG audio header not found'
+      );
 
-      await vi.runOnlyPendingTimersAsync();
-      await vi.advanceTimersByTimeAsync(5000);
-      await vi.advanceTimersByTimeAsync(5000);
+      expect(sendMessageToRenderer).not.toHaveBeenCalledWith(
+        expect.objectContaining({ messageCode: 'PARSE_FAILED' })
+      );
+    });
 
-      await promise;
+    test('should cancel pending retries and release queue when aborted', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/song-abort.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const controller = new AbortController();
+
+      vi.mocked(isSongWithPathAvailable).mockRejectedValueOnce(createTransientError());
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, controller.signal);
+      const caught = promise ? promise.catch((err) => err) : undefined;
+
+      await vi.advanceTimersByTimeAsync(100);
+      controller.abort(new Error('Shutdown'));
+
+      const err = await caught;
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toBe('Shutdown');
+
+      // Queue should be released so a subsequent call is eligible
+      vi.mocked(isSongWithPathAvailable).mockResolvedValueOnce(false);
+      await expect(tryToParseSong(songPath)).resolves.toBeUndefined();
 
       vi.useRealTimers();
     });
