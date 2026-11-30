@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0-alpha.7] - 2026-11-30
+
+### Added
+
+- Added a **Check for updates** (and **Restart & Install** when ready) button in About Settings and live download progress notifications.
+
+### Changed
+
+- Unified app update checking on the main-process `electron-updater` and synced its full lifecycle state (`CHECKING`, `LATEST`, `OLD`, `DOWNLOADING`, `DOWNLOADED`, `ERROR`, `NO_NETWORK_CONNECTION`) to the titlebar indicator, Changelog modal, and Settings.
+
+### Fixed
+
+- Fixed unresponsive **"Update now"** and **"View changelog"** buttons (and missing button icons) in update notifications caused by the progress bar overlay intercepting pointer events.
+- Fixed false "You do not have the latest version" warnings on alpha/pre-release builds and removed empty `vUnreleased / Invalid Date` entries from the Changelog modal.
+
 ## [4.0.0-alpha.6] - 2026-11-30
 
 ### Added
@@ -1088,7 +1103,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a lyrics pane which shows lyrics according to the current song.
 - Instant identification of newly added songs.
 
-[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.6...HEAD
+[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.7...HEAD
+[4.0.0-alpha.7]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.6...v4.0.0-alpha.7
 [4.0.0-alpha.6]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.5...v4.0.0-alpha.6
 [4.0.0-alpha.5]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.4...v4.0.0-alpha.5
 [4.0.0-alpha.4]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.3...v4.0.0-alpha.4
