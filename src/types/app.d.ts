@@ -531,7 +531,7 @@ declare global {
     miniPlayerWidth: number | null;
     miniPlayerHeight: number | null;
     zoomFactor: number;
-    windowState: string;
+    windowState: WindowState;
     recentSearches: string[];
     customLrcFilesSaveLocation: string | null;
     lastFmSessionName: string | null;
@@ -557,7 +557,7 @@ declare global {
   type WindowState = 'maximized' | 'normal' | 'minimized';
   interface MusicFolderData {
     path: string;
-    stats: {
+    stats?: {
       lastModifiedDate: Date;
       lastChangedDate: Date;
       fileCreatedDate: Date;
@@ -1466,4 +1466,5 @@ declare global {
 
   type DB = typeof db;
   type DBTransaction = Parameters<Parameters<DB['transaction']>[0]>[0];
+  const __APP_BUILD_TIME__: string;
 }

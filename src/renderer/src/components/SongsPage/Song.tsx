@@ -61,7 +61,6 @@ interface SongProp {
 
 const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => {
   const currentSongData = useStore(store, (state) => state.currentSongData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
   const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
   const localStorageData = useStore(store, (state) => state.localStorage);
   const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
@@ -74,7 +73,6 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
   const {
     playSong,
     updateContextMenuData,
-    updateQueueData,
     changePromptMenuData,
     addNewNotifications,
     toggleIsFavorite,
@@ -532,16 +530,12 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     playSong,
     addToNext,
     addToEnd,
-    queue.position,
-    queue.songIds,
     currentSongData.songId,
     currentSongData.isAFavorite,
-    updateQueueData,
     addNewNotifications,
     title,
     songId,
     artworkPaths?.optimizedArtworkPath,
-    artworkPaths.artworkPath,
     toggleIsFavorite,
     changePromptMenuData,
     isMultipleSelectionEnabled,

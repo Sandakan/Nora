@@ -1,5 +1,5 @@
 // ? BASE IMPORTS
-import { lazy, useCallback, useEffect, useMemo, useRef } from 'react';
+import { lazy, useCallback, useMemo, useRef } from 'react';
 
 import './assets/styles/styles.css';
 import 'material-symbols/rounded.css';
@@ -13,10 +13,8 @@ import { useAppUpdates } from './hooks/useAppUpdates';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useContextMenu } from './hooks/useContextMenu';
 import { useDataSync } from './hooks/useDataSync';
-import { useDiscordRpc } from './hooks/useDiscordRpc';
 import { useDynamicTheme } from './hooks/useDynamicTheme';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { useListeningData } from './hooks/useListeningData';
 import { useMultiSelection } from './hooks/useMultiSelection';
 // ? HOOKS
 import useNetworkConnectivity from './hooks/useNetworkConnectivity';
@@ -30,7 +28,6 @@ import { useQueueManagement } from './hooks/useQueueManagement';
 import { useUpNextPopup } from './hooks/useUpNextPopup';
 import { useUserPreferences } from './hooks/useUserPreferences';
 import { useWindowManagement } from './hooks/useWindowManagement';
-import { initializeQueue } from './other/queueSingleton';
 
 // ? PROMPTS
 const SongUnplayableErrorPrompt = lazy(() => import('./components/SongUnplayableErrorPrompt'));
@@ -70,15 +67,8 @@ window.addEventListener('offline', updateNetworkStatus);
  */
 
 export default function App() {
-  // ? INITIALIZE QUEUE (singleton with store sync)
-  // This must be called before useAudioPlayer to ensure queue is ready
-  useEffect(() => {
-    initializeQueue();
-  }, []);
-
-  // ? INITIALIZE PLAYER AND QUEUE (singleton instances via custom hooks)
+  // ? INITIALIZE PLAYER AND QUEUE (thin IPC client adapters)
   const player = useAudioPlayer();
-  const playerQueue = player.queue; // Access properties directly from AudioPlayer instance
 
   // const [content, dispatch] = useReducer(reducer, DEFAULT_REDUCER_DATA);
   // // Had to use a Ref in parallel with the Reducer to avoid an issue that happens when using content.* not giving the intended data in useCallback functions even though it was added as a dependency of that function.
@@ -125,13 +115,9 @@ export default function App() {
   useDataSync();
 
   // ? INITIALIZE PLAYBACK ERRORS
-  // Playback errors hook handles error management and retry logic
+  // Playback errors hook subscribes to Main PlaybackService error events
   const skipForwardRef = useRef<(() => void) | undefined>(undefined);
-  const { managePlaybackErrors, resetErrorCount } = usePlaybackErrors(
-    player,
-    changePromptMenuData,
-    skipForwardRef
-  );
+  usePlaybackErrors(player, changePromptMenuData, skipForwardRef);
 
   // ? INITIALIZE PLAYBACK SETTINGS
   // Playback settings hook handles repeat, volume, mute, position, favorites, and equalizer
@@ -144,49 +130,19 @@ export default function App() {
     updateEqualizerOptions
   } = usePlaybackSettings(player);
 
-  // ? INITIALIZE LISTENING DATA
-  // Listening data hook handles recording song playback sessions for analytics
-  const { recordListeningData } = useListeningData(player);
-
-  // ? WIRE UP LISTENING DATA RECORDING TO PLAYER EVENTS
-  // Listen for songLoaded events from AudioPlayer to record listening data
-  useEffect(() => {
-    const handleSongLoaded = (songData: AudioPlayerData) => {
-      resetErrorCount();
-      recordListeningData(songData.songId, songData.duration, false, true);
-    };
-
-    player.on('songLoaded', handleSongLoaded);
-
-    return () => {
-      player.off('songLoaded', handleSongLoaded);
-    };
-  }, [player, recordListeningData, resetErrorCount]);
-
   // ? INITIALIZE PLAYER CONTROL
-  // Player control hook handles play/pause, song loading, and player state management
   const {
     toggleSongPlayback,
     playSong,
     playSongFromUnknownSource,
     updateCurrentSongData,
     clearAudioPlayerData,
-    updateCurrentSongPlaybackState,
-    refStartPlay
-  } = usePlayerControl(
-    player, // Pass AudioPlayer instance instead of audio element
-    playerQueue,
-    recordListeningData,
-    managePlaybackErrors,
-    changePromptMenuData,
-    addNewNotifications
-  );
+    updateCurrentSongPlaybackState
+  } = usePlayerControl(player, changePromptMenuData, addNewNotifications);
 
   // ? INITIALIZE PLAYER NAVIGATION
-  // Player navigation hook handles skip forward/backward and queue navigation
-  // Songs are auto-loaded by AudioPlayer on queue position changes
   const { changeQueueCurrentSongIndex, handleSkipBackwardClick, handleSkipForwardClick } =
-    usePlayerNavigation(player, playerQueue, toggleSongPlayback, recordListeningData);
+    usePlayerNavigation();
   skipForwardRef.current = handleSkipForwardClick;
 
   // ? UP NEXT POPUP TRIGGER
@@ -226,20 +182,13 @@ export default function App() {
     toggleQueueShuffle,
     toggleShuffling,
     changeUpNextSongData
-  } = useQueueManagement({
-    playerQueue,
-    playSong
-  });
+  } = useQueueManagement();
 
   const updatePlayerType = useCallback((type: PlayerTypes) => {
     if (store.state.playerType !== type) {
       dispatch({ type: 'UPDATE_PLAYER_TYPE', data: type });
     }
   }, []);
-
-  // ? INITIALIZE DISCORD RPC
-  // Discord RPC hook handles Discord Rich Presence integration
-  useDiscordRpc(player);
 
   // Set up keyboard shortcuts with all required dependencies
   useKeyboardShortcuts({
@@ -261,20 +210,8 @@ export default function App() {
   // Must be called after all dependencies are defined
   // This hook now manages all player event listeners, IPC controls, and lifecycle events
   useAppLifecycle({
-    audio: player, // Pass AudioPlayer instance
-    playerQueue,
-    toggleShuffling,
-    toggleRepeat,
+    audio: player,
     playSongFromUnknownSource,
-    playSong,
-    createQueue,
-    changeUpNextSongData,
-    managePlaybackErrors,
-    resetErrorCount,
-    toggleSongPlayback,
-    handleSkipBackwardClick,
-    handleSkipForwardClick,
-    refStartPlay,
     windowManagement
   });
 

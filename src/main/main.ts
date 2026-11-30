@@ -30,21 +30,21 @@ import roundTo from '../common/roundTo';
 import manageLastFmAuth from './auth/manageLastFmAuth';
 import audioEngine, { clearSmtcCoversFolder } from './core/audioEngine';
 import changeAppTheme from './core/changeAppTheme';
-import checkForNewSongs from './core/checkForNewSongs';
 import checkForStartUpSongs from './core/checkForStartUpSongs';
 import manageTaskbarPlaybackButtonControls from './core/manageTaskbarPlaybackButtonControls';
 // import { fileURLToPath, pathToFileURL } from 'url';
 import { closeDatabaseInstance } from './db/db';
 import { getUserSettings, saveUserSettings } from './db/queries/settings';
-import addWatchersToFolders from './fs/addWatchersToFolders';
-import addWatchersToParentFolders from './fs/addWatchersToParentFolders';
 import { closeAllAbortControllers, saveAbortController } from './fs/controlAbortControllers';
+import { startWatchingAllRoots, stopAllFolderWatchers } from './fs/folderWatcherManager';
+import { reconcileLibraryFolders } from './fs/reconcileLibraryFolders';
 import { handleFileProtocol } from './handleFileProtocol';
 import { initializeIPC } from './ipc';
 import logger from './logger';
 import { clearTempArtworkFolder } from './other/artworks';
 import { clearDiscordRpcActivity } from './other/discordRPC';
 import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
+import { playbackService } from './playback';
 import {
   startBackgroundFeatureIndexer,
   stopBackgroundFeatureIndexer
@@ -227,6 +227,14 @@ const handleZoomFactorChanged = async () => {
   await persistWindowZoomFactor(zoomFactor);
 };
 
+const clearWindowSessionCache = async () => {
+  try {
+    await mainWindow.webContents.session.clearCache();
+  } catch (err) {
+    logger.debug('Failed to clear session cache on window hide:', { err });
+  }
+};
+
 const restoreWindowZoomOnFocus = () => {
   applyWindowZoomFactor(currentWindowZoomFactor, 'window-focus');
 };
@@ -263,10 +271,14 @@ const createWindow = async () => {
     if (app.hasSingleInstanceLock()) {
       logger.info('Started checking for new songs during the application start.');
       void clearSmtcCoversFolder();
-      checkForNewSongs();
-      addWatchersToFolders();
-      addWatchersToParentFolders();
-      startBackgroundFeatureIndexer();
+      void reconcileLibraryFolders()
+        .then(() => startWatchingAllRoots())
+        .catch((error) => {
+          logger.error('Failed to reconcile or watch library folders on startup.', { error });
+        });
+      startBackgroundFeatureIndexer().catch((error) => {
+        logger.error('Failed to start background feature indexer.', { error });
+      });
     }
   });
   mainWindow.webContents.setWindowOpenHandler((data: { url: string }) => {
@@ -277,21 +289,21 @@ const createWindow = async () => {
   const hwnd = process.platform === 'win32' ? mainWindow.getNativeWindowHandle() : undefined;
   audioEngine.initMediaControls(hwnd, (event) => {
     logger.debug(`OS Media Control Event received: ${event}`);
-    if (!mainWindow || mainWindow.isDestroyed()) return;
 
     if (event === 'toggle') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState');
+      void playbackService.togglePlayback();
     } else if (event === 'play') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState', true);
+      void playbackService.togglePlayback(true);
     } else if (event === 'pause') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState', false);
+      void playbackService.togglePlayback(false);
     } else if (event === 'next') {
-      mainWindow.webContents.send('app/player/skipForward');
+      void playbackService.skipForward('USER_SKIP');
     } else if (event === 'previous') {
-      mainWindow.webContents.send('app/player/skipBackward');
+      playbackService.skipBackward();
     } else if (event === 'stop') {
-      mainWindow.webContents.send('app/player/toggleSongPlaybackState', false);
+      playbackService.stop();
     } else if (event === 'raise') {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
@@ -395,12 +407,10 @@ app
 
     mainWindow.webContents.once('did-finish-load', manageWindowFinishLoad);
 
-    app.on('before-quit', () => {
+    app.on('before-quit', (event) => {
       isAppQuitting = true;
+      handleBeforeQuit(event);
     });
-    app.on('before-quit', handleBeforeQuit);
-
-    app.on('will-quit', closeDatabaseInstance);
 
     mainWindow.on('close', (event) => {
       if (!isAppQuitting && hideWindowOnClose) {
@@ -410,9 +420,13 @@ app
     });
 
     mainWindow.on('hide', () => {
-      mainWindow.webContents.session.clearCache().catch((err) => {
-        logger.debug('Failed to clear session cache on window hide:', { err });
-      });
+      playbackService.setRendererVisible(false);
+      void clearWindowSessionCache();
+    });
+
+    mainWindow.on('show', () => {
+      playbackService.setRendererVisible(true);
+      manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
     });
 
     mainWindow.on('moved', manageAppMoveEvent);
@@ -424,11 +438,18 @@ app
 
     mainWindow.on('maximize', () => recordWindowState('maximized'));
 
-    mainWindow.on('minimize', () => recordWindowState('minimized'));
+    mainWindow.on('minimize', () => {
+      playbackService.setRendererVisible(false);
+      recordWindowState('minimized');
+    });
 
     mainWindow.on('unmaximize', () => recordWindowState('normal'));
 
-    mainWindow.on('restore', () => recordWindowState('normal'));
+    mainWindow.on('restore', () => {
+      playbackService.setRendererVisible(true);
+      manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
+      recordWindowState('normal');
+    });
 
     // app.setPath('crashDumps', path.join(app.getPath('userData'), 'crashDumps'));
 
@@ -451,6 +472,18 @@ app
 
     // ? / / / / / / / / /  IPC RENDERER EVENTS  / / / / / / / / / / / /
     if (mainWindow) {
+      playbackService.configure({
+        sendToRenderer: (channel, payload) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send(channel, payload);
+          }
+        },
+        onPlaybackStateSideEffects: (isPlaying) => {
+          toggleAudioPlayingState(isPlaying);
+        }
+      });
+      await playbackService.initialize();
+
       initializeIPC(mainWindow, abortController.signal);
       flushScrobbleQueue();
       checkForUpdates();
@@ -513,7 +546,7 @@ async function manageWindowFinishLoad() {
   logger.debug(`Starting up the renderer.`);
   logMemoryCheckpoint('window-finish-load');
 
-  manageTaskbarPlaybackButtonControls(mainWindow, true, false);
+  manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
 
   nativeTheme.addListener('updated', () => {
     watchForSystemThemeChanges();
@@ -522,8 +555,14 @@ async function manageWindowFinishLoad() {
 }
 
 let asyncOperationDone = false;
-async function handleBeforeQuit() {
-  if (!asyncOperationDone) {
+let isQuitCleanupRunning = false;
+function handleBeforeQuit(event: Electron.Event) {
+  if (asyncOperationDone) return;
+  event.preventDefault();
+  if (isQuitCleanupRunning) return;
+  isQuitCleanupRunning = true;
+
+  void (async () => {
     try {
       try {
         await clearDiscordRpcActivity();
@@ -534,30 +573,36 @@ async function handleBeforeQuit() {
       const promise1 = savePendingSongLyrics(currentSongPath, true);
       const promise2 = savePendingMetadataUpdates(currentSongPath, true);
       const promise3 = closeAllAbortControllers();
-      const promise4 = clearTempArtworkFolder();
-      const promise5 = clearSmtcCoversFolder();
+      const promise4 = stopAllFolderWatchers();
+      const promise5 = clearTempArtworkFolder();
+      const promise6 = clearSmtcCoversFolder();
 
-      await Promise.all([promise1, promise2, promise3, promise4, promise5]);
+      await Promise.all([promise1, promise2, promise3, promise4, promise5, promise6]);
 
       stopBackgroundFeatureIndexer();
+      await playbackService.flushPersistence();
 
       try {
+        playbackService.destroy();
         audioEngine.destroy();
       } catch (err) {
         logger.error('Failed to destroy audio-engine during quit', { err });
       }
 
-      mainWindow.webContents.send('app/beforeQuitEvent');
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('app/beforeQuitEvent');
+      }
       await closeDatabaseInstance();
 
       logger.debug(`Quiting Nora`, { uptime: `${Math.floor(process.uptime())} seconds` });
-      asyncOperationDone = true;
     } catch (error) {
-      asyncOperationDone = true;
       console.error(error);
       logger.error('Error occurred when quiting the app.', { error });
+    } finally {
+      asyncOperationDone = true;
+      app.quit();
     }
-  }
+  })();
 }
 
 export function toggleAudioPlayingState(isPlaying: boolean) {
@@ -735,7 +780,12 @@ async function handleSecondInstances(_: unknown, argv: string[]) {
   process.argv = argv;
 
   manageSecondInstanceArgs(argv);
-  mainWindow?.webContents.send('app/playSongFromUnknownSource', await checkForStartUpSongs());
+  const startupSong = await checkForStartUpSongs();
+  if (startupSong) {
+    await playbackService.playUnknownSource(startupSong.path, true).catch((err) => {
+      logger.error('Failed to play startup song from second instance', { error: String(err) });
+    });
+  }
 }
 
 function manageSecondInstanceArgs(args: string[]) {
@@ -753,6 +803,7 @@ export function restartApp(reason: string, noQuitEvents = false) {
     savePendingSongLyrics(currentSongPath, true);
     savePendingMetadataUpdates(currentSongPath, true);
     closeAllAbortControllers();
+    void stopAllFolderWatchers();
   }
   app.relaunch();
   app.exit(0);

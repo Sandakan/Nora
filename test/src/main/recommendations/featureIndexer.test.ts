@@ -39,6 +39,10 @@ vi.mock('@main/core/audioEngine', () => ({
   }
 }));
 
+vi.mock('@main/main', () => ({
+  mainWindow: null
+}));
+
 import type { JsAudioFeatures } from '../../../../src/main/core/audioEngine';
 import {
   analyzeAndIndexSingleSong,

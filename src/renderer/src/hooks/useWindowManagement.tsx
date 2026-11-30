@@ -1,13 +1,8 @@
 import { type DragEvent, type RefObject, useCallback, useEffect } from 'react';
-import { lazy } from 'react';
 
 import { appPreferences } from '../../../../package.json';
+import { UnsupportedFileMessagePrompt } from '../components/LazyPrompts';
 import { store } from '../store/store';
-
-// Lazy load prompts
-const UnsupportedFileMessagePrompt = lazy(
-  () => import('../components/UnsupportedFileMessagePrompt')
-);
 
 export interface UseWindowManagementOptions {
   changePromptMenuData?: (isVisible: boolean, prompt?: React.ReactNode, className?: string) => void;

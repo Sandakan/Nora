@@ -1,11 +1,19 @@
 name: Lint & Format Check
 
 on:
-  # Trigger on pull requests
   pull_request:
-
-  # Trigger manually
   workflow_dispatch:
+    inputs:
+      run_lint:
+        description: 'Run Oxlint linter'
+        required: false
+        type: boolean
+        default: true
+      run_format_check:
+        description: 'Run Oxfmt format check'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   lint-format-check:
@@ -27,7 +35,9 @@ jobs:
         run: npm ci
 
       - name: Run linters
-        run: npm run lint --deny-warnings
+        if: github.event_name != 'workflow_dispatch' || inputs.run_lint == true
+        run: npm run lint -- --deny-warnings
 
-      - name: Run formatters
-        run: npm run format
+      - name: Run format check
+        if: github.event_name != 'workflow_dispatch' || inputs.run_format_check == true
+        run: npm run format-check

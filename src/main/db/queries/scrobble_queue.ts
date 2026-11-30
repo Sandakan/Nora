@@ -21,7 +21,7 @@ export async function getPendingCount(trx: DB | DBTransaction = db): Promise<num
 export async function insertScrobble(params: {
   songId?: number;
   startTimeSecs?: number;
-  operationType: string;
+  operationType: (typeof scrobbleQueue.$inferInsert)['operationType'];
   trackTitle?: string;
   artistNames?: string;
 }): Promise<void> {

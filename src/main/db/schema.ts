@@ -1,32 +1,44 @@
 import { defineRelations, type SQL, sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   boolean,
+  check,
   customType,
-  decimal,
   doublePrecision,
   index,
   integer,
-  json,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   varchar
 } from 'drizzle-orm/pg-core';
 
 // ============================================================================
-// Data types
+// Shared Column Helpers
 // ============================================================================
 
-export const tsvector = customType<{
-  data: string;
-}>({
-  dataType() {
-    return `tsvector`;
-  }
+const createdAtColumn = () => ({
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
+
+const updatedAtColumn = () => ({
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull()
+});
+
+const timestamps = () => ({
+  ...createdAtColumn(),
+  ...updatedAtColumn()
+});
+
+// ============================================================================
+// Data types
+// ============================================================================
 
 // Case-insensitive text type for fuzzy search support
 export const citext = customType<{
@@ -68,6 +80,14 @@ export const swatchTypeEnum = pgEnum('swatch_type', [
   'LIGHT_MUTED',
   'DARK_MUTED'
 ]);
+export const repeatModeEnum = pgEnum('repeat_mode', ['false', 'repeat', 'repeat-1']);
+export const windowStateEnum = pgEnum('window_state', ['normal', 'maximized', 'minimized']);
+export const scrobbleOperationTypeEnum = pgEnum('scrobble_operation_type', [
+  'scrobble',
+  'track.love',
+  'track.unlove'
+]);
+export const scrobbleStatusEnum = pgEnum('scrobble_status', ['pending', 'sending', 'failed']);
 
 // ============================================================================
 // Tables
@@ -81,8 +101,7 @@ export const artists = pgTable(
     nameCI: citext('name_ci').generatedAlwaysAs((): SQL => sql`${artists.name}::citext`),
     mbid: varchar('mbid', { length: 64 }),
     isFavorite: boolean('is_favorite').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
     // Index for name-based lookups and sorting (aToZ, zToA)
@@ -91,8 +110,12 @@ export const artists = pgTable(
     index('idx_artists_name_ci').on(t.nameCI.asc()),
     // GIN index for fuzzy matching with pg_trgm trigram operator
     index('idx_artists_name_ci_trgm').using('gin', t.nameCI.op('gin_trgm_ops')),
-    index('idx_artists_is_favorite').on(t.isFavorite),
-    index('idx_artists_mbid').on(t.mbid)
+    index('idx_artists_is_favorite')
+      .on(t.isFavorite)
+      .where(sql`${t.isFavorite} = true`),
+    index('idx_artists_mbid')
+      .on(t.mbid)
+      .where(sql`${t.mbid} IS NOT NULL`)
   ]
 );
 
@@ -102,35 +125,22 @@ export const musicFolders = pgTable(
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
     path: text('path').notNull().unique(),
     name: varchar('name', { length: 512 }).notNull(),
+    isRoot: boolean('is_root').notNull().default(false),
     isBlacklisted: boolean('is_blacklisted').notNull().default(false),
-    parentId: integer('parent_id').references((): AnyPgColumn => musicFolders.id, {
-      onDelete: 'set null',
-      onUpdate: 'cascade'
-    }),
     isBlacklistedUpdatedAt: timestamp('is_blacklisted_updated_at', {
-      withTimezone: false
+      withTimezone: true
     })
       .notNull()
       .defaultNow(),
-    /*   When the folder itself was created on the file system */
-    folderCreatedAt: timestamp('folder_created_at', { withTimezone: false }),
-    /*   When the folder metadata (like permissions or timestamps) last changed */
-    lastModifiedAt: timestamp('last_modified_at', { withTimezone: false }),
-    /*   When file contents inside the folder were changed (more volatile) */
-    lastChangedAt: timestamp('last_changed_at', { withTimezone: false }),
-    /*   When your app last parsed or indexed the contents of this folder */
-    lastParsedAt: timestamp('last_parsed_at', { withTimezone: false }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    // Existing index for hierarchical queries
-    index('idx_parent_id').on(t.parentId),
-    // Index for path-based lookups
-    index('idx_music_folders_path').on(t.path.asc()),
-    index('idx_music_folders_is_blacklisted').on(t.isBlacklisted),
-    // Composite index for hierarchical queries with path
-    index('idx_music_folders_parent_path').on(t.parentId, t.path.asc())
+    index('idx_music_folders_is_root')
+      .on(t.isRoot)
+      .where(sql`${t.isRoot} = true`),
+    index('idx_music_folders_is_blacklisted')
+      .on(t.isBlacklisted)
+      .where(sql`${t.isBlacklisted} = true`)
   ]
 );
 
@@ -141,7 +151,7 @@ export const songs = pgTable(
     title: varchar('title', { length: 4096 }).notNull(),
     // Generated column: case-insensitive text for searches (using citext type)
     titleCI: citext('title_ci').generatedAlwaysAs((): SQL => sql`${songs.title}::citext`),
-    duration: decimal('duration', { precision: 10, scale: 3 }).notNull(),
+    duration: doublePrecision('duration').notNull(),
     skipCount: integer('skip_count').notNull().default(0),
     path: text('path').notNull().unique(),
     isFavorite: boolean('is_favorite').notNull().default(false),
@@ -167,47 +177,38 @@ export const songs = pgTable(
     }),
     isBlacklisted: boolean('is_blacklisted').notNull().default(false),
     isBlacklistedUpdatedAt: timestamp('is_blacklisted_updated_at', {
-      withTimezone: false
+      withTimezone: true
     })
       .notNull()
       .defaultNow(),
     isFavoriteUpdatedAt: timestamp('is_favorite_updated_at', {
-      withTimezone: false
+      withTimezone: true
     })
       .notNull()
       .defaultNow(),
-    fileCreatedAt: timestamp('file_created_at', { withTimezone: false }).notNull(),
-    fileModifiedAt: timestamp('file_modified_at', { withTimezone: false }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: false }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).notNull().defaultNow()
+    fileCreatedAt: timestamp('file_created_at', { withTimezone: true }).notNull(),
+    fileModifiedAt: timestamp('file_modified_at', { withTimezone: true }).notNull(),
+    ...timestamps()
   },
   (t) => [
-    // Single column indexes for common sort operations
+    check('chk_songs_duration_non_negative', sql`${t.duration} >= 0`),
+    check('chk_songs_skip_count_non_negative', sql`${t.skipCount} >= 0`),
+    // Essential indexes for title lookup, fuzzy search, folder joins, and recency
     index('idx_songs_title').on(t.title.asc()),
-    // Index for case-insensitive exact matches
     index('idx_songs_title_ci').on(t.titleCI.asc()),
-    // GIN index for fuzzy matching with pg_trgm trigram operator
     index('idx_songs_title_ci_trgm').using('gin', t.titleCI.op('gin_trgm_ops')),
-    index('idx_songs_year').on(t.year.asc()),
-    index('idx_songs_track_number').on(t.trackNumber.asc()),
-    index('idx_songs_created_at').on(t.createdAt.desc()),
-    index('idx_songs_file_modified_at').on(t.fileModifiedAt.desc()),
     index('idx_songs_folder_id').on(t.folderId),
-    index('idx_songs_path').on(t.path),
-    index('idx_songs_is_favorite').on(t.isFavorite),
-    index('idx_songs_is_blacklisted').on(t.isBlacklisted),
-    index('idx_songs_mbid').on(t.mbid),
-
-    // Composite indexes for common sorting patterns
-    index('idx_songs_skip_count_title').on(t.skipCount.desc(), t.title.asc()),
-    index('idx_songs_year_title').on(t.year.asc(), t.title.asc()),
-    index('idx_songs_track_title').on(t.trackNumber.asc(), t.title.asc()),
-    index('idx_songs_created_title').on(t.createdAt.desc(), t.title.asc()),
-    index('idx_songs_modified_title').on(t.fileModifiedAt.desc(), t.title.asc()),
-    index('idx_songs_favorite_title').on(t.isFavorite, t.title.asc()),
-
-    // Index for folder-based queries
-    index('idx_songs_folder_title').on(t.folderId, t.title.asc())
+    index('idx_songs_created_at').on(t.createdAt.desc()),
+    // Partial indexes for low-cardinality booleans & nullable MBID
+    index('idx_songs_favorite_updated_at')
+      .on(t.isFavoriteUpdatedAt.desc())
+      .where(sql`${t.isFavorite} = true`),
+    index('idx_songs_is_blacklisted')
+      .on(t.isBlacklisted)
+      .where(sql`${t.isBlacklisted} = true`),
+    index('idx_songs_mbid')
+      .on(t.mbid)
+      .where(sql`${t.mbid} IS NOT NULL`)
   ]
 );
 
@@ -219,47 +220,35 @@ export const artworks = pgTable(
     source: artworkSourceEnum('source').notNull().default('LOCAL'),
     width: integer('width').notNull(),
     height: integer('height').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    // Index for path-based lookups
+    check('chk_artworks_dimensions_non_negative', sql`${t.width} >= 0 AND ${t.height} >= 0`),
     index('idx_artworks_path').on(t.path),
-    // Index for source filtering
-    index('idx_artworks_source').on(t.source),
-    // Index for dimension-based queries
-    index('idx_artworks_dimensions').on(t.width, t.height),
-    // Composite index for palette queries filtering by source and dimensions
+    // Composite index for source + dimension queries (also covers source-only lookups)
     index('idx_artworks_source_dimensions').on(t.source, t.width, t.height)
   ]
 );
 
-export const palettes = pgTable(
-  'palettes',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    artworkId: integer('artwork_id')
-      .notNull()
-      .references(() => artworks.id, {
-        onDelete: 'cascade',
-        onUpdate: 'cascade'
-      }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
-  },
-  (t) => [
-    // Index for artwork-based palette lookups
-    index('idx_palettes_artwork_id').on(t.artworkId)
-  ]
-);
+export const palettes = pgTable('palettes', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  artworkId: integer('artwork_id')
+    .notNull()
+    .unique()
+    .references(() => artworks.id, {
+      onDelete: 'cascade',
+      onUpdate: 'cascade'
+    }),
+  ...timestamps()
+});
 
 export const paletteSwatches = pgTable(
   'palette_swatches',
   {
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
     population: integer('population').notNull(),
-    hex: varchar('hex', { length: 255 }).notNull(),
-    hsl: json('hsl').$type<{ h: number; s: number; l: number }>().notNull(),
+    hex: varchar('hex', { length: 9 }).notNull(),
+    hsl: jsonb('hsl').$type<{ h: number; s: number; l: number }>().notNull(),
     swatchType: swatchTypeEnum('swatch_type').notNull().default('VIBRANT'),
     paletteId: integer('palette_id')
       .notNull()
@@ -267,18 +256,12 @@ export const paletteSwatches = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    // Index for palette-based swatch lookups
-    index('idx_palette_swatches_palette_id').on(t.paletteId),
-    // Index for swatch type filtering
-    index('idx_palette_swatches_type').on(t.swatchType),
-    // Composite index for palette + type queries
-    index('idx_palette_swatches_palette_type').on(t.paletteId, t.swatchType),
-    // Index for hex color lookups
-    index('idx_palette_swatches_hex').on(t.hex)
+    check('chk_palette_swatches_population_non_negative', sql`${t.population} >= 0`),
+    // Enforces one swatch per type per palette and covers paletteId lookups
+    uniqueIndex('uq_palette_swatches_palette_type').on(t.paletteId, t.swatchType)
   ]
 );
 
@@ -291,21 +274,16 @@ export const albums = pgTable(
     titleCI: citext('title_ci').generatedAlwaysAs((): SQL => sql`${albums.title}::citext`),
     mbid: varchar('mbid', { length: 64 }),
     year: integer('year'),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    // Index for title-based lookups and sorting
     index('idx_albums_title').on(t.title.asc()),
-    // Index for case-insensitive exact matches
     index('idx_albums_title_ci').on(t.titleCI.asc()),
-    // GIN index for fuzzy matching with pg_trgm trigram operator
     index('idx_albums_title_ci_trgm').using('gin', t.titleCI.op('gin_trgm_ops')),
-    // Index for year-based filtering and sorting
     index('idx_albums_year').on(t.year.desc()),
-    // Composite index for year + title sorting
-    index('idx_albums_year_title').on(t.year.desc(), t.title.asc()),
-    index('idx_albums_mbid').on(t.mbid)
+    index('idx_albums_mbid')
+      .on(t.mbid)
+      .where(sql`${t.mbid} IS NOT NULL`)
   ]
 );
 
@@ -316,15 +294,11 @@ export const genres = pgTable(
     name: varchar('name', { length: 255 }).notNull(),
     // Generated column: case-insensitive text for searches (using citext type)
     nameCI: citext('name_ci').generatedAlwaysAs((): SQL => sql`${genres.name}::citext`),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    // Index for name-based lookups and sorting
     index('idx_genres_name').on(t.name.asc()),
-    // Index for case-insensitive exact matches
     index('idx_genres_name_ci').on(t.nameCI.asc()),
-    // GIN index for fuzzy matching with pg_trgm trigram operator
     index('idx_genres_name_ci_trgm').using('gin', t.nameCI.op('gin_trgm_ops'))
   ]
 );
@@ -336,17 +310,12 @@ export const playlists = pgTable(
     name: varchar('name', { length: 255 }).notNull(),
     // Generated column: case-insensitive text for searches (using citext type)
     nameCI: citext('name_ci').generatedAlwaysAs((): SQL => sql`${playlists.name}::citext`),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    // Index for name-based lookups and sorting
     index('idx_playlists_name').on(t.name.asc()),
-    // Index for case-insensitive exact matches
     index('idx_playlists_name_ci').on(t.nameCI.asc()),
-    // GIN index for fuzzy matching with pg_trgm trigram operator
     index('idx_playlists_name_ci_trgm').using('gin', t.nameCI.op('gin_trgm_ops')),
-    // Index for creation date sorting
     index('idx_playlists_created_at').on(t.createdAt.desc())
   ]
 );
@@ -355,26 +324,18 @@ export const playEvents = pgTable(
   'play_events',
   {
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    playbackPercentage: decimal('playback_percentage', {
-      precision: 5,
-      scale: 3
-    }).notNull(),
+    playbackPercentage: doublePrecision('playback_percentage').notNull(),
     chosenByUser: boolean('chosen_by_user').notNull().default(false),
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...createdAtColumn()
   },
   (t) => [
-    // Index for song-based event lookups
-    index('idx_play_events_song_id').on(t.songId),
-    // Index for time-based queries
+    check('chk_play_events_percentage_non_negative', sql`${t.playbackPercentage} >= 0`),
     index('idx_play_events_created_at').on(t.createdAt.desc()),
-    // Composite index for song + time queries (for play statistics)
-    index('idx_play_events_song_created').on(t.songId, t.createdAt.desc()),
-    // Index for playback percentage analysis
-    index('idx_play_events_percentage').on(t.playbackPercentage)
+    // Composite index covers both songId-only and songId + createdAt queries
+    index('idx_play_events_song_created').on(t.songId, t.createdAt.desc())
   ]
 );
 
@@ -382,19 +343,15 @@ export const seekEvents = pgTable(
   'seek_events',
   {
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    position: decimal('position', { precision: 8, scale: 3 }).notNull(),
+    position: doublePrecision('position').notNull(),
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...createdAtColumn()
   },
   (t) => [
-    // Index for song-based event lookups
-    index('idx_seek_events_song_id').on(t.songId),
-    // Index for time-based queries
+    check('chk_seek_events_position_non_negative', sql`${t.position} >= 0`),
     index('idx_seek_events_created_at').on(t.createdAt.desc()),
-    // Composite index for song + time queries
     index('idx_seek_events_song_created').on(t.songId, t.createdAt.desc())
   ]
 );
@@ -403,19 +360,15 @@ export const skipEvents = pgTable(
   'skip_events',
   {
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    position: decimal('position', { precision: 8, scale: 3 }).notNull(),
+    position: doublePrecision('position').notNull(),
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...createdAtColumn()
   },
   (t) => [
-    // Index for song-based event lookups
-    index('idx_skip_events_song_id').on(t.songId),
-    // Index for time-based queries
+    check('chk_skip_events_position_non_negative', sql`${t.position} >= 0`),
     index('idx_skip_events_created_at').on(t.createdAt.desc()),
-    // Composite index for song + time queries
     index('idx_skip_events_song_created').on(t.songId, t.createdAt.desc())
   ]
 );
@@ -427,13 +380,10 @@ export const playHistory = pgTable(
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...createdAtColumn()
   },
   (t) => [
-    // Index for song-based lookups
     index('idx_play_history_song_id').on(t.songId),
-    // Index for time-based queries
     index('idx_play_history_created_at').on(t.createdAt.desc())
   ]
 );
@@ -441,7 +391,7 @@ export const playHistory = pgTable(
 export const userSettings = pgTable(
   'user_settings',
   {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    id: integer('id').primaryKey().default(1),
 
     // Language settings
     language: varchar('language', { length: 10 }).notNull().default('en'),
@@ -478,13 +428,13 @@ export const userSettings = pgTable(
     saveVerboseLogs: boolean('save_verbose_logs').notNull().default(false),
     enableSmartAutoPlay: boolean('enable_smart_auto_play').notNull().default(false),
 
-    // Window positions (stored as JSON objects)
+    // Window positions
     mainWindowX: integer('main_window_x'),
     mainWindowY: integer('main_window_y'),
     miniPlayerX: integer('mini_player_x'),
     miniPlayerY: integer('mini_player_y'),
 
-    // Window dimensions (stored as JSON objects)
+    // Window dimensions
     mainWindowWidth: integer('main_window_width'),
     mainWindowHeight: integer('main_window_height'),
     miniPlayerWidth: integer('mini_player_width'),
@@ -492,10 +442,10 @@ export const userSettings = pgTable(
     zoomFactor: doublePrecision('zoom_factor').notNull().default(0.8),
 
     // Window state
-    windowState: varchar('window_state', { length: 20 }).notNull().default('normal'),
+    windowState: windowStateEnum('window_state').notNull().default('normal'),
 
-    // Recent searches (stored as JSON array)
-    recentSearches: json('recent_searches').$type<string[]>().notNull().default([]),
+    // Recent searches
+    recentSearches: jsonb('recent_searches').$type<string[]>().notNull().default([]),
 
     // Optional settings
     customLrcFilesSaveLocation: text('custom_lrc_files_save_location'),
@@ -504,73 +454,58 @@ export const userSettings = pgTable(
     lastFmSessionName: varchar('lastfm_session_name', { length: 255 }),
     lastFmSessionKey: text('lastfm_session_key'),
 
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    // Index for language-based queries
-    index('idx_user_settings_language').on(t.language),
-    // Index for window state queries
-    index('idx_user_settings_window_state').on(t.windowState)
+    check('chk_user_settings_singleton', sql`${t.id} = 1`),
+    check('chk_user_settings_zoom_factor_positive', sql`${t.zoomFactor} > 0`)
   ]
 );
 
 // ============================================================================
 // User Preferences Tables (Migrated from localStorage)
 // ============================================================================
-export const userKeyboardShortcuts = pgTable('user_keyboard_shortcuts', {
+export const userKeyboardShortcuts = pgTable(
+  'user_keyboard_shortcuts',
+  {
+    id: integer('id').primaryKey().default(1),
+    shortcuts: jsonb('shortcuts').$type<Record<string, string>>().notNull().default({}),
+    ...timestamps()
+  },
+  (t) => [check('chk_user_keyboard_shortcuts_singleton', sql`${t.id} = 1`)]
+);
+
+export const userEqualizerPreset = pgTable('user_equalizer_preset', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-  shortcuts: json('shortcuts').$type<Record<string, string>>().notNull().default({}),
-  createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+  presetName: varchar('preset_name', { length: 255 }).notNull().default('Default'),
+  frequencyBands: jsonb('frequency_bands').$type<number[]>().notNull().default([]),
+  isEnabled: boolean('is_enabled').notNull().default(false),
+  ...timestamps()
 });
 
-export const userEqualizerPreset = pgTable(
-  'user_equalizer_preset',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    presetName: varchar('preset_name', { length: 255 }).notNull().default('Default'),
-    frequencyBands: json('frequency_bands').$type<number[]>().notNull().default([]),
-    isEnabled: boolean('is_enabled').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
-  },
-  (t) => [index('idx_user_equalizer_preset_created_at').on(t.createdAt.desc())]
-);
+export const ignoredArtists = pgTable('ignored_artists', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  artistId: integer('artist_id')
+    .notNull()
+    .unique()
+    .references(() => artists.id, {
+      onDelete: 'cascade',
+      onUpdate: 'cascade'
+    }),
+  ...timestamps()
+});
 
-export const ignoredArtists = pgTable(
-  'ignored_artists',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    artistId: integer('artist_id')
-      .notNull()
-      .unique()
-      .references(() => artists.id, {
-        onDelete: 'cascade',
-        onUpdate: 'cascade'
-      }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
-  },
-  (t) => [index('idx_ignored_artists_artist_id').on(t.artistId)]
-);
-
-export const ignoredFeaturingArtists = pgTable(
-  'ignored_featuring_artists',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    artistId: integer('artist_id')
-      .notNull()
-      .unique()
-      .references(() => artists.id, {
-        onDelete: 'cascade',
-        onUpdate: 'cascade'
-      }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
-  },
-  (t) => [index('idx_ignored_featuring_artists_artist_id').on(t.artistId)]
-);
+export const ignoredFeaturingArtists = pgTable('ignored_featuring_artists', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  artistId: integer('artist_id')
+    .notNull()
+    .unique()
+    .references(() => artists.id, {
+      onDelete: 'cascade',
+      onUpdate: 'cascade'
+    }),
+  ...timestamps()
+});
 
 export const ignoredDuplicateMetadata = pgTable(
   'ignored_duplicate_metadata',
@@ -580,11 +515,10 @@ export const ignoredDuplicateMetadata = pgTable(
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    index('idx_ignored_duplicate_metadata_group').on(t.duplicateGroupId),
+    uniqueIndex('uq_ignored_duplicate_metadata_group_song').on(t.duplicateGroupId, t.songId),
     index('idx_ignored_duplicate_metadata_song').on(t.songId)
   ]
 );
@@ -604,14 +538,11 @@ export const artworksSongs = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.songId, table.artworkId] }),
-    // Indexes for reverse lookups
-    index('idx_artworks_songs_artwork_id').on(table.artworkId),
-    index('idx_artworks_songs_song_id').on(table.songId)
+    index('idx_artworks_songs_artwork_id').on(table.artworkId)
   ]
 );
 
@@ -630,14 +561,11 @@ export const artistsArtworks = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.artistId, table.artworkId] }),
-    // Indexes for reverse lookups
-    index('idx_artists_artworks_artwork_id').on(table.artworkId),
-    index('idx_artists_artworks_artist_id').on(table.artistId)
+    index('idx_artists_artworks_artwork_id').on(table.artworkId)
   ]
 );
 
@@ -656,14 +584,11 @@ export const albumsArtworks = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.albumId, table.artworkId] }),
-    // Indexes for reverse lookups
-    index('idx_albums_artworks_artwork_id').on(table.artworkId),
-    index('idx_albums_artworks_album_id').on(table.albumId)
+    index('idx_albums_artworks_artwork_id').on(table.artworkId)
   ]
 );
 
@@ -679,19 +604,16 @@ export const artistsSongs = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.songId, table.artistId] }),
-    // Indexes for reverse lookups - crucial for artist-based queries
-    index('idx_artists_songs_artist_id').on(table.artistId),
-    index('idx_artists_songs_song_id').on(table.songId)
+    index('idx_artists_songs_artist_id').on(table.artistId)
   ]
 );
 
 export const albumsSongs = pgTable(
-  'album_songs',
+  'albums_songs',
   {
     albumId: integer('album_id')
       .notNull()
@@ -702,14 +624,11 @@ export const albumsSongs = pgTable(
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.albumId, table.songId] }),
-    // Indexes for reverse lookups - crucial for album-based queries
-    index('idx_album_songs_album_id').on(table.albumId),
-    index('idx_album_songs_song_id').on(table.songId)
+    index('idx_albums_songs_song_id').on(table.songId)
   ]
 );
 
@@ -725,13 +644,10 @@ export const genresSongs = pgTable(
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.genreId, table.songId] }),
-    // Indexes for reverse lookups
-    index('idx_genres_songs_genre_id').on(table.genreId),
     index('idx_genres_songs_song_id').on(table.songId)
   ]
 );
@@ -751,13 +667,10 @@ export const artworksGenres = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.genreId, table.artworkId] }),
-    // Indexes for reverse lookups
-    index('idx_artworks_genres_genre_id').on(table.genreId),
     index('idx_artworks_genres_artwork_id').on(table.artworkId)
   ]
 );
@@ -774,14 +687,14 @@ export const playlistsSongs = pgTable(
     songId: integer('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    position: integer('position').notNull().default(0),
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.playlistId, table.songId] }),
-    // Indexes for reverse lookups - crucial for playlist operations
-    index('idx_playlists_songs_playlist_id').on(table.playlistId),
-    index('idx_playlists_songs_song_id').on(table.songId)
+    check('chk_playlists_songs_position_non_negative', sql`${table.position} >= 0`),
+    index('idx_playlists_songs_song_id').on(table.songId),
+    index('idx_playlists_songs_playlist_position').on(table.playlistId, table.position.asc())
   ]
 );
 
@@ -800,13 +713,10 @@ export const artworksPlaylists = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.playlistId, table.artworkId] }),
-    // Indexes for reverse lookups
-    index('idx_artworks_playlists_playlist_id').on(table.playlistId),
     index('idx_artworks_playlists_artwork_id').on(table.artworkId)
   ]
 );
@@ -826,13 +736,10 @@ export const albumsArtists = pgTable(
         onDelete: 'cascade',
         onUpdate: 'cascade'
       }),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (table) => [
     primaryKey({ columns: [table.albumId, table.artistId] }),
-    // Indexes for reverse lookups
-    index('idx_albums_artists_album_id').on(table.albumId),
     index('idx_albums_artists_artist_id').on(table.artistId)
   ]
 );
@@ -859,10 +766,9 @@ export const songAudioFeatures = pgTable(
     featureVector: cube('feature_vector'),
     globalListeners: integer('global_listeners'),
     globalPlaycount: integer('global_playcount'),
-    lastfmSyncedAt: timestamp('lastfm_synced_at', { withTimezone: false }),
+    lastfmSyncedAt: timestamp('lastfm_synced_at', { withTimezone: true }),
     featureVersion: integer('feature_version').notNull().default(1),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
     index('idx_song_audio_features_lastfm_synced').on(t.lastfmSyncedAt),
@@ -892,13 +798,22 @@ export const songSimilarities = pgTable(
     targetMbid: varchar('target_mbid', { length: 64 }),
     targetUrl: text('target_url'),
     matchScore: doublePrecision('match_score').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    index('idx_song_similarities_source').on(t.sourceSongId),
-    index('idx_song_similarities_target').on(t.targetSongId),
-    index('idx_song_similarities_target_mbid').on(t.targetMbid),
+    check('chk_song_similarities_match_score', sql`${t.matchScore} >= 0 AND ${t.matchScore} <= 1`),
+    // Enforces uniqueness per source+target and covers sourceSongId lookups
+    uniqueIndex('uq_song_similarities_source_target').on(
+      t.sourceSongId,
+      t.targetTitleCI,
+      t.targetArtistCI
+    ),
+    index('idx_song_similarities_target')
+      .on(t.targetSongId)
+      .where(sql`${t.targetSongId} IS NOT NULL`),
+    index('idx_song_similarities_target_mbid')
+      .on(t.targetMbid)
+      .where(sql`${t.targetMbid} IS NOT NULL`),
     index('idx_song_similarities_target_title_ci').on(t.targetTitleCI),
     index('idx_song_similarities_match_score').on(t.matchScore.desc())
   ]
@@ -922,13 +837,21 @@ export const artistSimilarities = pgTable(
     targetMbid: varchar('target_mbid', { length: 64 }),
     targetUrl: text('target_url'),
     matchScore: doublePrecision('match_score').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    index('idx_artist_similarities_source').on(t.sourceArtistId),
-    index('idx_artist_similarities_target').on(t.targetArtistId),
-    index('idx_artist_similarities_target_mbid').on(t.targetMbid),
+    check(
+      'chk_artist_similarities_match_score',
+      sql`${t.matchScore} >= 0 AND ${t.matchScore} <= 1`
+    ),
+    // Enforces uniqueness per source+target and covers sourceArtistId lookups
+    uniqueIndex('uq_artist_similarities_source_target').on(t.sourceArtistId, t.targetArtistNameCI),
+    index('idx_artist_similarities_target')
+      .on(t.targetArtistId)
+      .where(sql`${t.targetArtistId} IS NOT NULL`),
+    index('idx_artist_similarities_target_mbid')
+      .on(t.targetMbid)
+      .where(sql`${t.targetMbid} IS NOT NULL`),
     index('idx_artist_similarities_target_name_ci').on(t.targetArtistNameCI),
     index('idx_artist_similarities_match_score').on(t.matchScore.desc())
   ]
@@ -938,12 +861,12 @@ export const lastfmTags = pgTable(
   'lastfm_tags',
   {
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    name: varchar('name', { length: 255 }).notNull().unique(),
+    name: varchar('name', { length: 255 }).notNull(),
     nameCI: citext('name_ci').generatedAlwaysAs((): SQL => sql`${lastfmTags.name}::citext`),
     url: text('url'),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull()
+    ...createdAtColumn()
   },
-  (t) => [index('idx_lastfm_tags_name_ci').on(t.nameCI)]
+  (t) => [uniqueIndex('uq_lastfm_tags_name_ci').on(t.nameCI)]
 );
 
 export const songsLastfmTags = pgTable(
@@ -959,7 +882,6 @@ export const songsLastfmTags = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.songId, t.tagId] }),
-    index('idx_songs_lastfm_tags_song_id').on(t.songId),
     index('idx_songs_lastfm_tags_tag_id').on(t.tagId)
   ]
 );
@@ -977,7 +899,6 @@ export const artistsLastfmTags = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.artistId, t.tagId] }),
-    index('idx_artists_lastfm_tags_artist_id').on(t.artistId),
     index('idx_artists_lastfm_tags_tag_id').on(t.tagId)
   ]
 );
@@ -995,7 +916,6 @@ export const albumsLastfmTags = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.albumId, t.tagId] }),
-    index('idx_albums_lastfm_tags_album_id').on(t.albumId),
     index('idx_albums_lastfm_tags_tag_id').on(t.tagId)
   ]
 );
@@ -1009,17 +929,72 @@ export const scrobbleQueue = pgTable(
       onUpdate: 'cascade'
     }),
     startTimeSecs: integer('start_time_secs'),
-    operationType: varchar('operation_type', { length: 20 }).notNull(),
+    operationType: scrobbleOperationTypeEnum('operation_type').notNull(),
     trackTitle: varchar('track_title', { length: 4096 }),
     artistNames: text('artist_names'),
-    status: varchar('status', { length: 10 }).notNull().default('pending'),
+    status: scrobbleStatusEnum('status').notNull().default('pending'),
     retryCount: integer('retry_count').notNull().default(0),
-    createdAt: timestamp('created_at', { withTimezone: false }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: false }).defaultNow().notNull()
+    ...timestamps()
   },
   (t) => [
-    index('idx_scrobble_queue_status').on(t.status),
-    index('idx_scrobble_queue_created_at').on(t.createdAt.asc())
+    check('chk_scrobble_queue_retry_count_non_negative', sql`${t.retryCount} >= 0`),
+    index('idx_scrobble_queue_status_created_at').on(t.status, t.createdAt.asc())
+  ]
+);
+
+// ============================================================================
+// Playback & Queue Persistence Tables
+// ============================================================================
+
+export const playbackPreferences = pgTable(
+  'playback_preferences',
+  {
+    id: integer('id').primaryKey().default(1),
+    volume: integer('volume').notNull().default(50),
+    isMuted: boolean('is_muted').notNull().default(false),
+    repeatMode: repeatModeEnum('repeat_mode').notNull().default('false'),
+    isShuffling: boolean('is_shuffling').notNull().default(false),
+    playbackRate: doublePrecision('playback_rate').notNull().default(1.0),
+    selectedAudioDevice: text('selected_audio_device').notNull().default(''),
+    ...updatedAtColumn()
+  },
+  (t) => [
+    check('chk_playback_preferences_singleton', sql`${t.id} = 1`),
+    check('chk_playback_preferences_volume', sql`${t.volume} >= 0 AND ${t.volume} <= 100`),
+    check('chk_playback_preferences_rate', sql`${t.playbackRate} > 0`)
+  ]
+);
+
+export const playbackSession = pgTable(
+  'playback_session',
+  {
+    id: integer('id').primaryKey().default(1),
+    currentSongId: integer('current_song_id').references(() => songs.id, {
+      onDelete: 'set null',
+      onUpdate: 'cascade'
+    }),
+    stoppedPosition: doublePrecision('stopped_position').notNull().default(0),
+    ...updatedAtColumn()
+  },
+  (t) => [
+    check('chk_playback_session_singleton', sql`${t.id} = 1`),
+    check('chk_playback_session_stopped_position', sql`${t.stoppedPosition} >= 0`)
+  ]
+);
+
+export const playbackQueue = pgTable(
+  'playback_queue',
+  {
+    id: integer('id').primaryKey().default(1),
+    position: integer('position').notNull().default(0),
+    songIds: jsonb('song_ids').$type<number[]>().notNull().default([]),
+    queueBeforeShuffle: jsonb('queue_before_shuffle').$type<number[] | null>().default(null),
+    metadata: jsonb('metadata').$type<PlayerQueueMetadata | null>().default(null),
+    ...updatedAtColumn()
+  },
+  (t) => [
+    check('chk_playback_queue_singleton', sql`${t.id} = 1`),
+    check('chk_playback_queue_position', sql`${t.position} >= 0`)
   ]
 );
 
@@ -1065,7 +1040,10 @@ export const relations = defineRelations(
     songsLastfmTags,
     artistsLastfmTags,
     albumsLastfmTags,
-    scrobbleQueue
+    scrobbleQueue,
+    playbackPreferences,
+    playbackSession,
+    playbackQueue
   },
   (r) => ({
     // User Preferences Relations
@@ -1114,16 +1092,6 @@ export const relations = defineRelations(
     },
 
     musicFolders: {
-      children: r.many.musicFolders({
-        from: r.musicFolders.id,
-        to: r.musicFolders.parentId,
-        alias: 'music_folder_children'
-      }),
-      parent: r.one.musicFolders({
-        from: r.musicFolders.parentId,
-        to: r.musicFolders.id,
-        alias: 'music_folder_children'
-      }),
       songs: r.many.songs()
     },
 
@@ -1227,6 +1195,13 @@ export const relations = defineRelations(
     scrobbleQueue: {
       song: r.one.songs({
         from: r.scrobbleQueue.songId,
+        to: r.songs.id
+      })
+    },
+
+    playbackSession: {
+      currentSong: r.one.songs({
+        from: r.playbackSession.currentSongId,
         to: r.songs.id
       })
     },

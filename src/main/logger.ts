@@ -147,30 +147,98 @@ const getProcessTag = (data: unknown): string => {
 const sanitizeLogMessage = (message: string): string =>
   typeof message === 'string' ? message.replace(/[\r\n]+/g, ' ') : String(message ?? '');
 
+const MAX_SERIALIZE_DEPTH = 5;
+
+export const serializeLogValue = (
+  value: unknown,
+  seen = new WeakSet<object>(),
+  depth = 0
+): unknown => {
+  if (value === null || typeof value !== 'object') return value;
+
+  if (seen.has(value)) return '[Circular]';
+  if (depth >= MAX_SERIALIZE_DEPTH) return value instanceof Error ? value.message : value;
+
+  seen.add(value);
+
+  if (value instanceof Error) {
+    const errWithExtras = value as Error & { code?: unknown; cause?: unknown };
+    const serialized: Record<string, unknown> = {
+      name: value.name,
+      message: value.message,
+      stack: value.stack
+    };
+
+    if (errWithExtras.code !== undefined) {
+      serialized.code = errWithExtras.code;
+    }
+    if (errWithExtras.cause !== undefined) {
+      serialized.cause = serializeLogValue(errWithExtras.cause, seen, depth + 1);
+    }
+
+    for (const key of Object.keys(value)) {
+      if (!(key in serialized)) {
+        serialized[key] = serializeLogValue(
+          (value as unknown as Record<string, unknown>)[key],
+          seen,
+          depth + 1
+        );
+      }
+    }
+
+    return serialized;
+  }
+
+  if (value instanceof Date || value instanceof RegExp) return value;
+
+  if (Array.isArray(value)) {
+    return value.map((item) => serializeLogValue(item, seen, depth + 1));
+  }
+
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(value)) {
+    out[key] = serializeLogValue(val, seen, depth + 1);
+  }
+  return out;
+};
+
 const logger = {
   info: (message: string, data = {} as object) => {
-    log.info(sanitizeLogMessage(message), { process: getProcessTag(data), data });
+    log.info(sanitizeLogMessage(message), {
+      process: getProcessTag(data),
+      data: serializeLogValue(data)
+    });
   },
   error: (message: string, data = {} as object, error?: unknown) => {
-    const errorMessage = error instanceof Error ? error.message : error ? String(error) : undefined;
-
     log.error(sanitizeLogMessage(message), {
       process: getProcessTag(data),
-      error: errorMessage,
-      data
+      error: error !== undefined ? serializeLogValue(error) : undefined,
+      data: serializeLogValue(data)
     });
   },
   warn: (message: string, data = {} as object) => {
-    log.warn(sanitizeLogMessage(message), { process: getProcessTag(data), data });
+    log.warn(sanitizeLogMessage(message), {
+      process: getProcessTag(data),
+      data: serializeLogValue(data)
+    });
   },
   debug: (message: string, data = {} as object) => {
-    log.debug(sanitizeLogMessage(message), { process: getProcessTag(data), data });
+    log.debug(sanitizeLogMessage(message), {
+      process: getProcessTag(data),
+      data: serializeLogValue(data)
+    });
   },
   silly: (message: string, data = {} as object) => {
-    log.silly(sanitizeLogMessage(message), { process: getProcessTag(data), data });
+    log.silly(sanitizeLogMessage(message), {
+      process: getProcessTag(data),
+      data: serializeLogValue(data)
+    });
   },
   verbose: (message: string, data = {} as object) => {
-    log.verbose(sanitizeLogMessage(message), { process: getProcessTag(data), data });
+    log.verbose(sanitizeLogMessage(message), {
+      process: getProcessTag(data),
+      data: serializeLogValue(data)
+    });
   }
 };
 

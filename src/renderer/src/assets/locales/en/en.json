@@ -549,6 +549,7 @@
 
     "about": "About",
     "releasedOn": "Released on {{val, datetime}}",
+    "builtOn": "Built on {{val, datetime}}",
     "noraWebsite": "Nora's official website",
     "noraDiscordServer": "Nora's official Discord server",
     "noraGithubRepo": "Nora's Github repository",
