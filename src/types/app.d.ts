@@ -19,6 +19,8 @@ declare global {
   type LogMessageTypes = 'INFO' | 'WARN' | 'ERROR';
 
   type IpcChannels =
+    | 'app/downloadUpdate'
+    | 'app/quitAndInstallUpdate'
     | 'app/beforeQuitEvent'
     | 'app/Close'
     | 'app/minimize'
@@ -70,7 +72,31 @@ declare global {
     | 'app/player/skipForward'
     | 'app/player/skipBackward'
     | 'app/player/toggleSongPlaybackState'
-    | 'app/player/skipBackward';
+    | 'app/player/skipBackward'
+    | 'app/audioEngine/ping'
+    | 'app/audioEngine/play'
+    | 'app/audioEngine/pause'
+    | 'app/audioEngine/resume'
+    | 'app/audioEngine/stop'
+    | 'app/audioEngine/seek'
+    | 'app/audioEngine/setVolume'
+    | 'app/audioEngine/setVolumeWithRamp'
+    | 'app/audioEngine/getPosition'
+    | 'app/audioEngine/getDuration'
+    | 'app/audioEngine/getDefaultDevice'
+    | 'app/audioEngine/listDevices'
+    | 'app/audioEngine/setDevice'
+    | 'app/audioEngine/setPlaybackRate'
+    | 'app/audioEngine/setEqBand'
+    | 'app/audioEngine/resetEq'
+    | 'app/recommendations/getPersonalized'
+    | 'app/recommendations/getSimilarSongsForTrack'
+    | 'app/recommendations/getSongRadioQueue'
+    | 'app/recommendations/getIndexingStatus'
+    | 'app/recommendations/pauseIndexing'
+    | 'app/recommendations/resumeIndexing'
+    | 'app/recommendations/reindex'
+    | 'app/recommendations/indexingProgress';
 
   interface ImageCoverData {
     format: string;
@@ -93,6 +119,16 @@ declare global {
     noOfChannels?: number;
     year?: number;
     sampleRate?: number;
+    mbid?: string;
+    bpm?: number;
+    initialKey?: string;
+    replayGainTrackGain?: number;
+    replayGainTrackPeak?: number;
+    grouping?: string;
+    publisher?: string;
+    isCompilation?: boolean;
+    bitsPerSample?: number;
+    isrc?: string;
     paletteId?: string;
     isAFavorite: boolean;
     isArtworkAvailable: boolean;
@@ -112,6 +148,43 @@ declare global {
     artworkPaths: ArtworkPaths;
     isBlacklisted: boolean;
     paletteData?: PaletteData;
+  }
+
+  interface SongAudioFeaturesData {
+    songId: number;
+    rmsEnergy: number | null;
+    crestFactor: number | null;
+    zeroCrossingRate: number | null;
+    spectralCentroid: number | null;
+    lowEnergyRatio: number | null;
+    midEnergyRatio: number | null;
+    highEnergyRatio: number | null;
+    estimatedBpm: number | null;
+    pulseClarity: number | null;
+    globalListeners: number | null;
+    globalPlaycount: number | null;
+    featureVersion: number;
+    updatedAt: string | null;
+  }
+
+  interface FeatureIndexingStatus {
+    status: 'idle' | 'indexing' | 'paused' | 'complete';
+    totalSongs: number;
+    indexedSongs: number;
+    remainingSongs: number;
+    percentage: number;
+    currentSong?: {
+      songId: number;
+      title: string;
+      artists?: string;
+    } | null;
+  }
+
+  interface RecommendedSongResult {
+    song: SongData;
+    score: number;
+    reason: string;
+    matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag';
   }
 
   interface PaletteData extends NodeVibrantPalette {
@@ -448,6 +521,7 @@ declare global {
     saveLyricsInLrcFilesForSupportedSongs: boolean;
     enableDiscordRPC: boolean;
     saveVerboseLogs: boolean;
+    enableSmartAutoPlay: boolean;
     mainWindowX: number | null;
     mainWindowY: number | null;
     miniPlayerX: number | null;
@@ -457,12 +531,14 @@ declare global {
     miniPlayerWidth: number | null;
     miniPlayerHeight: number | null;
     zoomFactor: number;
-    windowState: string;
+    windowState: WindowState;
     recentSearches: string[];
     customLrcFilesSaveLocation: string | null;
     lastFmSessionName: string | null;
     lastFmSessionKey: string | null;
   }
+
+  type LastFmSessionStatus = 'CONNECTED' | 'EXPIRED_OR_INVALID' | 'NOT_CONNECTED';
 
   interface UserData extends UserSettings {}
 
@@ -481,7 +557,7 @@ declare global {
   type WindowState = 'maximized' | 'normal' | 'minimized';
   interface MusicFolderData {
     path: string;
-    stats: {
+    stats?: {
       lastModifiedDate: Date;
       lastChangedDate: Date;
       fileCreatedDate: Date;
@@ -553,6 +629,7 @@ declare global {
     currentSong: CurrentSong;
     volume: Volume;
     playbackRate: number;
+    selectedAudioDevice?: string;
   }
 
   type EqualizerBandFilters =
@@ -755,6 +832,7 @@ declare global {
   interface SavableAlbum {
     albumId: number;
     title: string;
+    mbid?: string;
     artists?: {
       name: string;
       artistId: number;
@@ -775,6 +853,7 @@ declare global {
 
   interface SavableArtist {
     artistId: number;
+    mbid?: string;
     songs: {
       title: string;
       songId: number;
@@ -945,6 +1024,10 @@ declare global {
     | 'SONG_WHITELISTED'
     | 'FOLDER_BLACKLISTED'
     | 'FOLDER_WHITELISTED'
+    | 'APP_UPDATE_AVAILABLE'
+    | 'APP_UPDATE_NOT_AVAILABLE'
+    | 'APP_UPDATE_PROGRESS'
+    | 'APP_UPDATE_DOWNLOADED'
     | 'PENDING_METADATA_UPDATES_SAVED'
     | 'FOLDER_PARSED_FOR_DIRECTORIES'
     | 'RESET_SUCCESSFUL'
@@ -956,6 +1039,8 @@ declare global {
     | 'LYRICS_CONVERT_SUCCESS'
     | 'RESET_CONVERTED_LYRICS_SUCCESS'
     | 'LASTFM_LOGIN_SUCCESS'
+    | 'LASTFM_SESSION_EXPIRED'
+    | 'ENCRYPTION_UNAVAILABLE'
     | 'APPDATA_EXPORT_STARTED'
     | 'APPDATA_IMPORT_STARTED'
     | 'APPDATA_EXPORT_SUCCESS'
@@ -1381,4 +1466,5 @@ declare global {
 
   type DB = typeof db;
   type DBTransaction = Parameters<Parameters<DB['transaction']>[0]>[0];
+  const __APP_BUILD_TIME__: string;
 }

@@ -61,7 +61,6 @@ interface SongProp {
 
 const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => {
   const currentSongData = useStore(store, (state) => state.currentSongData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
   const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
   const localStorageData = useStore(store, (state) => state.localStorage);
   const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
@@ -74,7 +73,6 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
   const {
     playSong,
     updateContextMenuData,
-    updateQueueData,
     changePromptMenuData,
     addNewNotifications,
     toggleIsFavorite,
@@ -207,7 +205,12 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
             />
           ];
 
-          if ((artists?.length ?? 1) - 1 !== i) arr.push(<span className="mr-1">,</span>);
+          if ((artists?.length ?? 1) - 1 !== i)
+            arr.push(
+              <span key={`separator-${artist.artistId || i}`} className="mr-1">
+                ,
+              </span>
+            );
 
           return arr;
         })
@@ -322,6 +325,34 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
           }
           toggleMultipleSelections(false);
         }
+      },
+      {
+        label: t('song.startSongRadio', 'Start Song Radio'),
+        iconName: 'radio',
+        handlerFunction: async () => {
+          try {
+            const radioSongIds = await window.api.recommendations.getSongRadioQueue(songId);
+            createQueue([songId, ...radioSongIds], 'songs', false, undefined, false);
+            playSong(songId, true);
+            addNewNotifications([
+              {
+                id: `${title}SongRadioStarted`,
+                content: t('notifications.songRadioStarted', `Started Song Radio for '${title}'`),
+                icon: (
+                  <Img
+                    src={artworkPaths?.optimizedArtworkPath || DefaultSongCover}
+                    loading="lazy"
+                    alt="Song Artwork"
+                  />
+                )
+              }
+            ]);
+          } catch (err) {
+            console.error('Failed to start song radio:', err);
+          }
+          toggleMultipleSelections(false);
+        },
+        isDisabled: isMultipleSelectionsEnabled
       },
       {
         label: isMultipleSelectionsEnabled
@@ -496,16 +527,15 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     handlePlayBtnClick,
     toggleMultipleSelections,
     createQueue,
-    queue.position,
-    queue.songIds,
+    playSong,
+    addToNext,
+    addToEnd,
     currentSongData.songId,
     currentSongData.isAFavorite,
-    updateQueueData,
     addNewNotifications,
     title,
     songId,
     artworkPaths?.optimizedArtworkPath,
-    artworkPaths.artworkPath,
     toggleIsFavorite,
     changePromptMenuData,
     isMultipleSelectionEnabled,
@@ -687,7 +717,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
         </div>
         <div className="song-duration flex w-full! items-center justify-between pr-4 pl-2 text-center transition-none sm:pr-1">
           <Button
-            className="mt-1 mr-0! rounded-none! border-0! bg-transparent p-0! text-inherit! outline-offset-1 focus-visible:outline! dark:bg-transparent"
+            className="mt-1 mr-0! rounded-none! border-0! bg-transparent p-0! text-inherit! outline-offset-1 hover:bg-transparent focus-visible:outline! dark:bg-transparent dark:hover:bg-transparent"
             iconName="favorite"
             iconClassName={`${
               isAFavorite ? 'material-icons-round' : 'material-icons-round-outlined'

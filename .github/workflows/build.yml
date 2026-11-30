@@ -1,30 +1,86 @@
 name: Build/release
 
 on:
-  # push:
-  #   branches: ['master']
-
-  # pull_request:
-  #   branches: ['master']
-
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: 'Target platforms to build'
+        required: false
+        type: choice
+        default: 'all'
+        options:
+          - all
+          - windows
+          - macos
+          - linux
+      run_tests:
+        description: 'Run JS/TS and Rust tests before building'
+        required: false
+        type: boolean
+        default: true
+      create_release:
+        description: 'Create draft GitHub release'
+        required: false
+        type: boolean
+        default: true
+      prerelease:
+        description: 'Mark release as prerelease (auto-detected on -alpha/-beta/-rc tags)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 env:
   MAIN_VITE_LAST_FM_API_KEY: ${{ secrets.LAST_FM_API_KEY }}
   MAIN_VITE_GENIUS_API_KEY: ${{ secrets.GENIUS_API_KEY }}
   MAIN_VITE_LAST_FM_SHARED_SECRET: ${{ secrets.LAST_FM_SHARED_SECRET }}
-  MAIN_VITE_ENCRYPTION_SECRET: ${{ secrets.ENCRYPTION_SECRET }}
   MAIN_VITE_DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
 
 jobs:
-  release:
-    runs-on: ${{ matrix.os }}
+  prepare:
+    name: Prepare Build Matrix
+    runs-on: ubuntu-latest
+    outputs:
+      os_matrix: ${{ steps.config.outputs.os_matrix }}
+      should_run_tests: ${{ steps.config.outputs.should_run_tests }}
+      should_create_release: ${{ steps.config.outputs.should_create_release }}
+      is_prerelease: ${{ steps.config.outputs.is_prerelease }}
+    steps:
+      - name: Compute build configuration
+        id: config
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo 'os_matrix=["ubuntu-latest","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
+            echo "should_run_tests=true" >> "$GITHUB_OUTPUT"
+            echo "should_create_release=true" >> "$GITHUB_OUTPUT"
+          else
+            case "${{ inputs.platforms }}" in
+              windows) echo 'os_matrix=["windows-latest"]' >> "$GITHUB_OUTPUT" ;;
+              macos)   echo 'os_matrix=["macos-latest"]' >> "$GITHUB_OUTPUT" ;;
+              linux)   echo 'os_matrix=["ubuntu-latest"]' >> "$GITHUB_OUTPUT" ;;
+              *)       echo 'os_matrix=["ubuntu-latest","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT" ;;
+            esac
+            echo "should_run_tests=${{ inputs.run_tests }}" >> "$GITHUB_OUTPUT"
+            echo "should_create_release=${{ inputs.create_release }}" >> "$GITHUB_OUTPUT"
+          fi
 
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+          if [[ "${{ github.ref_name }}" =~ -(alpha|beta|rc) ]] || [ "${{ inputs.prerelease }}" = "true" ]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
+  test-js:
+    name: Test JS/TS
+    needs: [prepare]
+    if: needs.prepare.outputs.should_run_tests == 'true'
+    runs-on: ubuntu-latest
     steps:
       - name: Check out Git repository
         uses: actions/checkout@v7
@@ -36,34 +92,219 @@ jobs:
           check-latest: true
           cache: npm
 
-      - name: Install Dependencies
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit --include=optional --ignore-scripts
+
+      - name: Cache Vitest & TypeScript incremental state
+        uses: actions/cache@v5
+        with:
+          path: |
+            node_modules/.vite
+            node_modules/.vitest
+          key: ${{ runner.os }}-vitest-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'vitest.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-vitest-
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Vitest tests
+        run: npm test
+
+  test-rust:
+    name: Test Rust (${{ matrix.os }})
+    needs: [prepare]
+    if: needs.prepare.outputs.should_run_tests == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJson(needs.prepare.outputs.os_matrix) }}
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+
+      - name: Install Linux audio dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config
+
+      - name: Set up Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache-workspaces: audio-engine
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a # v0.0.9
+
+      - name: Run Cargo tests
+        working-directory: audio-engine
+        env:
+          RUSTC_WRAPPER: sccache
+          SCCACHE_GHA_ENABLED: 'true'
+        run: cargo test --lib --features noop
+
+  build-vite:
+    name: Build Electron/Vite Bundle
+    needs: [prepare, test-js]
+    if: always() && needs.prepare.result == 'success' && (needs.test-js.result == 'success' || needs.test-js.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit --include=optional --ignore-scripts
+
+      - name: Cache Vite build state
+        uses: actions/cache@v5
+        with:
+          path: node_modules/.vite
+          key: ${{ runner.os }}-vite-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'electron.vite.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-vite-
+
+      - name: Build Vite bundle
+        run: npx --no-install electron-vite build
+
+      - name: Upload Vite build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: vite-out
+          path: out/
+          retention-days: 1
+
+  build-rust:
+    name: Build Native Audio Engine (${{ matrix.os }})
+    needs: [prepare, test-rust]
+    if: always() && needs.prepare.result == 'success' && (needs.test-rust.result == 'success' || needs.test-rust.result == 'skipped')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJson(needs.prepare.outputs.os_matrix) }}
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit --include=optional --ignore-scripts
+
+      - name: Install Linux audio dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config
+
+      - name: Set up Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache-workspaces: audio-engine
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a # v0.0.9
+
+      - name: Build Native Audio Engine
+        env:
+          RUSTC_WRAPPER: sccache
+          SCCACHE_GHA_ENABLED: 'true'
+        run: npm run build:engine
+
+      - name: Upload Audio Engine artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: audio-engine-${{ matrix.os }}
+          path: audio-engine/dist/
+          retention-days: 1
+
+  package-electron:
+    name: Package Electron App (${{ matrix.os }})
+    needs: [prepare, build-vite, build-rust]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJson(needs.prepare.outputs.os_matrix) }}
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          check-latest: true
+          cache: npm
+
+      - name: Configure Electron cache paths
+        shell: bash
+        run: |
+          echo "ELECTRON_CACHE=${{ runner.temp }}/electron-cache" >> "$GITHUB_ENV"
+          echo "ELECTRON_BUILDER_CACHE=${{ runner.temp }}/electron-builder-cache" >> "$GITHUB_ENV"
+
+      - name: Cache Electron & electron-builder
+        uses: actions/cache@v5
+        with:
+          path: |
+            ${{ runner.temp }}/electron-cache
+            ${{ runner.temp }}/electron-builder-cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-${{ runner.os }}-
+
+      - name: Install dependencies
         run: |
           npm ci --no-fund --no-audit --include=optional
           npm rebuild rollup
 
-      # - name: Install correct Sharp Dependencies
-      #   run: |
-      #     npm remove sharp
-      #     npm install --cpu=wasm32 sharp --no-fund --no-audit --include=optional
-
-      - name: build-linux
-        if: matrix.os == 'ubuntu-latest'
-        run: npm run build:linux
-
-      - name: build-macos
-        if: matrix.os == 'macos-latest'
-        run: npm run build:mac
-
-      - name: build-win
-        if: matrix.os == 'windows-latest'
-        run: npm run build:win
-
-      - name: release
-        uses: softprops/action-gh-release@v3
+      - name: Download Vite build artifact
+        uses: actions/download-artifact@v8
         with:
-          draft: true
-          name: Nora Release ${{ github.ref }} ${{ github.sha }}
-          files: |
+          name: vite-out
+          path: out
+
+      - name: Download Audio Engine artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: audio-engine-${{ matrix.os }}
+          path: audio-engine/dist
+
+      - name: Ensure workspace audio-engine dist synchronization
+        run: |
+          node -e "const fs = require('fs'); const src = 'audio-engine/dist'; const dest = 'node_modules/audio-engine/dist'; if (fs.existsSync(src) && !fs.existsSync(dest)) { fs.cpSync(src, dest, { recursive: true }); }"
+
+      - name: Package Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: npm run package:linux
+
+      - name: Package macOS
+        if: matrix.os == 'macos-latest'
+        run: npm run package:mac-arm64
+
+      - name: Package Windows
+        if: matrix.os == 'windows-latest'
+        run: npm run package:win-x64
+
+      - name: Upload packaged installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.os }}
+          path: |
             dist/*.exe
             dist/*.zip
             dist/*.dmg
@@ -74,5 +315,50 @@ jobs:
             dist/*.tar.gz
             dist/*.yml
             dist/*.blockmap
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release:
+    name: Create Draft GitHub Release
+    needs: [prepare, package-electron]
+    if: needs.prepare.outputs.should_create_release == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v7
+
+      - name: Resolve release tag and title
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+            NAME="Nora ${TAG}"
+          else
+            PKG_VER=$(node -p "require('./package.json').version")
+            TAG="v${PKG_VER}-draft.${{ github.run_number }}"
+            NAME="Nora ${TAG} (${{ github.sha }})"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Download packaged installers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          prerelease: ${{ needs.prepare.outputs.is_prerelease == 'true' }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.name }}
+          generate_release_notes: true
+          files: release-assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

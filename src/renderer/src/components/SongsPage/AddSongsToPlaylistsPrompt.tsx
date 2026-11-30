@@ -146,7 +146,7 @@ const AddSongsToPlaylistsPrompt = (props: AddSongsToPlaylistProp) => {
     [playlists, selectedPlaylistIds]
   );
 
-  const noOfSelectedPlaylists = useMemo(() => selectedPlaylistIds.length, [playlists]);
+  const noOfSelectedPlaylists = selectedPlaylistIds.length;
 
   return (
     <>

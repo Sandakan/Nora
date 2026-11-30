@@ -4,12 +4,8 @@ import { settingsQuery } from '@renderer/queries/settings';
 import { createFileRoute } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/main-player/settings/')({
-  component: RouteComponent,
+  component: SettingsPage,
   loader: async () => {
     await queryClient.ensureQueryData(settingsQuery.all);
   }
 });
-
-function RouteComponent() {
-  return <SettingsPage />;
-}

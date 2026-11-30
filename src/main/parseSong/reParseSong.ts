@@ -14,6 +14,11 @@ import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { removeArtwork, storeArtworks } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
 import {
+  resolveDeferredArtistSimilarities,
+  resolveDeferredSongSimilarities
+} from '../recommendations/deferredMatch';
+import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
+import {
   removeDeletedAlbumDataOfSong,
   removeDeletedArtistDataOfSong,
   removeDeletedArtworkDataOfSong,
@@ -52,7 +57,9 @@ const reParseSong = async (filePath: string) => {
 
         const updatedSong: Partial<typeof songs.$inferInsert> = {
           title: songTitle,
-          duration: getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2),
+          duration: Number(
+            getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2)
+          ),
           year: metadata.year || undefined,
           path: songPath,
           sampleRate: file.properties.audioSampleRate,
@@ -62,6 +69,23 @@ const reParseSong = async (filePath: string) => {
           noOfChannels: file.properties.audioChannels,
           diskNumber: metadata.disc ?? undefined,
           trackNumber: metadata.track ?? undefined,
+          mbid: metadata.musicBrainzTrackId || undefined,
+          bpm:
+            metadata.beatsPerMinute && metadata.beatsPerMinute > 0
+              ? Math.round(metadata.beatsPerMinute)
+              : undefined,
+          initialKey: metadata.initialKey || undefined,
+          replayGainTrackGain: !Number.isNaN(metadata.replayGainTrackGain)
+            ? metadata.replayGainTrackGain
+            : undefined,
+          replayGainTrackPeak: !Number.isNaN(metadata.replayGainTrackPeak)
+            ? metadata.replayGainTrackPeak
+            : undefined,
+          grouping: metadata.grouping || undefined,
+          publisher: metadata.publisher || undefined,
+          isCompilation: Boolean(metadata.isCompilation),
+          bitsPerSample: file.properties.bitsPerSample || undefined,
+          isrc: metadata.isrc || undefined,
           fileCreatedAt: stats ? stats.birthtime : new Date(),
           fileModifiedAt: stats ? stats.mtime : new Date()
         };
@@ -99,7 +123,8 @@ const reParseSong = async (filePath: string) => {
               songYear: songData.year,
               artists: artistsData,
               albumArtists: albumArtistsData,
-              albumName: albumData
+              albumName: albumData,
+              mbid: metadata.musicBrainzReleaseId || undefined
             },
             trx
           );
@@ -108,7 +133,8 @@ const reParseSong = async (filePath: string) => {
             {
               artworkId: artworkData[0].id,
               songId: songData.id,
-              songArtists: artistsData
+              songArtists: artistsData,
+              mbid: metadata.musicBrainzArtistId || undefined
             },
             trx
           );
@@ -123,6 +149,32 @@ const reParseSong = async (filePath: string) => {
             trx
           );
 
+          // Resolve deferred similarities matching newly updated song and artists
+          await resolveDeferredSongSimilarities(
+            {
+              id: songData.id,
+              title: songTitle,
+              mbid: metadata.musicBrainzTrackId || undefined,
+              artistNames: artistsData
+            },
+            trx
+          );
+
+          const allSongArtists = [...newArtists, ...relevantArtists];
+          const processedArtistIds = new Set<number>();
+          for (const artist of allSongArtists) {
+            if (processedArtistIds.has(artist.id)) continue;
+            processedArtistIds.add(artist.id);
+            await resolveDeferredArtistSimilarities(
+              {
+                id: artist.id,
+                name: artist.name,
+                mbid: artist.mbid
+              },
+              trx
+            );
+          }
+
           return {
             songData,
             linkedArtworks,
@@ -135,6 +187,11 @@ const reParseSong = async (filePath: string) => {
             relevantAlbumArtists,
             newAlbumArtists
           };
+        });
+
+        // Trigger background audio feature extraction
+        indexSongAudioFeatures(songData.id, songPath).catch((err) => {
+          logger.debug('Background feature extraction deferred/failed on reparse', { err });
         });
 
         logger.debug(`Song reparsed successfully.`, {

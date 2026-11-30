@@ -6,7 +6,7 @@
 
 ### An elegant music player for the modern desktop
 
-Built with Electron and React • Inspired by [Oto Music](https://play.google.com/store/apps/details?id=com.piyush.music&gl=us)
+Built with Electron, React, Rust (`audio-engine`), and PGlite • Inspired by [Oto Music](https://play.google.com/store/apps/details?id=com.piyush.music&gl=us)
 
 ![GitHub all releases](https://img.shields.io/github/downloads/Sandakan/Nora/total?label=all%20time%20downloads&style=for-the-badge)
 ![GitHub release (latest by date)](https://img.shields.io/github/downloads/Sandakan/Nora/v3.1.0-stable/total?style=for-the-badge)
@@ -40,21 +40,22 @@ Nora reimagines desktop music playback with thoughtful design and powerful featu
 
 **Listening Experience**
 
-- ✅ Sing along with song lyrics[^1]
-- ✅ Support for synced lyrics
-- ✅ Last.FM scrobbling integration
-- ✅ Mini-player mode for distraction-free listening
+- ✅ High-fidelity native Rust audio engine with gapless playback and hardware device switching
+- ✅ 10-band parametric equalizer and pitch-preserving playback speed control (0.25x–4.0x)
+- ✅ Sing along with synced and word-level karaoke lyrics[^1] + built-in lyrics editor
+- ✅ Last.FM scrobbling (with offline retry queue) and Discord Rich Presence
+- ✅ Mini-player mode and OS media controls integration
 
 **Personalization**
 
 - ✅ Keep favorite songs and artists close to you
 - ✅ Read your favorite artist's biography
 - ✅ Create playlists that meet your needs
-- ⏳ Personalized music shuffling[^2] (Upcoming)
+- ✅ Personalized music recommendations, song radio, and Smart Auto-Play[^2]
 
 **Customization**
 
-- ✅ Switch between Light and Dark themes with ease
+- ✅ Switch between Light and Dark themes, plus dynamic artwork-based themes
 
 ![Latest Version Artwork](/resources/other/release%20artworks/whats-new-v3.1.0-stable.webp)
 
@@ -123,14 +124,26 @@ Install dependencies
 npm install
 ```
 
-Launch in development mode
+Build native audio engine
 
 ```bash
-npm start
+npm run build:engine
+```
+
+Launch in development mode (builds debug audio engine + starts Electron & Vite)
+
+```bash
+npm run dev
+```
+
+Or build for production
+
+```bash
+npm run build
 ```
 
 > [!TIP]
-> If you encounter issues (such as `Error: Electron uninstall`), check out the [Troubleshooting Guide](docs/TROUBLESHOOTING.md).
+> If you encounter issues (such as `Error: Electron uninstall` or audio engine build errors), check out the [Troubleshooting Guide](docs/TROUBLESHOOTING.md).
 
 ## 📊 Star History
 

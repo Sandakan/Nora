@@ -12,20 +12,32 @@ import { dataUpdateEvent } from '../main';
 const updateSongListeningData = async (
   songId: number,
   dataType: ListeningDataEvents,
-  value: number
+  value: number,
+  chosenByUser = false
 ) => {
   try {
-    logger.debug(`Requested to update listening data.`, { songId, dataType, value });
+    logger.debug(`Requested to update listening data.`, {
+      songId,
+      dataType,
+      value,
+      chosenByUser
+    });
 
-    if (dataType === 'LISTEN' && typeof value === 'number')
-      await addSongPlayEvent(songId, value.toString());
-    else if (dataType === 'SKIP' && typeof value === 'number') {
+    if (dataType === 'LISTEN' && typeof value === 'number') {
+      const percentage = Number(value.toFixed(3));
+      await addSongPlayEvent(songId, percentage, chosenByUser);
+
+      // Trigger Last.fm enrichment asynchronously on play
+      import('../recommendations/lastFmEnricher')
+        .then(({ enrichSongOnPlayOrFavorite }) => enrichSongOnPlayOrFavorite(songId))
+        .catch(() => {});
+    } else if (dataType === 'SKIP' && typeof value === 'number') {
       await db.transaction(async (trx) => {
-        await addSongSkipEvent(songId, value.toString(), trx);
+        await addSongSkipEvent(songId, value, trx);
         await incrementSongSkipCount(songId, trx);
       });
     } else if (dataType === 'SEEK' && typeof value === 'number')
-      await addSongSeekEvent(songId, value.toString());
+      await addSongSeekEvent(songId, value);
     else {
       logger.error(`Requested to update song listening data with unknown data type`, { dataType });
       throw new Error(

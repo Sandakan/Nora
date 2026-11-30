@@ -1,0 +1,35 @@
+[package]
+name = "audio-engine"
+version = "0.1.0"
+edition = "2021"
+authors = ["Sandakan Nipunajith <adsandakannipunajith2003@outlook.com>"]
+description = "Native Rust Audio Engine for Nora Music Player (cpal + symphonia + rubato)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+noop = ["napi/noop"]
+
+[dependencies]
+napi = { version = "3.16", default-features = false, features = ["async", "napi4", "tokio_rt"] }
+napi-derive = "3.7"
+cpal = "0.18"
+symphonia = { version = "0.6", features = ["all"] }
+rubato = "5.1"
+log = "0.4"
+lazy_static = "1.5"
+souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
+
+[dev-dependencies]
+env_logger = "0.11"
+
+[build-dependencies]
+napi-build = "2.6"
+
+[profile.release]
+lto = true
+opt-level = 3
+codegen-units = 1
+strip = "symbols"

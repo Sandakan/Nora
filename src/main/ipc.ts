@@ -5,6 +5,7 @@ import addArtworkToAPlaylist from './core/addArtworkToAPlaylist';
 import addSongsFromFolderStructures from './core/addMusicFolder';
 import addNewPlaylist from './core/addNewPlaylist';
 import addSongsToPlaylist from './core/addSongsToPlaylist';
+import audioEngine from './core/audioEngine';
 import blacklistFolders from './core/blacklistFolders';
 import blacklistSongs from './core/blacklistSongs';
 import changeAppTheme from './core/changeAppTheme';
@@ -84,22 +85,37 @@ import {
   revealSongInFileExplorer,
   sendMessageToRenderer,
   stopScreenSleeping,
-  toggleAudioPlayingState,
   toggleAutoLaunch,
   toggleMiniPlayerAlwaysOnTop,
   toggleOnBatteryPower,
+  updateHideWindowOnClose,
   updateTraySingleClickBehavior
 } from './main';
-import { setDiscordRpcActivity } from './other/discordRPC';
 import { generatePalettes } from './other/generatePalette';
 import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
 import getAlbumInfoFromLastFM from './other/lastFm/getAlbumInfoFromLastFM';
+import { getLastFmSessionStatus } from './other/lastFm/getLastFMAuthData';
 import getSimilarTracks from './other/lastFm/getSimilarTracks';
 import scrobbleSong from './other/lastFm/scrobbleSong';
 import sendNowPlayingSongDataToLastFM from './other/lastFm/sendNowPlayingSongDataToLastFM';
 import reParseSong from './parseSong/reParseSong';
+import { playbackService } from './playback';
+import {
+  analyzeAndIndexSingleSong,
+  getFeatureIndexingStatus,
+  getSongAudioFeatures,
+  pauseBackgroundFeatureIndexer,
+  resumeBackgroundFeatureIndexer,
+  reindexAudioFeatures
+} from './recommendations/featureIndexer';
+import {
+  getPersonalizedRecommendations,
+  getSimilarSongsForTrack,
+  getSongRadioQueue
+} from './recommendations/recommendationEngine';
 import saveLyricsToSong from './saveLyricsToSong';
 import search from './search';
+import { downloadAppUpdate, quitAndInstallAppUpdate } from './update';
 import updateSongId3Tags, { isMetadataUpdatesPending } from './updateSong/updateSongId3Tags';
 import convertLyricsToPinyin from './utils/convertToPinyin';
 import convertLyricsToRomaja from './utils/convertToRomaja';
@@ -111,7 +127,6 @@ import { getQueueInfo } from './utils/getQueueInfo';
 import getTranslatedLyrics from './utils/getTranslatedLyrics';
 import resetLyrics from './utils/resetLyrics';
 import romanizeLyrics from './utils/romanizeLyrics';
-import { compare } from './utils/safeStorage';
 
 /**
  * Registers Electron IPC listeners and main-window event handlers for the provided window.
@@ -141,14 +156,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.on('app/changeAppTheme', (_, theme?: AppTheme) => changeAppTheme(theme));
 
-    ipcMain.on('app/player/songPlaybackStateChange', (_: unknown, isPlaying: boolean) =>
-      toggleAudioPlayingState(isPlaying)
-    );
-
-    ipcMain.on('app/setDiscordRpcActivity', (_: unknown, activity: DiscordActivity) =>
-      setDiscordRpcActivity(activity)
-    );
-
     ipcMain.on('app/stopScreenSleeping', stopScreenSleeping);
     ipcMain.on('app/allowScreenSleeping', allowScreenSleeping);
 
@@ -170,6 +177,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     });
     powerMonitor.addListener('on-ac', toggleOnBatteryPower);
     powerMonitor.addListener('on-battery', toggleOnBatteryPower);
+    powerMonitor.addListener('suspend', () => {
+      logger.info('System is suspending. Pausing audio playback...');
+      void playbackService.togglePlayback(false);
+    });
 
     // ipcMain.on('app/getSongPosition', (_, position: number) =>
     //   saveUserData('currentSong.stoppedPosition', position)
@@ -179,7 +190,9 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       addSongsFromFolderStructures(structures)
     );
 
-    ipcMain.handle('app/getSong', (_, id: number) => sendAudioData(id));
+    ipcMain.handle('app/getSong', (_, id: number, recordHistory = true) =>
+      sendAudioData(id, recordHistory)
+    );
 
     ipcMain.handle('app/getSongFromUnknownSource', (_, songPath: string) =>
       sendAudioDataFromPath(songPath)
@@ -218,13 +231,58 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     // ipcMain.handle('app/saveUserData', (_, dataType: UserDataTypes, data: string) =>
     //   saveUserData(dataType, data)
     // );
-    ipcMain.handle('app/saveUserSettings', (_, settings: Partial<UserSettings>) =>
-      saveUserSettings(settings)
-    );
+    ipcMain.handle('app/saveUserSettings', (_, settings: Partial<UserSettings>) => {
+      if (typeof settings.hideWindowOnClose === 'boolean') {
+        updateHideWindowOnClose(settings.hideWindowOnClose);
+      }
+      return saveUserSettings(settings);
+    });
 
     ipcMain.handle('app/updateTraySingleClickBehavior', (_, enable: boolean) =>
       updateTraySingleClickBehavior(enable)
     );
+
+    // AI & Multi-Horizon Recommendation Handlers
+    ipcMain.handle(
+      'app/recommendations/getPersonalized',
+      (_, options?: { limit?: number; sessionSeedSongIds?: number[] }) =>
+        getPersonalizedRecommendations(options)
+    );
+
+    ipcMain.handle(
+      'app/recommendations/getSimilarSongsForTrack',
+      (_, songId: number, limit?: number) => getSimilarSongsForTrack(songId, limit)
+    );
+
+    ipcMain.handle(
+      'app/recommendations/getSongRadioQueue',
+      (_, seedSongId: number, queueLength?: number) => getSongRadioQueue(seedSongId, queueLength)
+    );
+
+    ipcMain.handle('app/recommendations/getIndexingStatus', () => getFeatureIndexingStatus());
+
+    ipcMain.handle('app/recommendations/pauseIndexing', () => pauseBackgroundFeatureIndexer());
+
+    ipcMain.handle('app/recommendations/resumeIndexing', () => resumeBackgroundFeatureIndexer());
+
+    ipcMain.handle('app/recommendations/reindex', (_, mode: 'missing' | 'all') =>
+      reindexAudioFeatures(mode)
+    );
+
+    ipcMain.handle('app/recommendations/getSongFeatures', (_, songId: number) =>
+      getSongAudioFeatures(songId)
+    );
+
+    ipcMain.handle('app/recommendations/analyzeSong', (_, songId: number) =>
+      analyzeAndIndexSingleSong(songId)
+    );
+
+    ipcMain.handle('app/toggleSmartAutoPlay', async (_, enable?: boolean) => {
+      const current = await getUserSettings();
+      const updated = enable !== undefined ? enable : !current.enableSmartAutoPlay;
+      await saveUserSettings({ enableSmartAutoPlay: updated });
+      return updated;
+    });
 
     // User Keyboard Shortcuts Handlers
     ipcMain.handle('app/getUserKeyboardShortcuts', async () => {
@@ -351,8 +409,13 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.handle(
       'app/updateSongListeningData',
-      (_: unknown, songId: number, dataType: ListeningDataEvents, value: number) =>
-        updateSongListeningData(songId, dataType, value)
+      (
+        _: unknown,
+        songId: number,
+        dataType: ListeningDataEvents,
+        value: number,
+        chosenByUser?: boolean
+      ) => updateSongListeningData(songId, dataType, value, chosenByUser)
     );
 
     ipcMain.handle('app/generatePalettes', generatePalettes);
@@ -577,9 +640,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       getMusicFolderData(folderPaths, sortType)
     );
 
-    ipcMain.handle('app/compareEncryptedData', (_, data: string, encryptedData: string) =>
-      compare(data, encryptedData)
-    );
+    ipcMain.handle('app/getLastFmSessionStatus', () => getLastFmSessionStatus());
 
     ipcMain.handle('app/isMetadataUpdatesPending', (_, songPath: string) =>
       isMetadataUpdatesPending(removeDefaultAppProtocolFromFilePath(songPath))
@@ -626,5 +687,107 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     });
 
     ipcMain.on('app/restartApp', (_: unknown, reason: string) => restartApp(reason));
+
+    // ? / / / / / / / / /  PLAYBACK SERVICE IPC  / / / / / / / / / / / /
+    ipcMain.handle('app/playback/getState', () => playbackService.getStateSnapshot());
+    ipcMain.handle('app/playback/getQueue', () => playbackService.getQueueSnapshot());
+    ipcMain.handle(
+      'app/playback/playSong',
+      (_, songId: number, autoPlay = true, chosenByUser = true) =>
+        playbackService.playSong(songId, autoPlay, chosenByUser)
+    );
+    ipcMain.handle('app/playback/playUnknownSource', (_, filePath: string, autoPlay = true) =>
+      playbackService.playUnknownSource(filePath, autoPlay)
+    );
+    ipcMain.handle('app/playback/togglePlayPause', (_, forcePlay?: boolean) =>
+      playbackService.togglePlayback(forcePlay)
+    );
+    ipcMain.handle('app/playback/play', () => playbackService.play());
+    ipcMain.handle('app/playback/pause', () => playbackService.pause());
+    ipcMain.handle('app/playback/stop', () => playbackService.stop());
+    ipcMain.handle('app/playback/seek', (_, positionSecs: number) =>
+      playbackService.seek(positionSecs)
+    );
+    ipcMain.handle('app/playback/skipNext', (_, reason?: SongSkipReason) =>
+      playbackService.skipForward(reason)
+    );
+    ipcMain.handle('app/playback/skipPrevious', () => playbackService.skipBackward());
+    ipcMain.handle('app/playback/setVolume', (_, volume: number) =>
+      playbackService.setVolume(volume)
+    );
+    ipcMain.handle('app/playback/toggleMute', (_, forceMuted?: boolean) =>
+      playbackService.toggleMute(forceMuted)
+    );
+    ipcMain.handle('app/playback/setRepeatMode', (_, mode?: RepeatTypes) =>
+      playbackService.setRepeatMode(mode)
+    );
+    ipcMain.handle('app/playback/toggleShuffle', (_, forceShuffling?: boolean) =>
+      playbackService.toggleShuffle(forceShuffling)
+    );
+    ipcMain.handle('app/playback/setPlaybackRate', (_, rate: number) =>
+      playbackService.setPlaybackRate(rate)
+    );
+    ipcMain.handle('app/playback/setAudioDevice', (_, deviceName: string) =>
+      playbackService.setAudioDevice(deviceName)
+    );
+    ipcMain.handle('app/playback/listDevices', () => playbackService.listAudioDevices());
+    ipcMain.handle('app/playback/getDefaultDevice', () => playbackService.getDefaultAudioDevice());
+    ipcMain.handle('app/playback/setEqualizer', (_, gains: number[], presetName?: string) =>
+      playbackService.setEqualizer(gains, presetName)
+    );
+    ipcMain.handle(
+      'app/playback/createQueue',
+      (
+        _,
+        songIds: number[],
+        queueType: QueueTypes,
+        isShuffle?: boolean,
+        queueId?: string | number,
+        startPlaying?: boolean
+      ) => playbackService.createQueue(songIds, queueType, isShuffle, queueId, startPlaying)
+    );
+    ipcMain.handle('app/playback/addToQueue', (_, songIds: number[]) =>
+      playbackService.addToQueue(songIds)
+    );
+    ipcMain.handle('app/playback/insertNext', (_, songIds: number[]) =>
+      playbackService.insertNext(songIds)
+    );
+    ipcMain.handle('app/playback/removeFromQueue', (_, position: number) =>
+      playbackService.removeFromQueue(position)
+    );
+    ipcMain.handle('app/playback/reorderQueue', (_, fromIndex: number, toIndex: number) =>
+      playbackService.reorderQueue(fromIndex, toIndex)
+    );
+    ipcMain.handle('app/playback/clearQueue', () => playbackService.clearQueue());
+    ipcMain.handle('app/playback/jumpToQueueIndex', (_, position: number, autoPlay = true) =>
+      playbackService.jumpToQueueIndex(position, autoPlay)
+    );
+    ipcMain.handle('app/playback/updateCurrentSongFavorite', (_, isFavorite: boolean) =>
+      playbackService.updateCurrentSongFavorite(isFavorite)
+    );
+
+    ipcMain.handle('app/downloadUpdate', async () => downloadAppUpdate());
+    ipcMain.handle('app/quitAndInstallUpdate', () => quitAndInstallAppUpdate());
+
+    audioEngine.initLogger((record) => {
+      if (!record || typeof record !== 'object' || !record.level) return;
+      const { level, message, target } = record;
+      const meta = { process: 'AUDIO_ENGINE', target };
+      switch (level) {
+        case 'error':
+          logger.error(message, meta);
+          break;
+        case 'warn':
+          logger.warn(message, meta);
+          break;
+        case 'debug':
+        case 'trace':
+          logger.debug(message, meta);
+          break;
+        default:
+          logger.info(message, meta);
+          break;
+      }
+    });
   }
 }
