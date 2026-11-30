@@ -36,7 +36,9 @@ export class ListeningSessionManager {
     songData: AudioPlayerData,
     options: { isPlaying: boolean; playbackRate?: number; chosenByUser?: boolean }
   ): void {
-    this.stopCurrentSession(false);
+    this.stopCurrentSession(false).catch((error) => {
+      logger.debug('Failed to stop previous listening session.', { error });
+    });
 
     const duration = Math.max(0, songData.duration || 0);
     const playbackRate = options.playbackRate ?? 1.0;
@@ -258,6 +260,8 @@ export class ListeningSessionManager {
       };
     }
 
-    setDiscordRpcActivity(activity);
+    Promise.resolve(setDiscordRpcActivity(activity)).catch((error) => {
+      logger.debug('Failed to update Discord RPC activity.', { error });
+    });
   }
 }

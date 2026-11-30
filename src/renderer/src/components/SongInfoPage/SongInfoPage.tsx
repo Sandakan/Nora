@@ -131,7 +131,7 @@ export function SongInfoPage() {
         const { playEvents, skipEvents, seekEvents } = listeningData;
 
         const groupedSeeks = Object.groupBy(seekEvents, (seek) =>
-          parseFloat(seek.position).toFixed(2)
+          Number.parseFloat(seek.position).toFixed(2)
         );
 
         let groupWithMostSeeks: { position: string; seeks: typeof seekEvents } | null = null;
@@ -145,7 +145,7 @@ export function SongInfoPage() {
         }
 
         const totalFullListens = playEvents.filter((pe) => {
-          const playbackPercentage = parseFloat(pe.playbackPercentage);
+          const playbackPercentage = Number.parseFloat(pe.playbackPercentage);
           return playbackPercentage > 0.99;
         }).length;
 
@@ -158,7 +158,7 @@ export function SongInfoPage() {
           };
         }
 
-        const maxSeekPosition = parseFloat(groupWithMostSeeks.position);
+        const maxSeekPosition = Number.parseFloat(groupWithMostSeeks.position);
         const maxSeekFrequency = groupWithMostSeeks.seeks.length;
 
         return {
@@ -321,7 +321,7 @@ export function SongInfoPage() {
                         <span className="text-2xl">{maxSongSeekPosition.toFixed(1)}</span>
                         <span className="text-xs">
                           {t('time.second', {
-                            count: parseFloat(maxSongSeekPosition.toFixed(1))
+                            count: Number.parseFloat(maxSongSeekPosition.toFixed(1))
                           })}
                         </span>
                       </span>

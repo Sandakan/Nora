@@ -136,7 +136,7 @@ jobs:
           cache-workspaces: audio-engine
 
       - name: Set up sccache
-        uses: mozilla-actions/sccache-action@v0.0.9
+        uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a # v0.0.9
 
       - name: Run Cargo tests
         working-directory: audio-engine
@@ -217,7 +217,7 @@ jobs:
           cache-workspaces: audio-engine
 
       - name: Set up sccache
-        uses: mozilla-actions/sccache-action@v0.0.9
+        uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a # v0.0.9
 
       - name: Build Native Audio Engine
         env:

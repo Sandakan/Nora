@@ -34,7 +34,7 @@ export const parseBold = (text: string) => {
 };
 
 export const parseMarkdownLinks = (text: string) => {
-  const linkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  const linkRegex = /\[([^[\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
   const elements: React.ReactNode[] = [];
   let lastIndex = 0;
   let match;

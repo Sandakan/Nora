@@ -336,15 +336,21 @@ export const getFeatureIndexingStatus = async (): Promise<FeatureIndexingStatus>
 export const pauseBackgroundFeatureIndexer = () => {
   isPaused = true;
   currentSongInfo = null;
-  broadcastIndexingStatus();
+  broadcastIndexingStatus().catch((err) => {
+    logger.debug('Failed to broadcast indexing status on pause.', { error: err });
+  });
 };
 
 export const resumeBackgroundFeatureIndexer = () => {
   isPaused = false;
   if (!isIndexerRunning) {
-    startBackgroundFeatureIndexer();
+    startBackgroundFeatureIndexer().catch((err) => {
+      logger.error('Failed to resume background feature indexer.', { error: err });
+    });
   } else {
-    broadcastIndexingStatus();
+    broadcastIndexingStatus().catch((err) => {
+      logger.debug('Failed to broadcast indexing status on resume.', { error: err });
+    });
   }
 };
 
@@ -355,9 +361,11 @@ export const reindexAudioFeatures = async (mode: 'missing' | 'all' = 'missing') 
   }
   failedSongAttempts.clear();
   isPaused = false;
-  broadcastIndexingStatus();
+  await broadcastIndexingStatus();
   if (!isIndexerRunning) {
-    startBackgroundFeatureIndexer();
+    startBackgroundFeatureIndexer().catch((err) => {
+      logger.error('Failed to start background feature indexer after reindex.', { error: err });
+    });
   }
 };
 
@@ -399,7 +407,7 @@ export const startBackgroundFeatureIndexer = async () => {
 
       if (unindexed.length === 0) {
         currentSongInfo = null;
-        broadcastIndexingStatus();
+        await broadcastIndexingStatus();
         // All songs indexed, sleep for 30s before checking again
         await new Promise((resolve) => setTimeout(resolve, 30000));
         continue;
@@ -426,12 +434,12 @@ export const startBackgroundFeatureIndexer = async () => {
           artists: artistsString || undefined
         };
 
-        broadcastIndexingStatus();
+        await broadcastIndexingStatus();
 
         await indexSongAudioFeatures(item.id, item.path);
 
         currentSongInfo = null;
-        broadcastIndexingStatus();
+        await broadcastIndexingStatus();
 
         // Yield between songs
         await new Promise((resolve) => setTimeout(resolve, 250));
@@ -442,7 +450,9 @@ export const startBackgroundFeatureIndexer = async () => {
   } finally {
     isIndexerRunning = false;
     currentSongInfo = null;
-    broadcastIndexingStatus();
+    await broadcastIndexingStatus().catch((err) => {
+      logger.debug('Failed to broadcast indexing status on shutdown.', { error: err });
+    });
   }
 };
 

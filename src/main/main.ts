@@ -276,7 +276,9 @@ const createWindow = async () => {
         .catch((error) => {
           logger.error('Failed to reconcile or watch library folders on startup.', { error });
         });
-      startBackgroundFeatureIndexer();
+      startBackgroundFeatureIndexer().catch((error) => {
+        logger.error('Failed to start background feature indexer.', { error });
+      });
     }
   });
   mainWindow.webContents.setWindowOpenHandler((data: { url: string }) => {

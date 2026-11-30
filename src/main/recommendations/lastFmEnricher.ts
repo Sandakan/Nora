@@ -230,7 +230,7 @@ export const harvestSimilarTracks = async (
     const targetTitle = item.name.trim();
     const targetArtist = item.artist?.name?.trim() || '';
     const targetMbid = item.mbid?.trim() || null;
-    const matchScore = typeof item.match === 'string' ? parseFloat(item.match) : item.match;
+    const matchScore = typeof item.match === 'string' ? Number.parseFloat(item.match) : item.match;
 
     // Check if target matches an existing local song
     let matchedSongId: number | null = null;
@@ -273,7 +273,7 @@ export const harvestSimilarTracks = async (
         targetArtist,
         targetMbid,
         targetUrl: item.url || null,
-        matchScore: isNaN(matchScore) ? 0.5 : matchScore
+        matchScore: Number.isNaN(matchScore) ? 0.5 : matchScore
       })
       .onConflictDoNothing();
   }

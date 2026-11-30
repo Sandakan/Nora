@@ -349,7 +349,9 @@ export class PlaybackService {
   }
 
   stop(): void {
-    this.listening.stopCurrentSession(false);
+    this.listening.stopCurrentSession(false).catch((err) => {
+      logger.debug('Failed to stop listening session.', { error: err });
+    });
     audioEngine.stop();
     this.isPlaying = false;
     this.position = 0;
@@ -593,7 +595,9 @@ export class PlaybackService {
       clearTimeout(this.activeFadeTimeout);
       this.activeFadeTimeout = null;
     }
-    this.listening.stopCurrentSession(false);
+    this.listening.stopCurrentSession(false).catch((err) => {
+      logger.debug('Failed to stop listening session on destroy.', { error: err });
+    });
     this.queue.removeAllListeners();
   }
 
@@ -711,7 +715,7 @@ export class PlaybackService {
 
   private async handleTrackTransitioned(newPath: string): Promise<void> {
     if (this.repeatMode === 'repeat-1' && this.currentSong) {
-      this.listening.stopCurrentSession(true);
+      await this.listening.stopCurrentSession(true);
       this.position = 0;
       this.listening.startSession(this.currentSong, {
         isPlaying: true,
@@ -736,7 +740,7 @@ export class PlaybackService {
 
     if (!nextSong) return;
 
-    this.listening.stopCurrentSession(true);
+    await this.listening.stopCurrentSession(true);
     void recordSongPlayback(nextSong.songId, nextSong);
 
     this.preloadedSong = null;
@@ -771,7 +775,7 @@ export class PlaybackService {
   private async handleSongEnd(): Promise<void> {
     if (this.isTransitioningTracks) return;
     this.isTransitioningTracks = true;
-    this.listening.stopCurrentSession(true);
+    await this.listening.stopCurrentSession(true);
 
     this.isPlaying = false;
     this.position = 0;

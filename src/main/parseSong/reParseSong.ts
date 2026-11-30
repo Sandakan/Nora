@@ -75,10 +75,10 @@ const reParseSong = async (filePath: string) => {
               ? Math.round(metadata.beatsPerMinute)
               : undefined,
           initialKey: metadata.initialKey || undefined,
-          replayGainTrackGain: !isNaN(metadata.replayGainTrackGain)
+          replayGainTrackGain: !Number.isNaN(metadata.replayGainTrackGain)
             ? metadata.replayGainTrackGain
             : undefined,
-          replayGainTrackPeak: !isNaN(metadata.replayGainTrackPeak)
+          replayGainTrackPeak: !Number.isNaN(metadata.replayGainTrackPeak)
             ? metadata.replayGainTrackPeak
             : undefined,
           grouping: metadata.grouping || undefined,
