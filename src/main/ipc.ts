@@ -115,7 +115,11 @@ import {
 } from './recommendations/recommendationEngine';
 import saveLyricsToSong from './saveLyricsToSong';
 import search from './search';
-import { downloadAppUpdate, quitAndInstallAppUpdate } from './update';
+import checkForUpdates, {
+  downloadAppUpdate,
+  getAppUpdateStatus,
+  quitAndInstallAppUpdate
+} from './update';
 import updateSongId3Tags, { isMetadataUpdatesPending } from './updateSong/updateSongId3Tags';
 import convertLyricsToPinyin from './utils/convertToPinyin';
 import convertLyricsToRomaja from './utils/convertToRomaja';
@@ -766,6 +770,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       playbackService.updateCurrentSongFavorite(isFavorite)
     );
 
+    ipcMain.handle('app/getAppUpdateStatus', () => getAppUpdateStatus());
+    ipcMain.handle('app/checkForUpdates', async (_, options?: { isManual?: boolean }) =>
+      checkForUpdates(options)
+    );
     ipcMain.handle('app/downloadUpdate', async () => downloadAppUpdate());
     ipcMain.handle('app/quitAndInstallUpdate', () => quitAndInstallAppUpdate());
 

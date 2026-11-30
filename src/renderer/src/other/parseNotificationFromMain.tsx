@@ -1,4 +1,5 @@
 import i18n from '../i18n';
+import storage from '../utils/localStorage';
 import openReleaseNotesPrompt from './openReleaseNotesPrompt';
 
 interface AppNotificationConfig extends Partial<AppNotification> {
@@ -11,6 +12,12 @@ interface AppNotificationConfig extends Partial<AppNotification> {
    * a boolean.
    */
   validate?: (obj: {
+    data?: Record<string, unknown>;
+    message: string;
+    messageCode: MessageCodes;
+  }) => boolean;
+  /** When returning `true`, the notification is suppressed completely and not displayed. */
+  suppressIf?: (obj: {
     data?: Record<string, unknown>;
     message: string;
     messageCode: MessageCodes;
@@ -71,7 +78,8 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'PLAYLIST_CREATION_FAILED',
       'SONG_REPARSE_FAILED',
       'LASTFM_SESSION_EXPIRED',
-      'ENCRYPTION_UNAVAILABLE'
+      'ENCRYPTION_UNAVAILABLE',
+      'APP_UPDATE_ERROR'
     ],
     iconName: 'error',
     iconClassName: 'material-icons-round-outlined'
@@ -139,7 +147,7 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     buttons: [
       {
         label: i18n.t('settingsPage.resyncLibrary'),
-        iconClassName: 'sync',
+        iconName: 'sync',
         className: defaultButtonStyles,
         clickHandler: () => window.api.audioLibraryControls.resyncSongsLibrary()
       }
@@ -256,16 +264,22 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     duration: 25000,
     iconName: 'system_update',
     iconClassName: 'material-icons-round-outlined',
+    suppressIf({ data }) {
+      const ignoredVersion = storage.preferences.getPreferences('noUpdateNotificationForNewUpdate');
+      return Boolean(data?.version && ignoredVersion === data.version);
+    },
     buttons: [
       {
         label: i18n.t('common.updateNow', 'Update now'),
-        iconClassName: 'download',
+        iconName: 'download',
         className: defaultButtonStyles,
-        clickHandler: () => window.api.appUpdates.downloadUpdate()
+        clickHandler: () => {
+          void window.api.appUpdates.downloadUpdate();
+        }
       },
       {
         label: i18n.t('common.viewChangelog', 'View changelog'),
-        iconClassName: 'notes',
+        iconName: 'notes',
         className: defaultButtonStyles,
         clickHandler: () => openReleaseNotesPrompt()
       }
@@ -273,6 +287,7 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
   },
   {
     trigger: ['APP_UPDATE_PROGRESS'],
+    id: 'APP_UPDATE_PROGRESS',
     duration: 10000,
     iconName: 'downloading',
     iconClassName: 'material-icons-round-outlined',
@@ -282,10 +297,14 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       return false;
     },
     update({ data }) {
+      const total = (data?.total as number) || 100;
+      const value = (data?.value as number) || 0;
       this.progressBarData = {
-        total: (data?.total as number) || 100,
-        value: (data?.value as number) || 0
+        total,
+        value
       };
+      const baseContent = i18n.t('backend.APP_UPDATE_PROGRESS', 'Downloading update...');
+      this.content = value > 0 ? `${baseContent} (${value}%)` : baseContent;
       return this;
     }
   },
@@ -297,9 +316,11 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     buttons: [
       {
         label: i18n.t('common.restartAndInstall', 'Restart & Install'),
-        iconClassName: 'restart_alt',
+        iconName: 'restart_alt',
         className: defaultButtonStyles,
-        clickHandler: () => window.api.appUpdates.quitAndInstallUpdate()
+        clickHandler: () => {
+          void window.api.appUpdates.quitAndInstallUpdate();
+        }
       }
     ]
   }
@@ -308,7 +329,7 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
 const parseNotificationFromMain = (
   messageCode: MessageCodes = 'INFO',
   data?: Record<string, unknown>
-) => {
+): AppNotification | undefined => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const messageKey: any = `backend.${messageCode}`;
 
@@ -332,9 +353,11 @@ const parseNotificationFromMain = (
     const obj = { message, messageCode, data };
 
     for (const config of notificationsFromMainConfig) {
-      const { trigger, validate = () => true, update } = config;
+      const { trigger, validate = () => true, suppressIf, update } = config;
 
       if (trigger.includes(messageCode)) {
+        if (suppressIf?.(obj)) return undefined;
+
         const validateFunc = validate.bind(config);
 
         if (validateFunc(obj)) {

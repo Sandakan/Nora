@@ -19,6 +19,9 @@ declare global {
   type LogMessageTypes = 'INFO' | 'WARN' | 'ERROR';
 
   type IpcChannels =
+    | 'app/checkForUpdates'
+    | 'app/getAppUpdateStatus'
+    | 'app/updateStateChange'
     | 'app/downloadUpdate'
     | 'app/quitAndInstallUpdate'
     | 'app/beforeQuitEvent'
@@ -496,8 +499,17 @@ declare global {
     | 'CHECKING'
     | 'LATEST'
     | 'OLD'
+    | 'DOWNLOADING'
+    | 'DOWNLOADED'
     | 'ERROR'
     | 'NO_NETWORK_CONNECTION';
+
+  interface AppUpdateStatus {
+    state: AppUpdatesState;
+    latestVersion?: string;
+    downloadProgress?: number;
+    errorMessage?: string;
+  }
 
   interface Blacklist {
     songBlacklist: number[];
@@ -1028,6 +1040,7 @@ declare global {
     | 'APP_UPDATE_NOT_AVAILABLE'
     | 'APP_UPDATE_PROGRESS'
     | 'APP_UPDATE_DOWNLOADED'
+    | 'APP_UPDATE_ERROR'
     | 'PENDING_METADATA_UPDATES_SAVED'
     | 'FOLDER_PARSED_FOR_DIRECTORIES'
     | 'RESET_SUCCESSFUL'

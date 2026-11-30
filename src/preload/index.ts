@@ -646,8 +646,18 @@ const recommendations = {
 };
 
 const appUpdates = {
+  getStatus: (): Promise<AppUpdateStatus> => ipcRenderer.invoke('app/getAppUpdateStatus'),
+  checkForUpdates: (options?: { isManual?: boolean }): Promise<AppUpdateStatus> =>
+    ipcRenderer.invoke('app/checkForUpdates', options),
   downloadUpdate: (): Promise<unknown> => ipcRenderer.invoke('app/downloadUpdate'),
-  quitAndInstallUpdate: (): Promise<void> => ipcRenderer.invoke('app/quitAndInstallUpdate')
+  quitAndInstallUpdate: (): Promise<void> => ipcRenderer.invoke('app/quitAndInstallUpdate'),
+  onStatusChange: (callback: (status: AppUpdateStatus) => void) => {
+    const handler = (_event: unknown, status: AppUpdateStatus) => callback(status);
+    ipcRenderer.on('app/updateStateChange', handler);
+    return () => {
+      ipcRenderer.removeListener('app/updateStateChange', handler);
+    };
+  }
 };
 
 const playback = {

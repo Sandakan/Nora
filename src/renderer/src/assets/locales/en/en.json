@@ -561,6 +561,7 @@
     "noraLicenseNotice": "This product is licensed under the <Button>MIT licence.</Button>",
     "appLicense": "App license",
     "releaseNotes": "Release notes",
+    "checkForUpdates": "Check for updates",
     "openSourceLicenses": "Open-source licenses",
     "openLogFile": "Open log file",
     "openDevtools": "Open dev-tools",
@@ -931,6 +932,8 @@
   "releaseNotesPrompt": {
     "latestVersion": "You have the latest version.",
     "oldVersion": "<br/><span>You do not have the latest version.</span> <Hyperlink>Update now</Hyperlink>",
+    "downloadingUpdate": "Downloading update... ({{progress}}%)",
+    "updateReadyToInstall": "Update downloaded and ready to install.",
     "outdatedChangelogNotice": "You may be viewing an outdated changelog.",
     "versionCheckError": "<br/><span>Failed to check for new updates. Something is wrong in our end.<div>$t(releaseNotesPrompt.outdatedChangelogNotice)</div></span>",
     "versionCheckNetworkError": "<br/><span> We couldn't check for new updates. Check you network connection and try again.<div>$t(releaseNotesPrompt.outdatedChangelogNotice)</div></span>",
@@ -1201,7 +1204,8 @@
     "APP_UPDATE_NOT_AVAILABLE": "Nora is up-to-date.",
     "APP_UPDATE_AVAILABLE": "A new update (v{{version}}) is available.",
     "APP_UPDATE_PROGRESS": "Downloading update...",
-    "APP_UPDATE_DOWNLOADED": "Update v{{version}} downloaded and ready to install."
+    "APP_UPDATE_DOWNLOADED": "Update v{{version}} downloaded and ready to install.",
+    "APP_UPDATE_ERROR": "Failed to check or download app update."
   },
 
   "audioFeatureExplainerPrompt": {

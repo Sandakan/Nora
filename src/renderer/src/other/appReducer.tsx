@@ -25,6 +25,7 @@ export interface AppReducer {
   bodyBackgroundImage?: string;
   multipleSelectionsData: MultipleSelectionData;
   appUpdatesState: AppUpdatesState;
+  appUpdateInfo: AppUpdateStatus;
   isOnBatteryPower: boolean;
   playerType: PlayerTypes;
 }
@@ -60,6 +61,7 @@ export type AppReducerStateActions =
   | { type: 'UPDATE_BODY_BACKGROUND_IMAGE'; data?: string }
   | { type: 'UPDATE_MULTIPLE_SELECTIONS_DATA'; data: MultipleSelectionData }
   | { type: 'CHANGE_APP_UPDATES_DATA'; data: AppUpdatesState }
+  | { type: 'CHANGE_APP_UPDATE_INFO'; data: AppUpdateStatus }
   | { type: 'UPDATE_LOCAL_STORAGE'; data: LocalStorage }
   | { type: 'UPDATE_BATTERY_POWER_STATE'; data: boolean }
   | { type: 'TOGGLE_SHOW_SONG_REMAINING_DURATION'; data?: boolean }
@@ -397,7 +399,17 @@ export const reducer = (state: AppReducer, action: AppReducerStateActions): AppR
     case 'CHANGE_APP_UPDATES_DATA':
       return {
         ...state,
-        appUpdatesState: action.data ?? state.appUpdatesState
+        appUpdatesState: action.data ?? state.appUpdatesState,
+        appUpdateInfo: {
+          ...state.appUpdateInfo,
+          state: action.data ?? state.appUpdatesState
+        }
+      };
+    case 'CHANGE_APP_UPDATE_INFO':
+      return {
+        ...state,
+        appUpdateInfo: action.data ?? state.appUpdateInfo,
+        appUpdatesState: action.data?.state ?? state.appUpdatesState
       };
     case 'PLAYER_WAITING_STATUS':
       return {
@@ -757,6 +769,7 @@ export const DEFAULT_REDUCER_DATA: AppReducer = {
   },
   multipleSelectionsData: { isEnabled: false, multipleSelections: [] },
   appUpdatesState: 'UNKNOWN',
+  appUpdateInfo: { state: 'UNKNOWN' },
   isOnBatteryPower: false
 };
 

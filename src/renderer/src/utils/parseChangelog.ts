@@ -1,5 +1,19 @@
 import { marked } from 'marked';
 
+function hasVersionNotes(version: AppVersion): boolean {
+  const { new: added, fixed, knownIssues, developerUpdates } = version.notes;
+  return (
+    added.length > 0 || fixed.length > 0 || knownIssues.length > 0 || developerUpdates.length > 0
+  );
+}
+
+function shouldKeepVersion(version: AppVersion): boolean {
+  if (version.version.toLowerCase() === 'unreleased' && !hasVersionNotes(version)) {
+    return false;
+  }
+  return true;
+}
+
 export function parseChangelog(markdown: string): Changelog {
   const tokens = marked.lexer(markdown);
   const versions: AppVersion[] = [];
@@ -39,7 +53,11 @@ export function parseChangelog(markdown: string): Changelog {
         const vDate = match[2] || '';
 
         // Save previous version first so we can check it for duplication
-        if (currentVersion && !versions.includes(currentVersion)) {
+        if (
+          currentVersion &&
+          !versions.includes(currentVersion) &&
+          shouldKeepVersion(currentVersion)
+        ) {
           versions.push(currentVersion);
         }
 
@@ -106,7 +124,7 @@ export function parseChangelog(markdown: string): Changelog {
     }
   }
 
-  if (currentVersion && !versions.includes(currentVersion)) {
+  if (currentVersion && !versions.includes(currentVersion) && shouldKeepVersion(currentVersion)) {
     versions.push(currentVersion);
   }
 

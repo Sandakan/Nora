@@ -2,7 +2,6 @@ import { useCallback, useEffect, useTransition } from 'react';
 
 import parseNotificationFromMain from '../other/parseNotificationFromMain';
 import { dispatch, store } from '../store/store';
-import throttle from '../utils/throttle';
 
 export interface UseNotificationsOptions {
   maxNotifications?: number;
@@ -86,13 +85,16 @@ export function useNotifications(options?: UseNotificationsOptions): UseNotifica
 
   const displayMessageFromMain = useCallback(
     (_: unknown, messageCode: MessageCodes, data?: Record<string, unknown>) => {
-      // Throttle notifications from main process to avoid overwhelming the UI
-      throttle(() => {
-        const notification = parseNotificationFromMain(messageCode, data);
-        addNewNotifications([notification]);
-      }, 1000)();
+      const notification = parseNotificationFromMain(messageCode, data);
+      if (!notification) return;
+
+      if (messageCode === 'APP_UPDATE_DOWNLOADED' || messageCode === 'APP_UPDATE_ERROR') {
+        updateNotifications((curr) => curr.filter((x) => x.id !== 'APP_UPDATE_PROGRESS'));
+      }
+
+      addNewNotifications([notification]);
     },
-    [addNewNotifications]
+    [addNewNotifications, updateNotifications]
   );
 
   // Set up IPC listener for messages from main process

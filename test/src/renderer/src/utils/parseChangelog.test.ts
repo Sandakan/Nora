@@ -172,4 +172,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
       { note: 'Item with another br tag.' }
     ]);
   });
+
+  it('should skip empty Unreleased headings while keeping non-empty versions', () => {
+    const markdown = `## [Unreleased]
+
+## [4.0.0-alpha.6] - 2026-11-30
+
+### Added
+- Native audio engine.
+`;
+    const changelog = parseChangelog(markdown);
+    expect(changelog.versions).toHaveLength(1);
+    expect(changelog.versions[0].version).toBe('4.0.0-alpha.6');
+    expect(changelog.latestVersion.version).toBe('4.0.0-alpha.6');
+  });
 });

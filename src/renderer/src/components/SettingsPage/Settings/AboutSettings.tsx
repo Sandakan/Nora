@@ -1,5 +1,7 @@
 import { settingsQuery } from '@renderer/queries/settings';
+import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useStore } from '@tanstack/react-store';
 import { lazy, useContext, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -34,6 +36,7 @@ const AboutSettings = () => {
     ...settingsQuery.all,
     select: (data) => ({ isDarkMode: data.isDarkMode })
   });
+  const appUpdateInfo = useStore(store, (state) => state.appUpdateInfo);
   const { changePromptMenuData, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -214,6 +217,35 @@ const AboutSettings = () => {
             clickHandler={() =>
               changePromptMenuData(true, <ReleaseNotesPrompt />, 'release-notes px-8 py-4')
             }
+          />
+          <Button
+            iconName={appUpdateInfo.state === 'DOWNLOADED' ? 'restart_alt' : 'system_update'}
+            iconClassName="material-icons-round-outlined"
+            className="check-for-updates-btn mb-4"
+            label={
+              appUpdateInfo.state === 'DOWNLOADED'
+                ? t('common.restartAndInstall', 'Restart & Install')
+                : appUpdateInfo.state === 'DOWNLOADING'
+                  ? t('releaseNotesPrompt.downloadingUpdate', {
+                      defaultValue: 'Downloading update... ({{progress}}%)',
+                      progress:
+                        typeof appUpdateInfo.downloadProgress === 'number'
+                          ? appUpdateInfo.downloadProgress
+                          : 0
+                    })
+                  : t('settingsPage.checkForUpdates', 'Check for updates')
+            }
+            isDisabled={appUpdateInfo.state === 'CHECKING' || appUpdateInfo.state === 'DOWNLOADING'}
+            pendingAnimationOnDisabled={
+              appUpdateInfo.state === 'CHECKING' || appUpdateInfo.state === 'DOWNLOADING'
+            }
+            clickHandler={() => {
+              if (appUpdateInfo.state === 'DOWNLOADED') {
+                void window.api.appUpdates.quitAndInstallUpdate();
+              } else {
+                void window.api.appUpdates.checkForUpdates({ isManual: true });
+              }
+            }}
           />
           <Button
             iconName="receipt_long"

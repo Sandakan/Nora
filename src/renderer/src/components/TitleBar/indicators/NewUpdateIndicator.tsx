@@ -9,10 +9,42 @@ import Button from '../../Button';
 const ReleaseNotesPrompt = lazy(() => import('../../ReleaseNotesPrompt/ReleaseNotesPrompt'));
 
 const NewUpdateIndicator = () => {
-  const appUpdatesState = useStore(store, (state) => state.appUpdatesState);
+  const appUpdateInfo = useStore(store, (state) => state.appUpdateInfo);
+  const { state: appUpdatesState, downloadProgress } = appUpdateInfo;
 
   const { changePromptMenuData } = useContext(AppUpdateContext);
   const { t } = useTranslation();
+
+  const iconName =
+    appUpdatesState === 'OLD'
+      ? 'download'
+      : appUpdatesState === 'DOWNLOADING'
+        ? 'downloading'
+        : appUpdatesState === 'DOWNLOADED'
+          ? 'restart_alt'
+          : appUpdatesState === 'LATEST'
+            ? 'download_done'
+            : appUpdatesState === 'CHECKING'
+              ? 'sync'
+              : 'warning';
+
+  const tooltipLabel =
+    appUpdatesState === 'OLD'
+      ? t('common.newUpdateAvailable')
+      : appUpdatesState === 'DOWNLOADING'
+        ? t('releaseNotesPrompt.downloadingUpdate', {
+            defaultValue: 'Downloading update... ({{progress}}%)',
+            progress: typeof downloadProgress === 'number' ? downloadProgress : 0
+          })
+        : appUpdatesState === 'DOWNLOADED'
+          ? t('common.restartAndInstall', 'Restart & Install')
+          : appUpdatesState === 'CHECKING'
+            ? t('common.checkingForUpdates')
+            : appUpdatesState === 'ERROR'
+              ? t('common.updateCheckError')
+              : appUpdatesState === 'NO_NETWORK_CONNECTION'
+                ? t('common.updateCheckErrorNoInternet')
+                : t('releaseNotesPrompt.latestVersion');
 
   return (
     <>
@@ -22,27 +54,15 @@ const NewUpdateIndicator = () => {
             appUpdatesState === 'LATEST' && 'hidden'
           }`}
           iconClassName="material-icons-round-outlined"
-          iconName={
-            appUpdatesState === 'OLD'
-              ? 'download'
-              : appUpdatesState === 'LATEST'
-                ? 'download_done'
-                : appUpdatesState === 'CHECKING'
-                  ? 'sync'
-                  : 'warning'
-          }
-          tooltipLabel={t(
-            appUpdatesState === 'OLD'
-              ? 'common.newUpdateAvailable'
-              : appUpdatesState === 'CHECKING'
-                ? 'common.checkingForUpdates'
-                : appUpdatesState === 'ERROR'
-                  ? 'common.updateCheckError'
-                  : appUpdatesState === 'NO_NETWORK_CONNECTION'
-                    ? 'common.updateCheckErrorNoInternet'
-                    : 'releaseNotesPrompt.latestVersion'
-          )}
-          clickHandler={() => changePromptMenuData(true, <ReleaseNotesPrompt />)}
+          iconName={iconName}
+          tooltipLabel={tooltipLabel}
+          clickHandler={() => {
+            if (appUpdatesState === 'DOWNLOADED') {
+              void window.api.appUpdates.quitAndInstallUpdate();
+            } else {
+              changePromptMenuData(true, <ReleaseNotesPrompt />, 'release-notes px-8 py-4');
+            }
+          }}
           isDisabled={appUpdatesState === 'LATEST'}
         />
       )}

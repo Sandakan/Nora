@@ -54,7 +54,12 @@ const Notification = (props: AppNotification) => {
 
   useLayoutEffect(() => {
     const notification = notificationRef.current;
-    if (notification) {
+    const isActiveProgressBar =
+      type === 'WITH_PROGRESS_BAR' &&
+      progressBarData &&
+      progressBarData.value < progressBarData.total;
+
+    if (notification && !isActiveProgressBar) {
       notificationTimeoutIdRef.current = setTimeout(removeNotification, duration);
     }
 
@@ -65,7 +70,7 @@ const Notification = (props: AppNotification) => {
         updateNotifications((currNotifications) => currNotifications.filter((x) => x.id !== id));
       }
     };
-  }, [duration, id, removeNotification, updateNotifications]);
+  }, [duration, id, progressBarData, removeNotification, type, updateNotifications]);
 
   const notificationIcon = useMemo(() => {
     if (icon) return icon;
@@ -90,7 +95,7 @@ const Notification = (props: AppNotification) => {
       style={notificationPanelStyles}
     >
       <div
-        className={`progress-bar-container before:bg-font-color-highlight/25 dark:before:bg-dark-font-color-highlight/25 absolute h-full w-full overflow-hidden rounded-full before:absolute before:h-full before:w-0 before:rounded-xs before:opacity-0 before:transition-[opacity,width] before:content-[''] ${
+        className={`progress-bar-container before:bg-font-color-highlight/25 dark:before:bg-dark-font-color-highlight/25 pointer-events-none absolute h-full w-full overflow-hidden rounded-full before:absolute before:h-full before:w-0 before:rounded-xs before:opacity-0 before:transition-[opacity,width] before:content-[''] ${
           type === 'WITH_PROGRESS_BAR' &&
           progressBarData &&
           progressBarData.total !== progressBarData.value &&
@@ -114,7 +119,7 @@ const Notification = (props: AppNotification) => {
         </span>
       </div>
       <div
-        className={`notification-info-and-buttons-container flex w-full flex-col px-5 py-3 ${
+        className={`notification-info-and-buttons-container relative z-10 flex w-full flex-col px-5 py-3 ${
           !(Array.isArray(buttons) && buttons.length > 0) && 'items-center justify-center'
         }`}
       >
