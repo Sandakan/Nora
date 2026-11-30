@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { getQueue } from '../other/queueSingleton';
+import { getPlayer } from './useAudioPlayer';
 
 /**
  * Custom hook providing centralized queue modification methods. Use this hook in components that
@@ -27,6 +27,8 @@ import { getQueue } from '../other/queueSingleton';
  *   ```;
  */
 export const useQueueOperations = () => {
+  const getQueue = () => getPlayer().queue;
+
   /**
    * Add songs to the queue immediately after the currently playing song.
    *
@@ -120,7 +122,7 @@ export const useQueueOperations = () => {
     if (isShuffled) {
       queue.shuffle();
     } else {
-      queue.restoreFromShuffle(queue.currentSongId || undefined);
+      queue.restoreFromShuffle();
     }
     // Store sync happens automatically via queueSingleton event listeners
   }, []);

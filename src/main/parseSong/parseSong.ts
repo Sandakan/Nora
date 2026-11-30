@@ -11,6 +11,11 @@ import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { storeArtworks } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
+import {
+  resolveDeferredArtistSimilarities,
+  resolveDeferredSongSimilarities
+} from '../recommendations/deferredMatch';
+import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
 import manageAlbumsOfParsedSong from './manageAlbumsOfParsedSong';
 import manageArtistsOfParsedSong from './manageArtistsOfParsedSong';
@@ -20,15 +25,44 @@ import manageGenresOfParsedSong from './manageGenresOfParsedSong';
 const pathsQueue = new Set<string>();
 export const ARTIST_SEPARATOR_REGEX = /[,&]/gm;
 
+const TRANSIENT_ERROR_CODES = new Set(['EBUSY', 'EAGAIN', 'EACCES', 'EPERM', 'EMFILE', 'ENFILE']);
+const RETRY_DELAYS_MS = [500, 1000, 2000, 4000] as const;
+
+export const isTransientParseError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code && TRANSIENT_ERROR_CODES.has(code)) return true;
+  return /\b(ebusy|eagain|eacces|eperm|resource busy|locked)\b/i.test(error.message);
+};
+
+const delay = (ms: number, abortSignal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (abortSignal?.aborted) {
+      reject(abortSignal.reason ?? new Error('Aborted'));
+      return;
+    }
+
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortSignal?.reason ?? new Error('Aborted'));
+    };
+
+    const timer = setTimeout(() => {
+      abortSignal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+
+    abortSignal?.addEventListener('abort', onAbort, { once: true });
+  });
+
 export const tryToParseSong = (
   songPath: string,
   folderId?: number,
   reparseToSync = false,
   generatePalettesAfterParsing = false,
-  noRendererMessages = false
+  noRendererMessages = false,
+  abortSignal?: AbortSignal
 ) => {
-  let timeOutId: NodeJS.Timeout;
-
   const songFileName = path.basename(songPath);
   const isSongInPathsQueue = pathsQueue.has(songPath);
 
@@ -36,42 +70,52 @@ export const tryToParseSong = (
   if (!isSongInPathsQueue) {
     pathsQueue.add(songPath);
 
-    const tryParseSong = async (errRetryCount = 0): Promise<void> => {
+    const runWithRetry = async (): Promise<void> => {
       try {
-        await parseSong(songPath, folderId, reparseToSync, noRendererMessages);
-        logger.debug(`song added to the library.`, { songPath });
-        if (generatePalettesAfterParsing) setTimeout(generatePalettes, 1500);
+        for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+          if (abortSignal?.aborted) {
+            throw abortSignal.reason ?? new Error('Song parsing aborted');
+          }
 
-        dataUpdateEvent('songs/newSong');
-        pathsQueue.delete(songPath);
-      } catch (error) {
-        if (errRetryCount < 5) {
-          // THIS ERROR OCCURRED WHEN THE APP STARTS READING DATA WHILE THE SONG IS STILL WRITING TO THE DISK. POSSIBLE SOLUTION IS TO SET A TIMEOUT AND REDO THE PROCESS.
-          if (timeOutId) clearTimeout(timeOutId);
-          logger.debug('Failed to parse song data. Retrying in 5 seconds. (error: read error)', {
-            error
-          });
-          timeOutId = setTimeout(() => {
-            tryParseSong(errRetryCount + 1).catch(() => {
-              // Error will be handled in the recursive call
-            });
-          }, 5000);
-        } else {
-          logger.debug(
-            `Failed to parse a newly added song while the app is open. Failed 5 of 5 retry efforts.`,
-            { error }
-          );
-          sendMessageToRenderer({
-            messageCode: 'PARSE_FAILED',
-            data: { name: songFileName }
-          });
-          pathsQueue.delete(songPath);
-          throw error;
+          try {
+            await parseSong(songPath, folderId, reparseToSync, noRendererMessages);
+            logger.debug(`song added to the library.`, { songPath });
+            if (generatePalettesAfterParsing) setTimeout(generatePalettes, 1500);
+
+            dataUpdateEvent('songs/newSong');
+            return;
+          } catch (error) {
+            const canRetry = isTransientParseError(error) && attempt < RETRY_DELAYS_MS.length;
+            if (!canRetry) {
+              logger.debug(
+                isTransientParseError(error)
+                  ? `Failed to parse a newly added song while the app is open. Failed ${RETRY_DELAYS_MS.length} of ${RETRY_DELAYS_MS.length} retry efforts.`
+                  : 'Failed to parse song due to a non-retryable error.',
+                { error, songPath }
+              );
+              if (!noRendererMessages) {
+                sendMessageToRenderer({
+                  messageCode: 'PARSE_FAILED',
+                  data: { name: songFileName }
+                });
+              }
+              throw error;
+            }
+
+            const delayMs = RETRY_DELAYS_MS[attempt];
+            logger.debug(
+              `Failed to parse song data. Retrying in ${delayMs}ms (attempt ${attempt + 1}/${RETRY_DELAYS_MS.length}).`,
+              { error, songPath }
+            );
+            await delay(delayMs, abortSignal);
+          }
         }
+      } finally {
+        pathsQueue.delete(songPath);
       }
     };
 
-    return tryParseSong();
+    return runWithRetry();
   }
   logger.info('Song parsing ignored because it is not eligible.', {
     songPath,
@@ -161,7 +205,9 @@ export const parseSong = async (
 
       const songInfo: typeof songs.$inferInsert = {
         title: songTitle,
-        duration: getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2),
+        duration: Number(
+          getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2)
+        ),
         year: metadata.year || undefined,
         path: absoluteFilePath,
         sampleRate: file.properties.audioSampleRate,
@@ -169,6 +215,23 @@ export const parseSong = async (
         noOfChannels: file.properties.audioChannels,
         diskNumber: metadata.disc ?? undefined,
         trackNumber: metadata.track ?? undefined,
+        mbid: metadata.musicBrainzTrackId || undefined,
+        bpm:
+          metadata.beatsPerMinute && metadata.beatsPerMinute > 0
+            ? Math.round(metadata.beatsPerMinute)
+            : undefined,
+        initialKey: metadata.initialKey || undefined,
+        replayGainTrackGain: !Number.isNaN(metadata.replayGainTrackGain)
+          ? metadata.replayGainTrackGain
+          : undefined,
+        replayGainTrackPeak: !Number.isNaN(metadata.replayGainTrackPeak)
+          ? metadata.replayGainTrackPeak
+          : undefined,
+        grouping: metadata.grouping || undefined,
+        publisher: metadata.publisher || undefined,
+        isCompilation: Boolean(metadata.isCompilation),
+        bitsPerSample: file.properties.bitsPerSample || undefined,
+        isrc: metadata.isrc || undefined,
         fileCreatedAt: stats ? stats.birthtime : new Date(),
         fileModifiedAt: stats ? stats.mtime : new Date(),
         folderId
@@ -200,7 +263,8 @@ export const parseSong = async (
             songYear: songData.year,
             artists: artistsData,
             albumArtists: albumArtistsData,
-            albumName: albumData
+            albumName: albumData,
+            mbid: metadata.musicBrainzReleaseId || undefined
           },
           trx
         );
@@ -220,7 +284,8 @@ export const parseSong = async (
           {
             artworkId: artworkData[0].id,
             songId: songData.id,
-            songArtists: artistsData
+            songArtists: artistsData,
+            mbid: metadata.musicBrainzArtistId || undefined
           },
           trx
         );
@@ -245,6 +310,32 @@ export const parseSong = async (
           trx
         );
 
+        // Resolve deferred similarities matching newly inserted song and artists
+        await resolveDeferredSongSimilarities(
+          {
+            id: songData.id,
+            title: songData.title,
+            mbid: songData.mbid,
+            artistNames: artistsData
+          },
+          trx
+        );
+
+        const allSongArtists = [...newArtists, ...relevantArtists];
+        const processedArtistIds = new Set<number>();
+        for (const artist of allSongArtists) {
+          if (processedArtistIds.has(artist.id)) continue;
+          processedArtistIds.add(artist.id);
+          await resolveDeferredArtistSimilarities(
+            {
+              id: artist.id,
+              name: artist.name,
+              mbid: artist.mbid
+            },
+            trx
+          );
+        }
+
         return {
           songData,
           linkedArtworks,
@@ -257,6 +348,11 @@ export const parseSong = async (
           relevantAlbumArtists,
           newAlbumArtists
         };
+      });
+
+      // Asynchronously trigger acoustic feature extraction
+      indexSongAudioFeatures(res.songData.id, absoluteFilePath).catch((err) => {
+        logger.debug('Background feature extraction deferred/failed', { err });
       });
 
       logger.debug(`Song parsing completed successfully.`, {

@@ -83,10 +83,13 @@ export const importUserPreferences = async (preferences: ExportedUserPreferences
 
     if (preferences.ignoredDuplicateMetadata && preferences.ignoredDuplicateMetadata.length > 0) {
       for (const item of preferences.ignoredDuplicateMetadata) {
-        await trx.insert(ignoredDuplicateMetadata).values({
-          duplicateGroupId: item.duplicateGroupId,
-          songId: item.songId
-        });
+        await trx
+          .insert(ignoredDuplicateMetadata)
+          .values({
+            duplicateGroupId: item.duplicateGroupId,
+            songId: item.songId
+          })
+          .onConflictDoNothing();
       }
     }
   });

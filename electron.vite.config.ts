@@ -1,6 +1,6 @@
 import { execFileSync } from 'child_process';
-import { createRequire } from 'module';
 import { readdirSync, statSync } from 'fs';
+import { createRequire } from 'module';
 import { join, resolve } from 'path';
 
 import tailwindcss from '@tailwindcss/vite';
@@ -95,6 +95,9 @@ export default defineConfig({
     }
   },
   renderer: {
+    define: {
+      __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString())
+    },
     build: {
       minify: true,
       sourcemap: true

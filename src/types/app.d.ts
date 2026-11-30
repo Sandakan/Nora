@@ -88,7 +88,15 @@ declare global {
     | 'app/audioEngine/setDevice'
     | 'app/audioEngine/setPlaybackRate'
     | 'app/audioEngine/setEqBand'
-    | 'app/audioEngine/resetEq';
+    | 'app/audioEngine/resetEq'
+    | 'app/recommendations/getPersonalized'
+    | 'app/recommendations/getSimilarSongsForTrack'
+    | 'app/recommendations/getSongRadioQueue'
+    | 'app/recommendations/getIndexingStatus'
+    | 'app/recommendations/pauseIndexing'
+    | 'app/recommendations/resumeIndexing'
+    | 'app/recommendations/reindex'
+    | 'app/recommendations/indexingProgress';
 
   interface ImageCoverData {
     format: string;
@@ -111,6 +119,16 @@ declare global {
     noOfChannels?: number;
     year?: number;
     sampleRate?: number;
+    mbid?: string;
+    bpm?: number;
+    initialKey?: string;
+    replayGainTrackGain?: number;
+    replayGainTrackPeak?: number;
+    grouping?: string;
+    publisher?: string;
+    isCompilation?: boolean;
+    bitsPerSample?: number;
+    isrc?: string;
     paletteId?: string;
     isAFavorite: boolean;
     isArtworkAvailable: boolean;
@@ -130,6 +148,43 @@ declare global {
     artworkPaths: ArtworkPaths;
     isBlacklisted: boolean;
     paletteData?: PaletteData;
+  }
+
+  interface SongAudioFeaturesData {
+    songId: number;
+    rmsEnergy: number | null;
+    crestFactor: number | null;
+    zeroCrossingRate: number | null;
+    spectralCentroid: number | null;
+    lowEnergyRatio: number | null;
+    midEnergyRatio: number | null;
+    highEnergyRatio: number | null;
+    estimatedBpm: number | null;
+    pulseClarity: number | null;
+    globalListeners: number | null;
+    globalPlaycount: number | null;
+    featureVersion: number;
+    updatedAt: string | null;
+  }
+
+  interface FeatureIndexingStatus {
+    status: 'idle' | 'indexing' | 'paused' | 'complete';
+    totalSongs: number;
+    indexedSongs: number;
+    remainingSongs: number;
+    percentage: number;
+    currentSong?: {
+      songId: number;
+      title: string;
+      artists?: string;
+    } | null;
+  }
+
+  interface RecommendedSongResult {
+    song: SongData;
+    score: number;
+    reason: string;
+    matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag';
   }
 
   interface PaletteData extends NodeVibrantPalette {
@@ -466,6 +521,7 @@ declare global {
     saveLyricsInLrcFilesForSupportedSongs: boolean;
     enableDiscordRPC: boolean;
     saveVerboseLogs: boolean;
+    enableSmartAutoPlay: boolean;
     mainWindowX: number | null;
     mainWindowY: number | null;
     miniPlayerX: number | null;
@@ -475,7 +531,7 @@ declare global {
     miniPlayerWidth: number | null;
     miniPlayerHeight: number | null;
     zoomFactor: number;
-    windowState: string;
+    windowState: WindowState;
     recentSearches: string[];
     customLrcFilesSaveLocation: string | null;
     lastFmSessionName: string | null;
@@ -501,7 +557,7 @@ declare global {
   type WindowState = 'maximized' | 'normal' | 'minimized';
   interface MusicFolderData {
     path: string;
-    stats: {
+    stats?: {
       lastModifiedDate: Date;
       lastChangedDate: Date;
       fileCreatedDate: Date;
@@ -776,6 +832,7 @@ declare global {
   interface SavableAlbum {
     albumId: number;
     title: string;
+    mbid?: string;
     artists?: {
       name: string;
       artistId: number;
@@ -796,6 +853,7 @@ declare global {
 
   interface SavableArtist {
     artistId: number;
+    mbid?: string;
     songs: {
       title: string;
       songId: number;
@@ -1408,4 +1466,5 @@ declare global {
 
   type DB = typeof db;
   type DBTransaction = Parameters<Parameters<DB['transaction']>[0]>[0];
+  const __APP_BUILD_TIME__: string;
 }
