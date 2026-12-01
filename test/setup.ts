@@ -1,11 +1,14 @@
+import os from 'os';
+import path from 'path';
+
 import { vi } from 'vitest';
 
 // Mock Electron app globally for all tests
 vi.mock('electron', () => ({
   app: {
     getPath: vi.fn((name: string) => {
-      if (name === 'userData') return '/mock/user/data';
-      return '/mock/path';
+      if (name === 'userData') return path.join(os.tmpdir(), 'nora-test-user-data');
+      return path.join(os.tmpdir(), 'nora-test-path');
     }),
     isPackaged: false,
     on: vi.fn(),

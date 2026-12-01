@@ -12,6 +12,16 @@ vi.mock('@db/db', () => ({
   db: {}
 }));
 
+vi.mock('@main/logger', () => ({
+  default: {
+    debug: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    info: vi.fn(),
+    verbose: vi.fn()
+  }
+}));
+
 import {
   albums,
   albumsSongs,
