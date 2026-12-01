@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0-alpha.8] - 2026-12-01
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Fixed
+
+- Fixed song sorting by Date Added and Date Modified to use file creation and modification timestamps accurately.
+
+### Removed
+
+- Completely removed all Musixmatch integration, endpoints, token settings, and UI references.
+
 ## [4.0.0-alpha.7] - 2026-11-30
 
 <!-- release-flags: prerelease, incomplete-major, linux-untested -->
@@ -1093,7 +1105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a lyrics pane which shows lyrics according to the current song.
 - Instant identification of newly added songs.
 
-[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.7...HEAD
+[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.8...HEAD
+[4.0.0-alpha.8]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.7...v4.0.0-alpha.8
 [4.0.0-alpha.7]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.6...v4.0.0-alpha.7
 [4.0.0-alpha.6]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.5...v4.0.0-alpha.6
 [4.0.0-alpha.5]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.4...v4.0.0-alpha.5
