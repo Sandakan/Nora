@@ -3,49 +3,29 @@
   "version": "10",
   "dialect": "postgres",
   "id": "68d1b17e-b423-47ae-8b2a-e8ce5a8e2c91",
-  "prevIds": [
-    "29d48162-a311-42d5-9775-ac3d8bd34879"
-  ],
+  "prevIds": ["29d48162-a311-42d5-9775-ac3d8bd34879"],
   "footprints": [
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "songs",
-        "idx_songs_file_created_at"
-      ],
+      "statementTarget": ["index", "public", "songs", "idx_songs_file_created_at"],
       "writes": [
         "s|idx|public.idx_songs_file_created_at",
         "n|idx|public.idx_songs_file_created_at",
         "e|idx|public.idx_songs_file_created_at",
         "n|rel|public.idx_songs_file_created_at"
       ],
-      "reads": [
-        "n|tbl|public.songs",
-        "n|sch|public",
-        "n|col|public.songs.file_created_at"
-      ]
+      "reads": ["n|tbl|public.songs", "n|sch|public", "n|col|public.songs.file_created_at"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "songs",
-        "idx_songs_file_modified_at"
-      ],
+      "statementTarget": ["index", "public", "songs", "idx_songs_file_modified_at"],
       "writes": [
         "s|idx|public.idx_songs_file_modified_at",
         "n|idx|public.idx_songs_file_modified_at",
         "e|idx|public.idx_songs_file_modified_at",
         "n|rel|public.idx_songs_file_modified_at"
       ],
-      "reads": [
-        "n|tbl|public.songs",
-        "n|sch|public",
-        "n|col|public.songs.file_modified_at"
-      ]
+      "reads": ["n|tbl|public.songs", "n|sch|public", "n|col|public.songs.file_modified_at"]
     }
   ],
   "deltas": [

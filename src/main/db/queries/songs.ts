@@ -1,20 +1,13 @@
 import { db } from '@db/db';
-import {
-  albums,
-  albumsSongs,
-  artists,
-  artistsSongs,
-  playEvents,
-  songs
-} from '@db/schema';
+import { albums, albumsSongs, artists, artistsSongs, playEvents, songs } from '@db/schema';
 import { timeEnd, timeStart } from '@main/utils/measureTimeUsage';
 import { asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 type SongsTable = typeof songs;
 
 /**
- * Builds SQL ORDER BY clauses for any `SongSortTypes` variant.
- * Shared across `getAllSongs`, `getAllSongsInFavorite`, and `getAllSongsInHistory`.
+ * Builds SQL ORDER BY clauses for any `SongSortTypes` variant. Shared across `getAllSongs`,
+ * `getAllSongsInFavorite`, and `getAllSongsInHistory`.
  */
 export const buildSongOrderBy = (
   sortType: SongSortTypes | undefined,

@@ -108,16 +108,10 @@ describe('DB Sorting, Filtering & Timestamps', () => {
       }
     ]);
 
-    const newest = await getAllSongs(
-      { sortType: 'dateAddedDescending' },
-      testDb as unknown as DB
-    );
+    const newest = await getAllSongs({ sortType: 'dateAddedDescending' }, testDb as unknown as DB);
     expect(newest.data.map((s) => s.title)).toEqual(['Rival - Within Me', 'Zerb - Mwaki']);
 
-    const oldest = await getAllSongs(
-      { sortType: 'dateAddedAscending' },
-      testDb as unknown as DB
-    );
+    const oldest = await getAllSongs({ sortType: 'dateAddedAscending' }, testDb as unknown as DB);
     expect(oldest.data.map((s) => s.title)).toEqual(['Zerb - Mwaki', 'Rival - Within Me']);
 
     // addedOrder still reflects DB insertion order (createdAt DESC)
@@ -230,16 +224,10 @@ describe('DB Sorting, Filtering & Timestamps', () => {
     );
     expect(yearDesc.data.map((s) => s.title)).toEqual(['zed', 'alpha', 'Beta']);
 
-    const allTime = await getAllSongs(
-      { sortType: 'allTimeMostListened' },
-      testDb as unknown as DB
-    );
+    const allTime = await getAllSongs({ sortType: 'allTimeMostListened' }, testDb as unknown as DB);
     expect(allTime.data.map((s) => s.title)).toEqual(['Beta', 'alpha', 'zed']);
 
-    const monthly = await getAllSongs(
-      { sortType: 'monthlyMostListened' },
-      testDb as unknown as DB
-    );
+    const monthly = await getAllSongs({ sortType: 'monthlyMostListened' }, testDb as unknown as DB);
     expect(monthly.data[0].title).toBe('alpha');
 
     const byArtist = await getAllSongs(
@@ -248,14 +236,15 @@ describe('DB Sorting, Filtering & Timestamps', () => {
     );
     expect(byArtist.data.map((s) => s.title)).toEqual(['zed', 'alpha', 'Beta']);
 
-    const byAlbum = await getAllSongs(
-      { sortType: 'albumNameAscending' },
-      testDb as unknown as DB
-    );
+    const byAlbum = await getAllSongs({ sortType: 'albumNameAscending' }, testDb as unknown as DB);
     expect(byAlbum.data.map((s) => s.title)).toEqual(['zed', 'alpha', 'Beta']);
 
     // Favorites sorting
-    const favBySkip = await getAllSongsInFavorite('mostSkipped', undefined, testDb as unknown as DB);
+    const favBySkip = await getAllSongsInFavorite(
+      'mostSkipped',
+      undefined,
+      testDb as unknown as DB
+    );
     expect(favBySkip.data.map((s) => s.title)).toEqual(['alpha', 'Beta']);
 
     const favAdded = await getAllSongsInFavorite('addedOrder', undefined, testDb as unknown as DB);
