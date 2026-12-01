@@ -335,14 +335,21 @@ jobs:
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${{ github.ref_name }}"
+            VERSION="${TAG#v}"
             NAME="Nora ${TAG}"
           else
             PKG_VER=$(node -p "require('./package.json').version")
             TAG="v${PKG_VER}-draft.${{ github.run_number }}"
+            VERSION="${PKG_VER}"
             NAME="Nora ${TAG} (${{ github.sha }})"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: node scripts/extract-changelog-notes.mjs "${{ steps.meta.outputs.version }}" release-notes.md CHANGELOG.md "--prerelease=${{ needs.prepare.outputs.is_prerelease }}"
 
       - name: Download packaged installers
         uses: actions/download-artifact@v8
@@ -358,6 +365,7 @@ jobs:
           prerelease: ${{ needs.prepare.outputs.is_prerelease == 'true' }}
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.name }}
+          body_path: release-notes.md
           generate_release_notes: true
           files: release-assets/*
         env:
