@@ -1,6 +1,6 @@
 import { db } from '@db/db';
 import { albumsArtists, artists, artistsSongs } from '@db/schema';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 export const isArtistWithNameAvailable = async (name: string, trx: DB | DBTransaction = db) => {
   const data = await trx.select({}).from(artists).where(eq(artists.name, name)).limit(1);
@@ -180,8 +180,19 @@ export const getAllArtists = async (
     },
     limit,
     offset: start,
-    orderBy:
-      sortType === 'aToZ' ? { name: 'asc' } : sortType === 'zToA' ? { name: 'desc' } : undefined
+    orderBy: (t) => {
+      if (sortType === 'aToZ') return [asc(t.nameCI)];
+      if (sortType === 'zToA') return [desc(t.nameCI)];
+      if (sortType === 'noOfSongsDescending' || sortType === 'noOfSongsAscending') {
+        const songCount = sql`(SELECT COUNT(*) FROM ${artistsSongs} WHERE ${artistsSongs.artistId} = ${t.id})`;
+        const dir =
+          sortType === 'noOfSongsDescending' ? sql`${songCount} DESC` : sql`${songCount} ASC`;
+        return [dir, asc(t.nameCI)];
+      }
+      if (sortType === 'mostLovedDescending') return [desc(t.isFavorite), asc(t.nameCI)];
+      if (sortType === 'mostLovedAscending') return [asc(t.isFavorite), asc(t.nameCI)];
+      return [];
+    }
   });
 
   return {

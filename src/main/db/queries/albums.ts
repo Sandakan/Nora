@@ -1,6 +1,6 @@
 import { db } from '@db/db';
 import { albumsArtists, albums, albumsSongs } from '@db/schema';
-import { and, eq, EmptyFilter } from 'drizzle-orm';
+import { and, asc, desc, eq, EmptyFilter, sql } from 'drizzle-orm';
 
 export const isAlbumWithIdAvailable = async (albumId: number, trx: DB | DBTransaction = db) => {
   const data = await trx.select({}).from(albums).where(eq(albums.id, albumId));
@@ -50,8 +50,17 @@ export const getAllAlbums = async (
         }
       }
     },
-    orderBy:
-      sortType === 'aToZ' ? { title: 'asc' } : sortType === 'zToA' ? { title: 'desc' } : undefined,
+    orderBy: (t) => {
+      if (sortType === 'aToZ') return [asc(t.titleCI)];
+      if (sortType === 'zToA') return [desc(t.titleCI)];
+      if (sortType === 'noOfSongsDescending' || sortType === 'noOfSongsAscending') {
+        const songCount = sql`(SELECT COUNT(*) FROM ${albumsSongs} WHERE ${albumsSongs.albumId} = ${t.id})`;
+        const dir =
+          sortType === 'noOfSongsDescending' ? sql`${songCount} DESC` : sql`${songCount} ASC`;
+        return [dir, asc(t.titleCI)];
+      }
+      return [];
+    },
     limit,
     offset: start
   });

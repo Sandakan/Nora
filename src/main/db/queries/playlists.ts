@@ -1,7 +1,7 @@
 import { SpecialPlaylists } from '@common/playlists.enum';
 import { db } from '@db/db';
 import { timeEnd, timeStart } from '@main/utils/measureTimeUsage';
-import { and, desc, eq, inArray, EmptyFilter } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, EmptyFilter, sql } from 'drizzle-orm';
 
 import { playlistsSongs, playlists, songs, playHistory } from '../schema';
 
@@ -41,8 +41,17 @@ export const getAllPlaylists = async (
         }
       }
     },
-    orderBy:
-      sortType === 'aToZ' ? { name: 'asc' } : sortType === 'zToA' ? { name: 'desc' } : undefined,
+    orderBy: (t) => {
+      if (sortType === 'aToZ') return [asc(t.nameCI)];
+      if (sortType === 'zToA') return [desc(t.nameCI)];
+      if (sortType === 'noOfSongsDescending' || sortType === 'noOfSongsAscending') {
+        const songCount = sql`(SELECT COUNT(*) FROM ${playlistsSongs} WHERE ${playlistsSongs.playlistId} = ${t.id})`;
+        const dir =
+          sortType === 'noOfSongsDescending' ? sql`${songCount} DESC` : sql`${songCount} ASC`;
+        return [dir, asc(t.nameCI)];
+      }
+      return [];
+    },
     limit,
     offset: start
   });

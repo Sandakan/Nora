@@ -1,7 +1,83 @@
 import { db } from '@db/db';
-import { songs } from '@db/schema';
+import {
+  albums,
+  albumsSongs,
+  artists,
+  artistsSongs,
+  playEvents,
+  songs
+} from '@db/schema';
 import { timeEnd, timeStart } from '@main/utils/measureTimeUsage';
-import { asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+
+type SongsTable = typeof songs;
+
+/**
+ * Builds SQL ORDER BY clauses for any `SongSortTypes` variant.
+ * Shared across `getAllSongs`, `getAllSongsInFavorite`, and `getAllSongsInHistory`.
+ */
+export const buildSongOrderBy = (
+  sortType: SongSortTypes | undefined,
+  t: SongsTable,
+  trailingOrders: SQL[] = [],
+  addedOrderOverride?: SQL[]
+): SQL[] => {
+  if (sortType === 'aToZ') return [asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'zToA') return [desc(t.titleCI), ...trailingOrders];
+  if (sortType === 'releasedYearAscending')
+    return [sql`${t.year} ASC NULLS LAST`, asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'releasedYearDescending')
+    return [sql`${t.year} DESC NULLS LAST`, asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'trackNoAscending')
+    return [sql`${t.trackNumber} ASC NULLS LAST`, asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'trackNoDescending')
+    return [sql`${t.trackNumber} DESC NULLS LAST`, asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'dateAddedAscending')
+    return [asc(t.fileCreatedAt), asc(t.createdAt), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'dateAddedDescending')
+    return [desc(t.fileCreatedAt), desc(t.createdAt), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'dateModifiedAscending')
+    return [asc(t.fileModifiedAt), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'dateModifiedDescending')
+    return [desc(t.fileModifiedAt), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'addedOrder')
+    return addedOrderOverride ?? [desc(t.createdAt), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'allTimeMostListened' || sortType === 'allTimeLeastListened') {
+    const playCount = sql`(SELECT COUNT(*) FROM ${playEvents} WHERE ${playEvents.songId} = ${t.id})`;
+    const dir = sortType === 'allTimeMostListened' ? sql`${playCount} DESC` : sql`${playCount} ASC`;
+    return [dir, asc(t.titleCI), ...trailingOrders];
+  }
+  if (sortType === 'monthlyMostListened' || sortType === 'monthlyLeastListened') {
+    const monthlyCount = sql`(SELECT COUNT(*) FROM ${playEvents} WHERE ${playEvents.songId} = ${t.id} AND ${playEvents.createdAt} >= NOW() - INTERVAL '30 days')`;
+    const dir =
+      sortType === 'monthlyMostListened' ? sql`${monthlyCount} DESC` : sql`${monthlyCount} ASC`;
+    return [dir, asc(t.titleCI), ...trailingOrders];
+  }
+  if (sortType === 'artistNameAscending' || sortType === 'artistNameDescending') {
+    const primaryArtist = sql`(SELECT MIN(${artists.nameCI}) FROM ${artistsSongs} INNER JOIN ${artists} ON ${artists.id} = ${artistsSongs.artistId} WHERE ${artistsSongs.songId} = ${t.id})`;
+    const dir =
+      sortType === 'artistNameAscending'
+        ? sql`${primaryArtist} ASC NULLS LAST`
+        : sql`${primaryArtist} DESC NULLS LAST`;
+    return [dir, asc(t.titleCI), ...trailingOrders];
+  }
+  if (sortType === 'albumNameAscending' || sortType === 'albumNameDescending') {
+    const primaryAlbum = sql`(SELECT MIN(${albums.titleCI}) FROM ${albumsSongs} INNER JOIN ${albums} ON ${albums.id} = ${albumsSongs.albumId} WHERE ${albumsSongs.songId} = ${t.id})`;
+    const dir =
+      sortType === 'albumNameAscending'
+        ? sql`${primaryAlbum} ASC NULLS LAST`
+        : sql`${primaryAlbum} DESC NULLS LAST`;
+    return [dir, asc(t.titleCI), ...trailingOrders];
+  }
+  if (sortType === 'blacklistedSongs')
+    return [desc(t.isBlacklisted), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'whitelistedSongs')
+    return [asc(t.isBlacklisted), asc(t.titleCI), ...trailingOrders];
+
+  return trailingOrders;
+};
 
 export const isSongWithPathAvailable = async (path: string, trx: DB | DBTransaction = db) => {
   const count = await trx.$count(songs, eq(songs.path, path));
@@ -197,23 +273,7 @@ export const getAllSongs = async (
         }
       }
     },
-    orderBy: (t) => {
-      if (sortType === 'aToZ') return [asc(t.title)];
-      if (sortType === 'zToA') return [desc(t.title)];
-      if (sortType === 'releasedYearAscending') return [asc(t.year), asc(t.title)];
-      if (sortType === 'releasedYearDescending') return [desc(t.year), asc(t.title)];
-      if (sortType === 'trackNoAscending') return [asc(t.trackNumber), asc(t.title)];
-      if (sortType === 'trackNoDescending') return [desc(t.trackNumber), asc(t.title)];
-      if (sortType === 'dateAddedAscending') return [asc(t.createdAt), asc(t.title)];
-      if (sortType === 'dateAddedDescending') return [desc(t.createdAt), asc(t.title)];
-      if (sortType === 'dateModifiedAscending') return [asc(t.fileModifiedAt), asc(t.title)];
-      if (sortType === 'dateModifiedDescending') return [desc(t.fileModifiedAt), asc(t.title)];
-      if (sortType === 'addedOrder') return [desc(t.createdAt), asc(t.title)];
-      if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.title)];
-      if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.title)];
-
-      return [];
-    },
+    orderBy: (t) => buildSongOrderBy(sortType, t),
     offset: start,
     limit: limit
   });
@@ -631,23 +691,7 @@ export const getAllSongsInFavorite = async (
     },
     orderBy: (t) => {
       const orders: SQL[] = [desc(t.isFavoriteUpdatedAt)];
-      // Apply sorting based on sortType parameter
-      if (sortType === 'aToZ') return [asc(t.title), ...orders];
-      if (sortType === 'zToA') return [desc(t.title), ...orders];
-      if (sortType === 'releasedYearAscending') return [asc(t.year), asc(t.title), ...orders];
-      if (sortType === 'releasedYearDescending') return [desc(t.year), asc(t.title), ...orders];
-      if (sortType === 'trackNoAscending') return [asc(t.trackNumber), asc(t.title), ...orders];
-      if (sortType === 'trackNoDescending') return [desc(t.trackNumber), asc(t.title), ...orders];
-      if (sortType === 'dateAddedAscending') return [asc(t.createdAt), asc(t.title), ...orders];
-      if (sortType === 'dateAddedDescending') return [desc(t.createdAt), asc(t.title), ...orders];
-      if (sortType === 'dateModifiedAscending')
-        return [asc(t.fileModifiedAt), asc(t.title), ...orders];
-      if (sortType === 'dateModifiedDescending')
-        return [desc(t.fileModifiedAt), asc(t.title), ...orders];
-      if (sortType === 'addedOrder') return orders;
-      if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.title), ...orders];
-      if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.title), ...orders];
-      return orders; // Default sorting
+      return buildSongOrderBy(sortType, t, orders, orders);
     },
     limit: limit,
     offset: start

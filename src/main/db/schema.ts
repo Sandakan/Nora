@@ -199,6 +199,8 @@ export const songs = pgTable(
     index('idx_songs_title_ci_trgm').using('gin', t.titleCI.op('gin_trgm_ops')),
     index('idx_songs_folder_id').on(t.folderId),
     index('idx_songs_created_at').on(t.createdAt.desc()),
+    index('idx_songs_file_created_at').on(t.fileCreatedAt.desc()),
+    index('idx_songs_file_modified_at').on(t.fileModifiedAt.desc()),
     // Partial indexes for low-cardinality booleans & nullable MBID
     index('idx_songs_favorite_updated_at')
       .on(t.isFavoriteUpdatedAt.desc())

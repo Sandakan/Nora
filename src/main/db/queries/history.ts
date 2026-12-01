@@ -2,6 +2,7 @@ import { db } from '@db/db';
 import { asc, desc, eq, max } from 'drizzle-orm';
 
 import { playHistory } from '../schema';
+import { buildSongOrderBy } from './songs';
 
 export const addSongToPlayHistory = async (songId: number, trx: DB | DBTransaction = db) => {
   const data = await trx.insert(playHistory).values({ songId });
@@ -192,15 +193,7 @@ export const getAllSongsInHistory = async (
         }
       }
     },
-    orderBy: (t) => {
-      // Apply sorting based on sortType parameter
-      if (sortType === 'aToZ') return [asc(t.title)];
-      if (sortType === 'zToA') return [desc(t.title)];
-      if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.title)];
-      if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.title)];
-      // Add other sort types as needed
-      return [desc(t.createdAt)]; // Default sorting
-    },
+    orderBy: (t) => buildSongOrderBy(sortType, t, [desc(t.createdAt)]),
     limit: limit,
     offset: start
   });

@@ -1,6 +1,6 @@
 import { db } from '@db/db';
 import { genres, genresSongs } from '@db/schema';
-import { and, eq, EmptyFilter } from 'drizzle-orm';
+import { and, asc, desc, eq, EmptyFilter, sql } from 'drizzle-orm';
 
 export const isGenreWithIdAvailable = async (genreId: number, trx: DB | DBTransaction = db) => {
   const data = await trx.select({}).from(genres).where(eq(genres.id, genreId));
@@ -49,8 +49,17 @@ export const getAllGenres = async (options: GetAllGenresOptions, trx: DB | DBTra
     },
     limit,
     offset: start,
-    orderBy:
-      sortType === 'aToZ' ? { name: 'asc' } : sortType === 'zToA' ? { name: 'desc' } : undefined
+    orderBy: (t) => {
+      if (sortType === 'aToZ') return [asc(t.nameCI)];
+      if (sortType === 'zToA') return [desc(t.nameCI)];
+      if (sortType === 'noOfSongsDescending' || sortType === 'noOfSongsAscending') {
+        const songCount = sql`(SELECT COUNT(*) FROM ${genresSongs} WHERE ${genresSongs.genreId} = ${t.id})`;
+        const dir =
+          sortType === 'noOfSongsDescending' ? sql`${songCount} DESC` : sql`${songCount} ASC`;
+        return [dir, asc(t.nameCI)];
+      }
+      return [];
+    }
   });
 
   return {
