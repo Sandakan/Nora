@@ -280,7 +280,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where Nora doesn't check for LRC files in the custom LRC file path.
 - Fixed a bug where lyrics with the same timestamps don't appear correctly.
 - Fixed a bug where users can't change pages through the sidebar when the app language is changed to other than English.
-- Fixed showing the musixmatch disclaimer twice in the disclaimer dialog.
   <br>
   <br>
 
@@ -297,7 +296,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed a bug where the installer doesn't include required environment variables.
-- Fixed a bug where users can't apply custom musixmatch tokens.
 - Fixed a bug where users can't authenticate with Last.FM.
   <br>
 
@@ -383,8 +381,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where the text style of `Unknown artist` is inconsistent across different pages.
 - Fixed a bug where scrolling to the page section is not working.
 - Added a fix for flickering issues in notifications with progress indicators.
-- Fixed a bug where the `Update token` button in the Musixmatch Settings prompt is not disabled even though the typed token is the same saved token.
-- Fixed a bug where the `Show token` button is not disabled when opening Musixmatch Settings prompt with a previously saved token.
 - Fixed a bug where clicking the `Adjust Playback Speed` context menu option doesn't point you to the correct section of Settings.
 - Increased the brightness of Song Card artworks.
 - Fixed a bug where some messages sent from the main process to the renderer have timestamps.
@@ -402,7 +398,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moved lyrics-related settings from the Audio Playback section to the new 'Lyrics' section in Settings.
 - Fixed a bug where the app doesn't start with the previous window's dimensions.
 - Fixed a bug where sometimes the app doesn't show an error message when the player stops due to an error.
-- Moved musixmatch metadata result from the bottom of the list to the top.
 - Linked Nora's official website to the app.
 - Improved the render cycle timings to improve app performance.
 - Marked notifications as a low priority to improve performance.
@@ -495,7 +490,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where metrics in ListeningActivityBarGraph overflow out of its container.
 - Fixed a bug where the `Download Synced Lyrics` button in the metadata editing page keeps spinning even though fetching lyrics failed.
 - Improved the app version detection algorithm of the app.
-- Updated Musixmatch Settings to show a message about the token updating process.
 - Fixed a bug where library updates don't reflect on the AllSearchResultsPage.
 
 ### Known Issues
@@ -686,7 +680,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where some pages like HomePage, CurrentQueuePage not updating songs when a song gets blacklisted.
 - Reduced image file sizes by using them in webp format.
 - Removed change theme button on the title bar for production builds.
-- Updated Musixmatch Lyrics Disclaimer.
 
 ### Known Issues
 
@@ -704,7 +697,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Now LyricsPage will show the copyright info of the lyrics at the bottom of the page.
-- Metadata of Musixmatch for songs now include artworks from Spotify.
 - Auto-scrolling of synced lyrics can be toggled now in the LyricsPage.
 - Ability to sort songs relative to the released year.
 - Song component now displays the song released year.
@@ -718,7 +710,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a new button to show offline lyrics when after user have requested for the online lyrics.
 - Added a new placeholder image for MusicFoldersPage when there are no any folders.
 - Added a new AppShortcutsPrompt that show app shortcuts.
-- Added a setting to change Musixmatch token.
 - Added support to get metadata for songs from iTunes.
 - Added the functionality to start selecting multiple items by holding shift key and selecting an item.
 - Added support for sorting on lot of pages including AlbumsPage, FoldersPage, AlbumsInfoPage etc.
@@ -742,7 +733,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New network connection indicator on the header.
 - Now users can fetch song metadata from internet and update their songs. (Experimental)
 - Support for Synced Lyrics.
-- Lyrics from Musixmatch (Implementation from Fashni's <a href ="https://github.com/fashni/MxLRC">MxLRC package</a>). (Experimental)
 - Now users can go back and forward when going through different pages. (Experimental)
 - Now users can select multiple songs, artists etc and do specific tasks with them. (Experimental)
 - New background artworks when viewing ArtistsPage, SongInfoPage etc.
@@ -754,10 +744,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Improved musixmatch lyrics matching which helps to send correct lyrics for songs.
 - Reduced font size on context menu items.
 - Updated the UI of some components of the app.
-- Updated musixmatchSettingsPrompt with a link to how to generate a new user token.
 - Updated app dependencies, removed unnecessary dependencies and fixed some dependency vulnerabilities.
 - Updated the maximum dimensions that can be achieved by the Mini Player.
 - Updated AUDIO_FADE_INTERVAL and AUDIO_FADE_DURATION.

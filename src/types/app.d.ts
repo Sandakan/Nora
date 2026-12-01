@@ -318,7 +318,7 @@ declare global {
 
   type LyricsRequestTypes = 'ONLINE_ONLY' | 'OFFLINE_ONLY' | 'ANY';
 
-  type LyricsSource = 'IN_SONG_LYRICS' | 'MUSIXMATCH' | string;
+  type LyricsSource = 'IN_SONG_LYRICS' | string;
 
   export type SyncedLyricsLineWord = {
     text: string;
@@ -477,7 +477,6 @@ declare global {
     | 'recentSearches'
     | 'preferences.isMiniPlayerAlwaysOnTop'
     | 'preferences.autoLaunchApp'
-    | 'preferences.isMusixmatchLyricsEnabled'
     | 'preferences.hideWindowOnClose'
     | 'preferences.openWindowAsHiddenOnSystemStart'
     | 'preferences.sendSongScrobblingDataToLastFM'
@@ -488,7 +487,6 @@ declare global {
     | 'preferences.autoConvertLyrics'
     | 'preferences.enableDiscordRPC'
     | 'preferences.saveVerboseLogs'
-    | 'customMusixmatchUserToken'
     | 'customLrcFilesSaveLocation'
     | 'lastFmSessionData'
     | 'storageMetrics'
@@ -524,7 +522,6 @@ declare global {
     openWindowMaximizedOnStart: boolean;
     openWindowAsHiddenOnSystemStart: boolean;
     isMiniPlayerAlwaysOnTop: boolean;
-    isMusixmatchLyricsEnabled: boolean;
     hideWindowOnClose: boolean;
     traySingleClickTogglesWindow: boolean;
     sendSongScrobblingDataToLastFM: boolean;
@@ -1419,7 +1416,7 @@ declare global {
 
   // ? Song metadata results related types
 
-  export type SongMetadataSource = 'LAST_FM' | 'GENIUS' | 'DEEZER' | 'ITUNES' | 'MUSIXMATCH';
+  export type SongMetadataSource = 'LAST_FM' | 'GENIUS' | 'DEEZER' | 'ITUNES';
 
   interface SongMetadataResultFromInternet {
     title: string;

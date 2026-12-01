@@ -1,6 +1,4 @@
-import { settingsQuery } from '@renderer/queries/settings';
 import { updateRouteState } from '@renderer/store/routeStateStore';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +33,6 @@ type Props = {
 
 const SongLyricsEditorInput = (props: Props) => {
   const navigate = useNavigate();
-  const { data: userData } = useQuery(settingsQuery.all);
 
   const { addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
@@ -331,15 +328,9 @@ const SongLyricsEditorInput = (props: Props) => {
           className="download-synced-lyrics-btn"
           iconClassName="mr-2"
           clickHandler={downloadSyncedLyrics}
-          isDisabled={!(isOnline && userData?.isMusixmatchLyricsEnabled)}
+          isDisabled={!isOnline}
           isVisible={currentLyricsType === 'synced'}
-          tooltipLabel={
-            isOnline
-              ? userData?.isMusixmatchLyricsEnabled
-                ? undefined
-                : t('songTagsEditingPage.musixmatchNotEnabled')
-              : t('common.noInternet')
-          }
+          tooltipLabel={isOnline ? undefined : t('common.noInternet')}
         />
         <Button
           key={2}

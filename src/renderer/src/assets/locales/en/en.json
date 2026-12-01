@@ -459,11 +459,6 @@
     "syncedLyricsOnly": "Synced lyrics only",
     "saveEitherLyrics": "Synced or unsynced lyrics",
     "lyrics": "Lyrics",
-    "enableMusixmatchLyricsDescription": "Enable Musixmatch Lyrics, which provides synced and unsynced lyrics for your songs on-demand.",
-    "musixmatchDisclaimerNotice": "Enabling and using this feature means that you agree to, and accept the <Button>Musixmatch Lyrics Disclaimer</Button>.",
-    "editMusixmatchSettings": "Edit Musixmatch settings",
-    "enableMusixmatch": "Enable Musixmatch Lyrics",
-    "musixmatchEnabled": "Musixmatch Lyrics is enabled",
     "saveLyricsAutomaticallyDescription": "Select an option to save song lyrics automatically when fetched in lyrics page.",
     "saveLyricsAutomaticallyInfo": "Automatically downloaded lyrics will be saved after the current song is finished to prevent any corruption from happening.",
     "saveLyricsInLrcFilesDescription": "Enable saving lyrics in LRC files for songs that support metadata editing. Nora will save lyrics in an LRC file if the song file doesn't support metadata editing.",
@@ -746,8 +741,7 @@
     "avoidSyncedOnUnsyncedLyricsTab": "Avoid entering synchronized lyrics in the unsynchronized lyrics tab.",
     "pendingLyricsSavesAvailable": "There are pending lyrics to be saved to this song. They will be saved and visible here after the current song is finished playing.",
     "downloadLyrics": "Download lyrics",
-    "downloadSyncedLyrics": "Download synced lyrics",
-    "musixmatchNotEnabled": "'You have to enable Musixmatch Lyrics from Settings to use this feature."
+    "downloadSyncedLyrics": "Download synced lyrics"
   },
 
   "miniPlayer": {
@@ -1015,27 +1009,6 @@
     "description": "This process will clear any corrupted local storage data in Nora and revert it back to the default settings.",
     "effect": "<p>Proceeding this action will affect the following data: </p><ul><li>Most preference settings in Nora</li><li>Playback settings such as currently playing song, volume etc.</li><li>Current queue data</li><li>Ignored suggestions data such as featuring artists, separate artists and duplicates</li><li>Page sorting data</li><li>Equalizer data</li><li>Lyrics editor settings</li></ul>",
     "restartNotice": "Nora will restart after the process."
-  },
-
-  "musixmatchDisclaimerPrompt": {
-    "title": "Disclaimer - Musixmatch Lyrics",
-    "message": "<li> Musixmatch Lyrics is added as an evaluation feature to this software and could be removed at any time.</li><li>Nora is in no way affiliated with, authorised, maintained, sponsored or endorsed by Musixmatch Lyrics or any of its affiliates or subsidiaries.</li><li>The maintainers of this application call upon the personal responsibility of its users to use this feature in a fair way, as it is intended to be used by obeying the copyrights implemented by Musixmatch Lyrics.</li>",
-    "implementationNotice": "Implementation from Fashni's <Hyperlink/>.",
-    "hyperlinkTitle": "MxLRC Github repository",
-    "contactAboutComplaints": "If you have any complaints, you can contact me through the Nora Discord server, or through my <Hyperlink>email</Hyperlink>."
-  },
-
-  "musixmatchSettingsPrompt": {
-    "title": "Musixmatch settings",
-    "message": "<li>Musixmatch requires a user token to provide its service properly.</li><li>Musixmatch can sometimes fail to show lyrics due to prolonged use of the service from the same token.</li><li>Follow the guide from <Hyperlink>Spicetify Wiki</Hyperlink> to get a new Musixmatch token.</li>",
-    "showToken": "Show token",
-    "hideToken": "Hide token",
-    "updateToken": "Update token",
-    "tokenUpdateSuccess": "Token updated successfully.",
-    "tokenUpdateFailed": "Failed to update the token.",
-    "tokenMissingCharacters": "TOKEN should be a string with 54 characters. ({{count}} more characters required).",
-    "tokenIncorrectCharacters": "TOKEN should only contain alpha-numeric characters.",
-    "savedTokenAvailableMessage": "<Title><span/> A saved token available.</Title><p> A valid Musixmatch token saved by the user is already available in Nora.</p> <p> You only need to change the token if the service is not functioning properly.</p>"
   },
 
   "customizeSelectedMetadataPrompt": {

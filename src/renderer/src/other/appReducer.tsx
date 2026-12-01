@@ -687,7 +687,6 @@ export const USER_DATA_TEMPLATE: UserData = {
   enableSmartAutoPlay: false,
   autoLaunchApp: false,
   isMiniPlayerAlwaysOnTop: false,
-  isMusixmatchLyricsEnabled: false,
   hideWindowOnClose: false,
   traySingleClickTogglesWindow: false,
   openWindowAsHiddenOnSystemStart: false,

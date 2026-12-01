@@ -351,11 +351,6 @@
     "syncedLyricsOnly": "Sadece Senkronize Sözler",
     "saveEitherLyrics": "Senkronize veya Senkronize Edilmemiş Sözler",
     "lyrics": "Şarkı Sözleri",
-    "enableMusixmatchLyricsDescription": "İsteğe bağlı oynatma listeniz için senkronize edilmiş ve senkronize edilmemiş şarkı sözleri sağlayan Musixmatch Şarkı Sözlerini etkinleştirin.",
-    "musixmatchDisclaimerNotice": "Bu özelliği etkinleştirmek ve kullanmak, <button>Musixmatch Şarkı Sözleri Feragatnamesini</button> kabul ettiğiniz anlamına gelir.",
-    "editMusixmatchSettings": "Musixmatch Ayarlarını Düzenle",
-    "enableMusixmatch": "Musixmatch Şarkı Sözlerini Etkinleştir",
-    "musixmatchEnabled": "Musixmatch Şarkı Sözleri Etkinleştirildi",
     "saveLyricsAutomaticallyDescription": "Şarkı Sözleri Sayfasında getirildiğinde şarkı sözlerini otomatik olarak kaydetmek için bir seçenek belirleyin.",
     "saveLyricsAutomaticallyInfo": "Otomatik olarak indirilen şarkılar, ses oynatıcının kafasının karışmasını önlemek için mevcut şarkı bittikten sonra kaydedilecektir.",
     "saveLyricsInLrcFilesDescription": "Meta veri düzenlemeyi destekleyen şarkılar için şarkı sözlerini LRC dosyalarına kaydetmeyi etkinleştirin. Şarkı meta veri düzenlemeyi desteklemiyorsa, Nora şarkı sözlerini bir LRC dosyasına kaydeder.",
@@ -569,8 +564,7 @@
     "avoidSyncedOnUnsyncedLyricsTab": "Senkronize Olmayan Şarkı Sözleri Sekmesine Senkronize Şarkı Sözleri girmekten kaçının.",
     "pendingLyricsSavesAvailable": "Bu şarkıya kaydedilecek bekleyen şarkı sözleri var. Kaydedilecekler ve mevcut şarkı bittikten sonra burada görünecekler.",
     "downloadLyrics": "Şarkı Sözlerini İndir",
-    "downloadSyncedLyrics": "Senkronize Şarkı Sözlerini İndir",
-    "musixmatchNotEnabled": "'Bu özelliği kullanmak için Ayarlar'dan Musixmatch Şarkı Sözlerini etkinleştirmeniz gerekir."
+    "downloadSyncedLyrics": "Senkronize Şarkı Sözlerini İndir"
   },
   "miniPlayer": {
     "alwaysOnTopEnabled": "Her zaman üstte : açık",
@@ -804,25 +798,6 @@
     "description": "Bu işlem, Nora'daki bozuk yerel depolama verilerini temizleyecek ve varsayılan ayarlara geri döndürecektir.",
     "effect": "<p>Bu işleme devam etmek şu verileri etkiler:</p><ul><li> Şu anda çalmakta olan şarkı</li>, ses seviyesi vb. gibi<li> Nora Playback ayarlarındaki Çoğu Tercih Ayarları</li>.<li>Geçerli sıra verileri</li><li> Sanatçıları, ayrı sanatçıları ve kopyaları öne çıkarma gibi öneri verilerini yok</li> sayma<li> Sayfa sıralama verileri</li><li>Ekolayzer verileri</li><li>Şarkı Sözleri Düzenleyici ayarları</li></ul>",
     "restartNotice": "Nora işlemden sonra yeniden başlayacaktır."
-  },
-  "musixmatchDisclaimerPrompt": {
-    "title": "Sorumluluk Reddi - Musixmatch Şarkı Sözleri",
-    "message": "<li> Musixmatch Şarkı Sözleri, bu yazılıma bir değerlendirme özelliği olarak eklenmiştir ve herhangi bir zamanda kaldırılabilir.</li><li>Nora, hiçbir şekilde Musixmatch Lyrics veya herhangi bir iştiraki veya yan kuruluşu ile bağlantılı, yetkili, bakımlı, sponsorlu veya onaylı değildir.</li><li> Bu uygulamanın geliştiricileri, Musixmatch Lyrics tarafından uygulanan telif haklarına uyarak kullanılması amaçlandığından, kullanıcılarının kişisel sorumluluğunu bu özelliği adil bir şekilde kullanmaya çağırır.</li>",
-    "implementationNotice": "Fashni'den uygulama<hyperlink></hyperlink>.",
-    "hyperlinkTitle": "MxLRC Github Deposu",
-    "contactAboutComplaints": "Herhangi bir şikayetiniz varsa, <hyperlink>e - postam aracılığıyla benimle iletişime geçin.</hyperlink>."
-  },
-  "musixmatchSettingsPrompt": {
-    "title": "Musixmatch Ayarları",
-    "message": "<li>Musixmatch, hizmetini düzgün bir şekilde sağlamak için bir kullanıcı jetonu gerektirir.</li><li>Musixmatch, hizmetin aynı token'dan uzun süre kullanılması nedeniyle bazen şarkı sözlerini göstermekte başarısız olabilir.</li><li> Yeni bir Musixmatch tokeni almak için Spicetify <hyperlink>Wiki'deki</hyperlink> kılavuzu takip edin.</li>",
-    "showToken": "Simgeyi Göster",
-    "hideToken": "Simgeyi Gizle",
-    "updateToken": "Belirteci Güncelle",
-    "tokenUpdateSuccess": "Token başarıyla güncellendi.",
-    "tokenUpdateFailed": "Jeton güncellenemedi.",
-    "tokenMissingCharacters": "BELİRTEÇ 54 karakterden oluşan bir dize olmalıdır. ({{count}} karakter daha gereklidir).",
-    "tokenIncorrectCharacters": "BELİRTEÇ yalnızca alfasayısal karakterler içermelidir.",
-    "savedTokenAvailableMessage": "<title>&lt;span /&gt; Kaydedilmiş bir jeton mevcut.</title><p> Kullanıcı tarafından kaydedilen geçerli bir Musixmatch belirteci Nora'da zaten mevcut.</p> <p> Yalnızca hizmet düzgün çalışmıyorsa belirteci değiştirmeniz gerekir.</p>"
   },
   "customizeSelectedMetadataPrompt": {
     "selected": "Seçildi",

@@ -409,7 +409,6 @@ export const userSettings = pgTable(
       .notNull()
       .default(false),
     isMiniPlayerAlwaysOnTop: boolean('is_mini_player_always_on_top').notNull().default(false),
-    isMusixmatchLyricsEnabled: boolean('is_musixmatch_lyrics_enabled').notNull().default(true),
     hideWindowOnClose: boolean('hide_window_on_close').notNull().default(false),
     traySingleClickTogglesWindow: boolean('tray_single_click_toggles_window')
       .notNull()

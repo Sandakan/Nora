@@ -401,11 +401,6 @@
     "syncedLyricsOnly": "Chỉ lời đồng bộ",
     "saveEitherLyrics": "Lời đồng bộ hoặc không đồng bộ",
     "lyrics": "Lời bài hát",
-    "enableMusixmatchLyricsDescription": "Kích hoạt Musixmatch Lyrics để cung cấp lời bài hát đồng bộ và không đồng bộ cho các bài hát của bạn khi bạn xem lời bài hát.",
-    "musixmatchDisclaimerNotice": "Kích hoạt và sử dụng tính năng này có nghĩa là bạn đồng ý và chấp nhận <Button>Miễn trừ trách nhiệm Musixmatch Lyrics</Button>.",
-    "editMusixmatchSettings": "Chỉnh sửa cài đặt Musixmatch",
-    "enableMusixmatch": "Kích hoạt Musixmatch Lyrics",
-    "musixmatchEnabled": "Musixmatch Lyrics đã được kích hoạt",
     "saveLyricsAutomaticallyDescription": "Chọn một tùy chọn để tự động lưu lời bài hát khi nội dung trang lời bài hát được tải.",
     "saveLyricsAutomaticallyInfo": "Lời bài hát được tải về tự động sẽ được lưu sau khi bài hát hiện tại kết thúc để tránh bất kỳ sự hỏng hóc nào xảy ra.",
     "saveLyricsInLrcFilesDescription": "Kích hoạt lưu lời bài hát vào tệp LRC cho các bài hát hỗ trợ chỉnh sửa thông tin. Nora sẽ lưu lời bài hát trong tệp LRC nếu tệp bài hát không hỗ trợ chỉnh sửa thông tin.",
@@ -653,8 +648,7 @@
     "avoidSyncedOnUnsyncedLyricsTab": "Tránh nhập lời đồng bộ vào tab lời không đồng bộ.",
     "pendingLyricsSavesAvailable": "Bài này có lời đang chờ lưu. Lời sẽ được lưu và hiển thị ở đây sau khi bài hát hiện tại phát xong.",
     "downloadLyrics": "Tải lời bài hát",
-    "downloadSyncedLyrics": "Tải lời đồng bộ",
-    "musixmatchNotEnabled": "Bạn phải kích hoạt Musixmatch Lyrics trong phần Cài đặt để dùng tính năng này."
+    "downloadSyncedLyrics": "Tải lời đồng bộ"
   },
 
   "miniPlayer": {
@@ -919,27 +913,6 @@
     "description": "Quá trình này sẽ xoá bất kỳ dữ liệu lưu trữ cục bộ bị hỏng nào trong Nora và đưa nó trở lại cài đặt mặc định.",
     "effect": "<p>Thực hiện hành động này sẽ ảnh hưởng đến các dữ liệu sau: </p><ul><li>Hầu hết các cài đặt trong Nora</li><li>Các cài đặt phát lại như bài hát đang phát, âm lượng, v.v.</li><li>Dữ liệu hàng đợi hiện tại</li><li>Dữ liệu gợi ý bị bỏ qua như nghệ sĩ nổi bật, phân tách nghệ sĩ và nghệ sĩ bị trùng lặp</li><li>Dữ liệu sắp xếp trang</li><li>Dữ liệu Bộ chỉnh âm</li><li>Cài đặt trình soạn thảo lời</li></ul>",
     "restartNotice": "Nora sẽ khởi động lại sau quá trình này."
-  },
-
-  "musixmatchDisclaimerPrompt": {
-    "title": "Tuyên bố miễn trừ trách nhiệm - Musixmatch Lyrics",
-    "message": "<li> Musixmatch Lyrics được thêm vào như một tính năng thử nghiệm cho phần mềm này và có thể bị xoá bất kỳ lúc nào.</li><li>Nora không có mối liên kết, được ủy quyền, duy trì, tài trợ hoặc được tài trợ bởi Musixmatch hoặc bất kỳ công ty liên kết hoặc chi nhánh nào của họ.</li><li>Người quản lý và đóng góp của ứng dụng này kêu gọi người dùng có trách nhiệm cá nhân trong việc sử dụng tính năng này một cách công bằng, vì tính năng này được sử dụng theo mục đích tuân thủ bản quyền do Musixmatch thực hiện.</li>",
-    "implementationNotice": "Implementation from Fashni's <Hyperlink/>.",
-    "hyperlinkTitle": "Kho lưu trữ GitHub của MxLRC",
-    "contactAboutComplaints": "Nếu bạn có bất kỳ khiếu nại nào, bạn có thể liên hệ với tôi qua máy chủ Discord của Nora, hoặc qua <Hyperlink>email</Hyperlink> của tôi."
-  },
-
-  "musixmatchSettingsPrompt": {
-    "title": "Cài đặt Musixmatch",
-    "message": "<li>Musixmatch yêu cầu một user token để cung cấp dịch vụ một cách chuẩn xác.</li><li>Musixmatch đôi khi không thể hiển thị lời bài hát do việc sử dụng dịch vụ từ cùng token trong thời gian dài.</li><li>Làm theo hướng dẫn từ <Hyperlink>Wiki của Spicetify</Hyperlink> để lấy token Musixmatch mới.</li>",
-    "showToken": "Hiển thị token",
-    "hideToken": "Ẩn token",
-    "updateToken": "Cập nhật token",
-    "tokenUpdateSuccess": "Cập nhật token thành công.",
-    "tokenUpdateFailed": "Không thể cập nhật token.",
-    "tokenMissingCharacters": "TOKEN phải là một chuỗi có 54 ký tự. (Cần thêm {{count}} ký tự).",
-    "tokenIncorrectCharacters": "TOKEN chỉ được chứa các ký tự chữ và số.",
-    "savedTokenAvailableMessage": "<Title><span/> Token đã lưu có sẵn.</Title><p> Một token Musixmatch hợp lệ đã được lưu bởi người dùng trong Nora.</p> <p> Bạn chỉ cần thay đổi token nếu dịch vụ không hoạt động đúng.</p>"
   },
 
   "customizeSelectedMetadataPrompt": {

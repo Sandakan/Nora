@@ -413,11 +413,6 @@
     "syncedLyricsOnly": "Paroles synchronisées uniquement",
     "saveEitherLyrics": "Paroles synchronisées ou non",
     "lyrics": "Paroles",
-    "enableMusixmatchLyricsDescription": "Activer Musixmatch pour obtenir des paroles synchronisées et non synchronisées.",
-    "musixmatchDisclaimerNotice": "Activer cette fonctionnalité signifie que vous acceptez les <Button>Conditions de Musixmatch</Button>.",
-    "editMusixmatchSettings": "Modifier les paramètres Musixmatch",
-    "enableMusixmatch": "Activer Musixmatch",
-    "musixmatchEnabled": "Musixmatch est activé",
     "saveLyricsAutomaticallyDescription": "Sélectionnez une option pour sauvegarder automatiquement les paroles.",
     "saveLyricsAutomaticallyInfo": "Les paroles téléchargées automatiquement seront sauvegardées après la fin de la chanson en cours.",
     "saveLyricsInLrcFilesDescription": "Sauvegarder les paroles dans des fichiers LRC pour les chansons qui le permettent.",
@@ -672,8 +667,7 @@
     "avoidSyncedOnUnsyncedLyricsTab": "Évitez de saisir des paroles synchronisées dans l'onglet non synchronisé.",
     "pendingLyricsSavesAvailable": "Des paroles sont en attente de sauvegarde.",
     "downloadLyrics": "Télécharger les paroles",
-    "downloadSyncedLyrics": "Télécharger les paroles synchronisées",
-    "musixmatchNotEnabled": "Vous devez activer Musixmatch dans les paramètres."
+    "downloadSyncedLyrics": "Télécharger les paroles synchronisées"
   },
 
   "miniPlayer": {
@@ -938,27 +932,6 @@
     "description": "Ce processus effacera les données corrompues et restaurera les paramètres par défaut.",
     "effect": "<p>Cette action affectera : </p><ul><li>La plupart des préférences</li><li>Les paramètres de lecture</li><li>La file d'attente</li><li>Les suggestions ignorées</li><li>Les tris de pages</li><li>Les réglages de l'égaliseur</li><li>Les paramètres de l'éditeur</li></ul>",
     "restartNotice": "Nora redémarrera après l'opération."
-  },
-
-  "musixmatchDisclaimerPrompt": {
-    "title": "Avertissement - Musixmatch",
-    "message": "<li> Musixmatch est une fonctionnalité d'évaluation et peut être retirée à tout moment.</li><li>Nora n'est pas affiliée à Musixmatch.</li><li>Les mainteneurs de cette application appellent à une utilisation responsable de cette fonctionnalité.</li>",
-    "implementationNotice": "Implémentation depuis le <Hyperlink/> de Fashni.",
-    "hyperlinkTitle": "Dépôt GitHub MxLRC",
-    "contactAboutComplaints": "Pour toute réclamation, contactez-moi via Discord ou par <Hyperlink>email</Hyperlink>."
-  },
-
-  "musixmatchSettingsPrompt": {
-    "title": "Paramètres Musixmatch",
-    "message": "<li>Musixmatch nécessite un jeton utilisateur.</li><li>L'utilisation prolongée peut parfois causer des échecs d'affichage.</li><li>Suivez le guide du <Hyperlink>Wiki Spicetify</Hyperlink> pour obtenir un nouveau jeton.</li>",
-    "showToken": "Afficher le jeton",
-    "hideToken": "Cacher le jeton",
-    "updateToken": "Mettre à jour",
-    "tokenUpdateSuccess": "Jeton mis à jour.",
-    "tokenUpdateFailed": "Échec de la mise à jour.",
-    "tokenMissingCharacters": "Le jeton doit contenir 54 caractères ({{count}} requis supplémentaires).",
-    "tokenIncorrectCharacters": "Le jeton ne doit contenir que des caractères alphanumériques.",
-    "savedTokenAvailableMessage": "<Title><span/> Un jeton sauvegardé existe.</Title><p> Un jeton Musixmatch valide sauvegardé est déjà disponible dans Nora.</p> <p> Vous n'avez besoin de changer le jeton que si le service ne fonctionne pas correctement.</p>"
   },
 
   "customizeSelectedMetadataPrompt": {

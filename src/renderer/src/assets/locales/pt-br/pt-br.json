@@ -413,11 +413,6 @@
     "syncedLyricsOnly": "Apenas letras sincronizadas",
     "saveEitherLyrics": "Letras sincronizadas ou não sincronizadas",
     "lyrics": "Letras",
-    "enableMusixmatchLyricsDescription": "Ativar letras do Musixmatch, que fornece letras sincronizadas e não sincronizadas para suas músicas sob demanda.",
-    "musixmatchDisclaimerNotice": "Ativar e usar este recurso significa que você concorda e aceita o <Button>Aviso de Isenção do Musixmatch</Button>.",
-    "editMusixmatchSettings": "Editar configurações do Musixmatch",
-    "enableMusixmatch": "Ativar letras do Musixmatch",
-    "musixmatchEnabled": "Letras do Musixmatch estão ativadas",
     "saveLyricsAutomaticallyDescription": "Selecione uma opção para salvar as letras das músicas automaticamente quando buscadas na página de letras.",
     "saveLyricsAutomaticallyInfo": "As letras baixadas automaticamente serão salvas após a música atual terminar para evitar qualquer corrupção.",
     "saveLyricsInLrcFilesDescription": "Ativar salvamento de letras em arquivos LRC para músicas que suportam edição de metadados. O Nora salvará as letras em um arquivo LRC se o arquivo de música não suportar edição de metadados.",
@@ -672,8 +667,7 @@
     "avoidSyncedOnUnsyncedLyricsTab": "Evite inserir letras sincronizadas na aba de letras não sincronizadas.",
     "pendingLyricsSavesAvailable": "Há letras pendentes para serem salvas nesta música. Elas serão salvas e visíveis aqui após a música atual terminar.",
     "downloadLyrics": "Baixar letras",
-    "downloadSyncedLyrics": "Baixar letras sincronizadas",
-    "musixmatchNotEnabled": "Você precisa ativar as letras do Musixmatch nas Configurações para usar este recurso."
+    "downloadSyncedLyrics": "Baixar letras sincronizadas"
   },
 
   "miniPlayer": {
@@ -939,27 +933,6 @@
     "description": "Este processo limpará quaisquer dados corrompidos de armazenamento local no Nora e os reverterá para as configurações padrão.",
     "effect": "<p>Prosseguir com esta ação afetará os seguintes dados: </p><ul><li>A maioria das configurações de preferências no Nora</li><li>Configurações de reprodução, como música atual, volume etc.</li><li>Dados da fila atual</li><li>Dados de sugestões ignoradas, como artistas participantes, artistas separados e duplicatas</li><li>Dados de ordenação de páginas</li><li>Dados do equalizador</li><li>Configurações do editor de letras</li></ul>",
     "restartNotice": "O Nora será reiniciado após o processo."
-  },
-
-  "musixmatchDisclaimerPrompt": {
-    "title": "Aviso de Isenção - Letras do Musixmatch",
-    "message": "<li> As letras do Musixmatch são adicionadas como um recurso de avaliação a este software e podem ser removidas a qualquer momento.</li><li>O Nora não é afiliado, autorizado, mantido, patrocinado ou endossado pelo Musixmatch ou qualquer uma de suas afiliadas ou subsidiárias.</li><li>Os mantenedores deste aplicativo apelam à responsabilidade pessoal de seus usuários para usar este recurso de forma justa, conforme pretendido, obedecendo aos direitos autorais implementados pelo Musixmatch.</li>",
-    "implementationNotice": "Implementação do repositório Github de Fashni's <Hyperlink/>.",
-    "hyperlinkTitle": "Repositório Github MxLRC",
-    "contactAboutComplaints": "Se você tiver alguma reclamação, pode entrar em contato comigo através do servidor Discord do Nora, ou através do meu <Hyperlink>e-mail</Hyperlink>."
-  },
-
-  "musixmatchSettingsPrompt": {
-    "title": "Configurações do Musixmatch",
-    "message": "<li>O Musixmatch requer um token de usuário para fornecer seu serviço adequadamente.</li><li>O Musixmatch pode às vezes falhar ao mostrar letras devido ao uso prolongado do serviço com o mesmo token.</li><li>Siga o guia da <Hyperlink>Wiki do Spicetify</Hyperlink> para obter um novo token Musixmatch.</li>",
-    "showToken": "Mostrar token",
-    "hideToken": "Ocultar token",
-    "updateToken": "Atualizar token",
-    "tokenUpdateSuccess": "Token atualizado com sucesso.",
-    "tokenUpdateFailed": "Falha ao atualizar o token.",
-    "tokenMissingCharacters": "O TOKEN deve ser uma string com 54 caracteres. ({{count}} caracteres adicionais necessários).",
-    "tokenIncorrectCharacters": "O TOKEN deve conter apenas caracteres alfanuméricos.",
-    "savedTokenAvailableMessage": "<Title><span/> Um token salvo disponível.</Title><p> Um token Musixmatch válido salvo pelo usuário já está disponível no Nora.</p> <p> Você só precisa alterar o token se o serviço não estiver funcionando corretamente.</p>"
   },
 
   "customizeSelectedMetadataPrompt": {
