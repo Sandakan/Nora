@@ -9,11 +9,11 @@
 Built with Electron, React, Rust (`audio-engine`), and PGlite • Inspired by [Oto Music](https://play.google.com/store/apps/details?id=com.piyush.music&gl=us)
 
 ![GitHub all releases](https://img.shields.io/github/downloads/Sandakan/Nora/total?label=all%20time%20downloads&style=for-the-badge)
-![GitHub release (latest by date)](https://img.shields.io/github/downloads/Sandakan/Nora/v3.1.0-stable/total?style=for-the-badge)
+![GitHub release (latest by date)](https://img.shields.io/github/downloads/Sandakan/Nora/latest/total?style=for-the-badge)
 ![GitHub package.json version](https://img.shields.io/github/package-json/v/Sandakan/Nora?color=blue&label=latest%20version&style=for-the-badge)
 
 [![GitHub license](https://img.shields.io/github/license/Sandakan/Nora?style=for-the-badge)](https://github.com/Sandakan/Nora/blob/master/LICENSE)
-[![GitHub issues](https://img.shields.io/github/issues/Sandakan/Oto-Music-for-Desktop?style=for-the-badge)](https://github.com/Sandakan/Nora/issues)
+[![GitHub issues](https://img.shields.io/github/issues/Sandakan/Nora?style=for-the-badge)](https://github.com/Sandakan/Nora/issues)
 ![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/Sandakan/Nora/build.yml?branch=master&style=for-the-badge)
 
 [![Crowdin](https://badges.crowdin.net/nora/localized.svg)](https://crowdin.com/project/nora)
@@ -34,28 +34,30 @@ Nora reimagines desktop music playback with thoughtful design and powerful featu
 
 **Library Management**
 
-- ✅ Organize songs, artists, albums, and playlists with ease
+- ✅ Organize songs, artists, albums, folders, and playlists with ease
+- ✅ Fast startup folder scanning, live directory watching, and PGlite-backed storage
 - ✅ Advanced search with smart song filters
-- ✅ Edit song metadata easily and conveniently[^3]
+- ✅ Edit song metadata and album art easily and conveniently[^3]
 
 **Listening Experience**
 
-- ✅ High-fidelity native Rust audio engine with gapless playback and hardware device switching
-- ✅ 10-band parametric equalizer and pitch-preserving playback speed control (0.25x–4.0x)
+- ✅ High-fidelity native Rust audio engine (`audio-engine`) with smooth volume ramping, gapless playback, and hardware device switching
+- ✅ 10-band parametric equalizer with preset management and pitch-preserving playback speed control (0.25x–4.0x)
 - ✅ Sing along with synced and word-level karaoke lyrics[^1] + built-in lyrics editor
 - ✅ Last.FM scrobbling (with offline retry queue) and Discord Rich Presence
-- ✅ Mini-player mode and OS media controls integration
+- ✅ Mini-player mode, system tray / hide-on-close support, and OS media controls integration
 
-**Personalization**
+**Personalization & Updates**
 
 - ✅ Keep favorite songs and artists close to you
 - ✅ Read your favorite artist's biography
 - ✅ Create playlists that meet your needs
 - ✅ Personalized music recommendations, song radio, and Smart Auto-Play[^2]
+- ✅ Built-in background update checker with in-app notifications and changelog viewer
 
 **Customization**
 
-- ✅ Switch between Light and Dark themes, plus dynamic artwork-based themes
+- ✅ Switch between Light and Dark themes, plus dynamic artwork-based themes and configurable UI zoom
 
 ![Latest Version Artwork](/resources/other/release%20artworks/whats-new-v3.1.0-stable.webp)
 
@@ -64,6 +66,13 @@ Check out the [changelog](/CHANGELOG.md) to see what's new in the latest release
 ## 📥 Download
 
 Go to the **[Releases page](https://github.com/Sandakan/Nora/releases) > Assets > Choose your platform** or [download the latest version directly](https://github.com/Sandakan/Nora/releases/latest).
+
+> [!NOTE]
+> **macOS Unsigned Builds:** Nora's macOS builds are currently not notarized with an Apple Developer certificate. Gatekeeper may block the app or show _"Nora is damaged and can't be opened"_ after moving it to `/Applications`. Remove the quarantine extended attribute before launching:
+>
+> ```bash
+> xattr -cr /Applications/Nora.app
+> ```
 
 ## 📸 Gallery
 
@@ -105,6 +114,13 @@ Go to the **[Releases page](https://github.com/Sandakan/Nora/releases) > Assets 
 </div>
 
 ## 🛠 Build From Source
+
+### Prerequisites
+
+- **Node.js** (LTS recommended) and **npm**
+- **Rust toolchain** (`rustup` / `cargo`) to compile the native `audio-engine`
+
+### Steps
 
 Clone the repository
 

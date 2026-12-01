@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0-alpha.7] - 2026-11-30
 
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
 ### Added
 
 - Added a **Check for updates** (and **Restart & Install** when ready) button in About Settings and live download progress notifications.

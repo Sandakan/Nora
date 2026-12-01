@@ -186,4 +186,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     expect(changelog.versions[0].version).toBe('4.0.0-alpha.6');
     expect(changelog.latestVersion.version).toBe('4.0.0-alpha.6');
   });
+
+  it('should ignore HTML comments such as release-flags directives inside version sections', () => {
+    const markdown = `## [4.0.0-alpha.7] - 2026-11-30
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Added
+- Check for updates button.
+
+<!-- some inline comment -->
+
+### Fixed
+- Notification button clicks.
+`;
+    const changelog = parseChangelog(markdown);
+    expect(changelog.versions).toHaveLength(1);
+    expect(changelog.latestVersion.importantNotes).toBeUndefined();
+    expect(changelog.versions[0].notes.new).toEqual([{ note: 'Check for updates button.' }]);
+    expect(changelog.versions[0].notes.fixed).toEqual([{ note: 'Notification button clicks.' }]);
+  });
 });

@@ -51,7 +51,25 @@ Locate the top version header (below the introduction block and the tip note). I
 - Fixed an issue where the sidebar icons were misaligned.
 ```
 
-### Step 3: Add Comparison Link at the Bottom
+### Step 3: Optional GitHub Release Flags
+
+If the release needs special GitHub Release callouts (for example, a database reset warning or Linux untested notice), add an HTML comment directly below the version header (it is ignored in-app and stripped by CI):
+
+```markdown
+<!-- release-flags: db-reset, incomplete-major, linux-untested -->
+```
+
+Supported flags:
+
+- `prerelease`: Auto-enabled for `-alpha`, `-beta`, and `-rc` tags.
+- `db-reset`: Enables the database upgrade/data-folder reset caution block.
+- `incomplete-major`: Enables the incomplete major-version notice block.
+- `linux-untested`: Enables the Windows/macOS-tested Linux warning block.
+- `macos-signed`: Disables the default `xattr -cr /Applications/Nora.app` unsigned-build note.
+
+Disabled blocks are still included in the draft GitHub release body inside `<!-- ... -->` comments so they can be uncommented before publishing.
+
+### Step 4: Add Comparison Link at the Bottom
 
 Go to the bottom of `CHANGELOG.md` and add the comparison link in alphabetical/version order:
 
