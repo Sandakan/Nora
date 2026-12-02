@@ -60,13 +60,13 @@ function loginRPC() {
  *   activity
  */
 function setDiscordRPC(data: DiscordActivity | null) {
-  if (!discord?.user) return;
-
   const activity: SetActivity = data
     ? { ...data, instance: true, type: LISTENING_ACTIVITY_TYPE }
     : { ...defaultActivity };
 
   lastActivity = activity;
+
+  if (!discord?.user) return;
 
   logger.debug(JSON.stringify(activity));
   discord.user.setActivity(activity).catch((error: unknown) => {
