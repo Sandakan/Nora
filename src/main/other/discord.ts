@@ -1,5 +1,7 @@
 import { Client, type SetActivity } from '@xhayper/discord-rpc';
 
+import { getUserSettings } from '@main/db/queries/settings';
+
 import logger from '../logger';
 
 // Discord activity type 2 renders as "Listening to Nora".
@@ -31,10 +33,15 @@ function Initialize() {
   if (!DISCORD_CLIENT_ID) throw new Error('Discord Client ID not found.');
 
   discord = new Client({ clientId: DISCORD_CLIENT_ID, transport: { type: 'ipc' } });
-  discord.on('ready', () => {
-    discord?.user?.setActivity(lastActivity ?? defaultActivity).catch((error: unknown) => {
+  discord.on('ready', async () => {
+    try {
+      const userSettings = await getUserSettings();
+      if (!userSettings?.enableDiscordRPC) return;
+
+      await discord?.user?.setActivity(lastActivity ?? defaultActivity);
+    } catch (error) {
       logger.error('Failed to set initial activity on ready', { error });
-    });
+    }
   });
   discord.on('disconnected', () => {
     setTimeout(() => loginRPC(), 1000).unref();
