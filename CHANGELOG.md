@@ -10,10 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0-alpha.9] - 2026-12-03
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Added
+
+- Enhanced the playlists page with a special playlists header and updated localization.
+
 ### Changed
 
 - Rewired Similar Tracks on the Song Info page to use Nora's local acoustic and genre/artist similarity engine.
 - Rebalanced the recommendation engine to use local acoustic vectors, local library genres, and novelty scoring.
+- Refactored empty state handling across multiple components with clearer icons.
+
+### Fixed
+
+- Corrected `artifactName` format in `electron-builder` configuration.
 
 ### Removed
 
@@ -1114,7 +1127,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a lyrics pane which shows lyrics according to the current song.
 - Instant identification of newly added songs.
 
-[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.8...HEAD
+[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.9...HEAD
+[4.0.0-alpha.9]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.8...v4.0.0-alpha.9
 [4.0.0-alpha.8]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.7...v4.0.0-alpha.8
 [4.0.0-alpha.7]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.6...v4.0.0-alpha.7
 [4.0.0-alpha.6]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.5...v4.0.0-alpha.6
