@@ -349,7 +349,9 @@
     "clearSongHistoryConfirm": "Effacer l'historique",
     "clearSongHistoryConfirmNotice": "Voulez-vous vraiment effacer votre historique d'écoute ? Cette action est irréversible.",
     "clearSongHistorySuccess": "Votre historique d'écoute a été effacé.",
-    "empty": "Aucune liste de lecture créée.",
+    "empty": "Aucune liste de lecture utilisateur créée.",
+    "userPlaylistWithCount_one": "{{count}} liste de lecture utilisateur",
+    "userPlaylistWithCount_other": "{{count}} listes de lecture utilisateur",
 
     "favorites": "Favoris",
     "history": "Historique"

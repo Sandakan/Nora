@@ -340,7 +340,10 @@
     "createdOn": "Được tạo vào {{val, datetime}}",
     "clearSongHistoryConfirm": "Xoá lịch sử bài hát",
     "clearSongHistoryConfirmNotice": "Bạn có chắc chắn muốn xoá lịch sử bài hát của bạn không? Hành động này không thể hoàn tác.",
-    "clearSongHistorySuccess": "Đã xoá thành công lịch sử bài hát của bạn."
+    "clearSongHistorySuccess": "Đã xoá thành công lịch sử bài hát của bạn.",
+    "empty": "Chưa có danh sách phát người dùng nào được tạo.",
+    "userPlaylistWithCount_one": "{{count}} danh sách phát người dùng",
+    "userPlaylistWithCount_other": "{{count}} danh sách phát người dùng"
   },
 
   "albumsPage": {

@@ -1,9 +1,9 @@
+import { SpecialPlaylists } from '@common/playlists.enum';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
 import EmptyState from '@renderer/components/EmptyState';
-import Img from '@renderer/components/Img';
+import SpecialPlaylistCard from '@renderer/components/HomePage/SpecialPlaylistCard';
 import MainContainer from '@renderer/components/MainContainer';
-import NavLink from '@renderer/components/NavLink';
 import { Playlist } from '@renderer/components/PlaylistsPage/Playlist';
 import { playlistSortOptions } from '@renderer/components/PlaylistsPage/PlaylistOptions';
 import SecondaryContainer from '@renderer/components/SecondaryContainer';
@@ -31,6 +31,25 @@ const NewPlaylistPrompt = lazy(
 
 const MIN_ITEM_WIDTH = 175;
 const MIN_ITEM_HEIGHT = 220;
+
+const SpecialPlaylistsHeader = () => (
+  <SecondaryContainer className="appear-from-bottom h-fit max-h-full w-full pb-4">
+    <div className="flex gap-4">
+      <SpecialPlaylistCard
+        playlistId={SpecialPlaylists.Favorites}
+        label="Favorites"
+        to="/main-player/playlists/favorites"
+        artworkPath={favoritesPlaylistCoverImage}
+      />
+      <SpecialPlaylistCard
+        playlistId={SpecialPlaylists.History}
+        label="History"
+        to="/main-player/playlists/history"
+        artworkPath={historyPlaylistCoverImage}
+      />
+    </div>
+  </SecondaryContainer>
+);
 
 export default function PlaylistsPage() {
   const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
@@ -123,7 +142,7 @@ export default function PlaylistsPage() {
                 </div>
               ) : (
                 <span className="no-of-artists">
-                  {t('common.playlistWithCount', { count: playlists.length })}
+                  {t('playlistsPage.userPlaylistWithCount', { count: playlists.length })}
                 </span>
               )}
             </div>
@@ -175,36 +194,11 @@ export default function PlaylistsPage() {
           </div>
         </div>
 
-        {playlists.length > 0 && (
+        {playlists.length > 0 ? (
           <div className="playlists-container appear-from-bottom flex h-full flex-wrap delay-100">
             <VirtualizedGrid
               components={{
-                Header: () => (
-                  <SecondaryContainer className="appear-from-bottom h-fit max-h-full w-full pb-4">
-                    <div className="flex gap-4">
-                      <NavLink
-                        to="/main-player/playlists/favorites"
-                        className="bg-background-color-2/70 hover:bg-background-color-2! dark:bg-dark-background-color-2/70 dark:hover:bg-dark-background-color-2! text-font-color dark:text-dark-font-color flex h-24 min-w-60 items-center gap-4 rounded-xl px-4 py-4"
-                      >
-                        <Img
-                          src={favoritesPlaylistCoverImage}
-                          className="aspect-square h-full w-auto rounded-lg"
-                        />
-                        <span className="text-xl">Favorites</span>
-                      </NavLink>
-                      <NavLink
-                        to="/main-player/playlists/history"
-                        className="bg-background-color-2/70 hover:bg-background-color-2! dark:bg-dark-background-color-2/70 dark:hover:bg-dark-background-color-2! text-font-color dark:text-dark-font-color flex h-24 min-w-60 items-center gap-4 rounded-xl px-4 py-4"
-                      >
-                        <Img
-                          src={historyPlaylistCoverImage}
-                          className="aspect-square h-full w-auto rounded-lg"
-                        />
-                        <span className="text-xl">History</span>
-                      </NavLink>
-                    </div>
-                  </SecondaryContainer>
-                )
+                Header: SpecialPlaylistsHeader
               }}
               data={playlists}
               fixedItemWidth={MIN_ITEM_WIDTH}
@@ -220,13 +214,15 @@ export default function PlaylistsPage() {
               }}
             />
           </div>
-        )}
-        {playlists.length === 0 && (
-          <EmptyState
-            iconName="playlist_remove"
-            title={t('playlistsPage.empty')}
-            className="no-playlists-container my-[10%]"
-          />
+        ) : (
+          <div className="flex h-full flex-col">
+            <SpecialPlaylistsHeader />
+            <EmptyState
+              iconName="playlist_remove"
+              title={t('playlistsPage.empty')}
+              className="no-playlists-container h-auto flex-1"
+            />
+          </div>
         )}
       </>
     </MainContainer>

@@ -344,7 +344,9 @@
     "clearSongHistoryConfirm": "Wyczyść historię odtwarzania",
     "clearSongHistoryConfirmNotice": "Czy na pewno chcesz wyczyścić swoją historię odtwarzania? Tej operacji nie można cofnąć.",
     "clearSongHistorySuccess": "Historia odtwarzania została wyczyszczona pomyślnie.",
-    "empty": "Nie utworzono jeszcze żadnych playlist.",
+    "empty": "Nie utworzono jeszcze żadnych playlist użytkownika.",
+    "userPlaylistWithCount_one": "{{count}} playlista użytkownika",
+    "userPlaylistWithCount_other": "{{count}} playlist użytkownika",
 
     "favorites": "Ulubione",
     "history": "Historia"

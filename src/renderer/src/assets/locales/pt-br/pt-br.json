@@ -349,7 +349,9 @@
     "clearSongHistoryConfirm": "Limpar histórico de músicas",
     "clearSongHistoryConfirmNotice": "Tem certeza de que deseja limpar seu histórico de músicas? Esta ação não pode ser desfeita.",
     "clearSongHistorySuccess": "Seu histórico de músicas foi limpo com sucesso.",
-    "empty": "Nenhuma playlist criada ainda.",
+    "empty": "Nenhuma playlist de usuário criada ainda.",
+    "userPlaylistWithCount_one": "{{count}} playlist de usuário",
+    "userPlaylistWithCount_other": "{{count}} playlists de usuário",
 
     "favorites": "Favoritos",
     "history": "Histórico"

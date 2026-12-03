@@ -340,7 +340,10 @@
     "createdOn": "{{val, datetime}}ত সৃষ্টি কৰা হৈছে",
     "clearSongHistoryConfirm": "গীতৰ ইতিহাস পৰিষ্কাৰ কৰক",
     "clearSongHistoryConfirmNotice": "আপুনি নিশ্চিতনে যে আপুনি আপোনাৰ গীতৰ ইতিহাস পৰিষ্কাৰ কৰিব বিচাৰে? এই কাৰ্যটো ওলোটাব নোৱাৰি।",
-    "clearSongHistorySuccess": "আপোনাৰ গীতৰ ইতিহাস সফলতাৰে পৰিষ্কাৰ কৰা হৈছে।"
+    "clearSongHistorySuccess": "আপোনাৰ গীতৰ ইতিহাস সফলতাৰে পৰিষ্কাৰ কৰা হৈছে।",
+    "empty": "এতিয়ালৈকে কোনো ব্যৱহাৰকাৰী প্লেলিষ্ট সৃষ্টি কৰা হোৱা নাই।",
+    "userPlaylistWithCount_one": "{{count}} টা ব্যৱহাৰকাৰী প্লেলিষ্ট",
+    "userPlaylistWithCount_other": "{{count}} টা ব্যৱহাৰকাৰী প্লেলিষ্ট"
   },
 
   "albumsPage": {

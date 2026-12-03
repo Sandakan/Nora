@@ -303,7 +303,10 @@
     "createdOn": "{{val, datetime}} tarihinde oluşturuldu",
     "clearSongHistoryConfirm": "Şarkı Geçmişini temizlemek için eylemi onaylayın",
     "clearSongHistoryConfirmNotice": "Bu eyleme devam etmeye karar verirseniz, daha önce ne dinlediğinizi göremezsiniz.",
-    "clearSongHistorySuccess": "Şarkı geçmişi başarıyla temizlendi."
+    "clearSongHistorySuccess": "Şarkı geçmişi başarıyla temizlendi.",
+    "empty": "Henüz kullanıcı oynatma listesi oluşturulmadı.",
+    "userPlaylistWithCount_one": "{{count}} kullanıcı oynatma listesi",
+    "userPlaylistWithCount_other": "{{count}} kullanıcı oynatma listesi"
   },
   "albumsPage": {
     "empty": "Tavşan bile bulamıyor. Bunu nasıl yapabiliriz ?"

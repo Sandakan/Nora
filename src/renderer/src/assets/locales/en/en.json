@@ -361,7 +361,9 @@
     "clearSongHistoryConfirm": "Clear song history",
     "clearSongHistoryConfirmNotice": "Are you sure you want to clear your song history? This action cannot be undone.",
     "clearSongHistorySuccess": "Your song history has been cleared successfully.",
-    "empty": "No playlists created yet.",
+    "empty": "No user playlists created yet.",
+    "userPlaylistWithCount_one": "{{count}} user playlist",
+    "userPlaylistWithCount_other": "{{count}} user playlists",
 
     "favorites": "Favorites",
     "history": "History"
