@@ -44,7 +44,7 @@ const NoSearchResultsContainer = (props: Props) => {
           <EmptyState
             iconName="search_off"
             title={t('searchPage.noResults')}
-            className="no-search-results-container active appear-from-bottom relative mt-16 h-auto"
+            className="no-search-results-container active appear-from-bottom relative h-full!"
           >
             <div className="recent-search-results-container mt-2 flex flex-wrap items-center justify-center px-[15%]">
               {availableSearchResultComponents}

@@ -57,7 +57,7 @@ const SearchStartPlaceholder = (props: Props) => {
     <>
       {searchInput.trim() === '' && (
         <EmptyState
-          iconName="search"
+          iconName="category_search"
           title={t('searchPage.searchForAnythingInLibrary')}
           className="search-start-placeholder active appear-from-bottom relative h-full!"
         >
