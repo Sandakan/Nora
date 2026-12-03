@@ -1,4 +1,3 @@
-import NoArtistImage from '@assets/images/svg/Sun_Monochromatic.svg';
 import { Artist } from '@renderer/components/ArtistPage/Artist';
 import {
   artistFilterOptions,
@@ -6,7 +5,7 @@ import {
 } from '@renderer/components/ArtistPage/ArtistOptions';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
@@ -150,10 +149,11 @@ export function ArtistsPage() {
           )}
         </div>
         {artistsData && artistsData.length === 0 && (
-          <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-            <Img src={NoArtistImage} alt="Sun in a desert" className="mb-8 w-60" />
-            <div>{t('artistsPage.empty')}</div>
-          </div>
+          <EmptyState
+            iconName="artist"
+            title={t('artistsPage.empty')}
+            className="no-songs-container my-[10%]"
+          />
         )}
       </>
     </MainContainer>

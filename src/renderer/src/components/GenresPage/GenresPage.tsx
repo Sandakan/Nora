@@ -1,9 +1,8 @@
-import NoSongsImage from '@assets/images/svg/Summer landscape_Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
+import EmptyState from '@renderer/components/EmptyState';
 import Genre from '@renderer/components/GenresPage/Genre';
 import { genreSortOptions } from '@renderer/components/GenresPage/genreOptions';
-import Img from '@renderer/components/Img';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
@@ -134,10 +133,11 @@ export function GenresPage() {
           )}
         </div>
         {genresData === null && (
-          <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-            <Img src={NoSongsImage} alt="No songs available." className="mb-8 w-60" />
-            <span>{t('genresPage.empty')}</span>
-          </div>
+          <EmptyState
+            iconName="genres"
+            title={t('genresPage.empty')}
+            className="no-songs-container my-[10%]"
+          />
         )}
       </>
     </MainContainer>

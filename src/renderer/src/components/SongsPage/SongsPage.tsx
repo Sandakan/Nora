@@ -1,7 +1,6 @@
-import NoSongsImage from '@assets/images/svg/Empty Inbox _Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
 import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPage/SongOptions';
@@ -297,9 +296,11 @@ export function SongsPage() {
         )}
       </div>
       {songData === null && (
-        <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[8%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-          <Img src={NoSongsImage} alt="" className="mb-8 w-60" />
-          <span>{t('songsPage.empty')}</span>
+        <EmptyState
+          iconName="music_off"
+          title={t('songsPage.empty')}
+          className="no-songs-container my-[8%]"
+        >
           <div className="flex items-center justify-between">
             <Button
               label={t('foldersPage.addFolder')}
@@ -315,7 +316,7 @@ export function SongsPage() {
               clickHandler={importAppData}
             />
           </div>
-        </div>
+        </EmptyState>
       )}
     </MainContainer>
   );

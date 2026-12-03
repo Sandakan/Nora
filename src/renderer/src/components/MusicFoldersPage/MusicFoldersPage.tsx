@@ -1,7 +1,6 @@
-import NoFoldersImage from '@assets/images/svg/Empty Inbox _Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import Folder from '@renderer/components/MusicFoldersPage/Folder';
 import { folderDropdownOptions } from '@renderer/components/MusicFoldersPage/folderOptions';
@@ -209,11 +208,12 @@ export default function MusicFoldersPage() {
         </div>
 
         {musicFolders.length === 0 && (
-          <div className="no-folders-container text-font-color-black dark:text-font-color-white flex h-full flex-col items-center justify-center text-lg">
-            <Img src={NoFoldersImage} className="w-60" />
-            <br />
-            <p> {t('foldersPage.empty')}</p>
-
+          <EmptyState
+            iconName="folder_off"
+            title={t('foldersPage.empty')}
+            className="no-folders-container text-lg"
+            titleClassName="text-lg"
+          >
             <div className="flex items-center justify-between">
               <Button
                 label={t('foldersPage.addFolder')}
@@ -230,7 +230,7 @@ export default function MusicFoldersPage() {
                 clickHandler={importAppData}
               />
             </div>
-          </div>
+          </EmptyState>
         )}
       </>
     </MainContainer>

@@ -1,17 +1,17 @@
+import type { MaterialSymbol } from 'material-symbols';
 import { useMemo } from 'react';
 
 import Button, { type ButtonProps } from '../Button';
+import EmptyState from '../EmptyState';
 
 interface NoLyricsProp {
   title: string;
   description: string;
-  iconName: string;
+  iconName: MaterialSymbol;
   buttons?: ButtonProps[];
 }
 
-const NoLyrics = (props: NoLyricsProp) => {
-  const { title, iconName, description, buttons = [] } = props;
-
+const NoLyrics = ({ title, iconName, description, buttons = [] }: NoLyricsProp) => {
   const buttonComponents = useMemo(() => {
     return buttons.map((button, i) => {
       return <Button key={i} {...button} />;
@@ -19,20 +19,19 @@ const NoLyrics = (props: NoLyricsProp) => {
   }, [buttons]);
 
   return (
-    <div className="no-lyrics-container text-font-color-black/75 dark:text-font-color-white/60 flex h-full flex-col items-center justify-center text-center">
-      <span className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight mb-4 text-6xl">
-        {iconName}
-      </span>
-      <p className="text-font-color-highlight dark:text-dark-font-color-highlight mb-2 text-2xl font-medium">
-        {title}
-      </p>
-      <p className="text-sm">{description}</p>
+    <EmptyState
+      iconName={iconName}
+      title={title}
+      description={description}
+      className="no-lyrics-container text-font-color-black/75 dark:text-font-color-white/60"
+      titleClassName="text-font-color-highlight dark:text-dark-font-color-highlight text-2xl font-medium"
+    >
       {buttons.length > 0 && (
         <div className="buttons-container mt-4 flex items-center justify-center">
           {buttonComponents}
         </div>
       )}
-    </div>
+    </EmptyState>
   );
 };
 

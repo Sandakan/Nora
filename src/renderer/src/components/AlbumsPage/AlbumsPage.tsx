@@ -1,9 +1,8 @@
-import NoAlbumsImage from '@assets/images/svg/Easter bunny_Monochromatic.svg';
 import { Album } from '@renderer/components/AlbumsPage/Album';
 import { albumSortOptions } from '@renderer/components/AlbumsPage/AlbumOptions';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
@@ -135,10 +134,11 @@ export function AlbumsPage() {
           )}
         </div>
         {albumsData && albumsData.length === 0 && (
-          <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-            <Img src={NoAlbumsImage} alt="No songs available." className="mb-8 w-60" />
-            <div>{t('albumsPage.empty')}</div>
-          </div>
+          <EmptyState
+            iconName="album"
+            title={t('albumsPage.empty')}
+            className="no-songs-container my-[10%]"
+          />
         )}
       </>
     </MainContainer>

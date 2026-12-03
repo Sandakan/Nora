@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import NoResultsImage from '../../assets/images/svg/Sad face_Monochromatic.svg';
-import Img from '../Img';
+import EmptyState from '../EmptyState';
 import RecentSearchResult from './RecentSearchResult';
 
 type Props = {
@@ -42,28 +41,15 @@ const NoSearchResultsContainer = (props: Props) => {
         playlists.length === 0 &&
         genres.length === 0 &&
         searchInput.trim() !== '' && (
-          <div className="no-search-results-container active appear-from-bottom relative mt-16 flex w-full flex-col items-center justify-center text-center">
-            <Img
-              src={NoResultsImage}
-              className={
-                songs.length === 0 &&
-                artists.length === 0 &&
-                albums.length === 0 &&
-                playlists.length === 0 &&
-                genres.length === 0 &&
-                searchInput !== ''
-                  ? 'mb-4 w-60 max-w-full'
-                  : ''
-              }
-              alt="Flying kite"
-            />
-            <div className="description text-font-color-black dark:text-font-color-white text-xl">
-              {t('searchPage.noResults')}
-            </div>
+          <EmptyState
+            iconName="search_off"
+            title={t('searchPage.noResults')}
+            className="no-search-results-container active appear-from-bottom relative mt-16 h-auto"
+          >
             <div className="recent-search-results-container mt-2 flex flex-wrap items-center justify-center px-[15%]">
               {availableSearchResultComponents}
             </div>
-          </div>
+          </EmptyState>
         )}
     </>
   );

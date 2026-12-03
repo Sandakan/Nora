@@ -1,6 +1,6 @@
 import { Draggable, Droppable, DragDropContext, type DropResult } from '@hello-pangea/dnd';
-import NoSongsImage from '@renderer/assets/images/svg/Sun_Monochromatic.svg';
 import Button from '@renderer/components/Button';
+import EmptyState from '@renderer/components/EmptyState';
 import Img from '@renderer/components/Img';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
@@ -373,9 +373,12 @@ export default function QueuePage() {
             )}
           </div>
           {currentQueue.length === 0 && (
-            <div className="no-songs-container flex h-full w-full flex-col items-center justify-center text-center text-2xl text-[#ccc]">
-              <Img src={NoSongsImage} className="mb-8 w-60" alt="" /> {t('currentQueuePage.empty')}
-            </div>
+            <EmptyState
+              iconName="queue_music"
+              title={t('currentQueuePage.empty')}
+              className="no-songs-container text-2xl text-[#ccc]"
+              titleClassName="text-2xl"
+            />
           )}
         </>
       )}
