@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Rewired Similar Tracks on the Song Info page to use Nora's local acoustic and genre/artist similarity engine.
+- Rebalanced the recommendation engine to use local acoustic vectors, local library genres, and novelty scoring.
+
+### Removed
+
+- Completely removed all Last.fm integration (scrobbling, Now Playing, favorites sync, auth, artist/album/track info, recommendation enrichment, database tables/columns, and UI references) due to Last.fm requiring a paid Pro subscription for API keys starting December 1.
+
 ## [4.0.0-alpha.8] - 2026-12-01
 
 <!-- release-flags: prerelease, incomplete-major, linux-untested -->

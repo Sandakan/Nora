@@ -391,23 +391,6 @@
     "second_other": "secondes",
 
     "accounts": "Comptes",
-    "integrateLastFm": "Intégrer Last.fm à Nora.",
-    "lastFmLogo": "Logo LastFM",
-    "lastFmConnected": "LastFM connecté",
-    "lastFmNotConnected": "LastFM non connecté",
-    "loggedInAs": "Connecté en tant que",
-    "lastFmDescription1": "Connectez-vous à Last.fm pour activer le Scrobbling.",
-    "lastFmDescription2": "Le Scrobbling envoie des informations sur la musique que vous écoutez.",
-    "lastFmDescription3": "Chaque fois que vous écoutez une chanson, Last.fm l'enregistre et l'ajoute à votre compte.",
-    "lastFmDescription4": "Cette fonctionnalité nécessite une connexion internet.",
-    "authenticateAgain": "S'authentifier à nouveau",
-    "loginInBrowser": "Connexion via navigateur",
-    "scrobblingDescription": "Activer le Scrobbling Last.fm pour envoyer des données d'écoute.",
-    "enableScrobbling": "Activer le Scrobbling Last.fm",
-    "sendFavoritesToLastFmDescription": "Envoyer les favoris à Last.fm lorsque vous aimez/n'aimez pas.",
-    "sendFavoritesToLastFm": "Envoyer les favoris",
-    "sendNowPlayingToLastFmDescription": "Envoyer automatiquement la chanson en cours à Last.fm.",
-    "sendNowPlayingToLastFm": "Envoyer la chanson en cours",
     "enableDiscordRpcDescription": "Intégrer Discord Rich Presence à Nora",
     "enableDiscordRpc": "Activer Discord Rich Presence",
 
@@ -538,10 +521,7 @@
     "likeArtist": "Aimer {{name}}",
     "dislikeArtist": "Ne pas aimer {{name}}",
     "appearsInAlbums": "Apparaît dans les albums",
-    "appearsInSongs": "Apparaît dans les chansons",
-    "similarArtistsInLibrary": "Artistes similaires dans la bibliothèque",
-    "otherSimilarArtists": "Autres artistes similaires",
-    "viewInLastFm": "Voir `{{name}}` sur Last.fm"
+    "appearsInSongs": "Apparaît dans les chansons"
   },
 
   "albumInfoPage": {
@@ -1000,13 +980,6 @@
     "modificationNotice": "L'ajout d'artistes invités mettra à jour la chanson dans la bibliothèque et ses métadonnées."
   },
 
-  "biography": {
-    "readMore": "Lire la suite...",
-    "readMoreInLastFm": "Lire la suite sur LastFM",
-    "aboutName": "À propos de <span/>",
-    "goToTagInLastFm": "Voir le tag {{name}} sur LastFM"
-  },
-
   "notifications": {
     "clearAll": "Tout effacer",
     "playingNext": "`{{title}}` sera jouée ensuite.",
@@ -1035,7 +1008,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "Métadonnées de `{{title}}` sauvegardées.",
     "METADATA_UPDATE_FAILED": "Échec de la mise à jour. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "Impossible de sauvegarder les paroles car le format ({{ext}}) n'est pas supporté.",
-    "LASTFM_LOGIN_SUCCESS": "Connexion à LastFM réussie.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{value}} chansons analysées sur {{total}}.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Génération des palettes pour {{value}} chansons sur {{total}}.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "Génération des palettes pour {{value}} genres sur {{total}}.",

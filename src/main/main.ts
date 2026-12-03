@@ -27,7 +27,6 @@ import sharp from 'sharp';
 import { version, appPreferences } from '../../package.json';
 import noraAppIcon from '../../resources/logo_light_mode.png?asset';
 import roundTo from '../common/roundTo';
-import manageLastFmAuth from './auth/manageLastFmAuth';
 import audioEngine, { clearSmtcCoversFolder } from './core/audioEngine';
 import changeAppTheme from './core/changeAppTheme';
 import checkForStartUpSongs from './core/checkForStartUpSongs';
@@ -43,7 +42,6 @@ import { initializeIPC } from './ipc';
 import logger from './logger';
 import { clearTempArtworkFolder } from './other/artworks';
 import { clearDiscordRpcActivity } from './other/discordRPC';
-import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
 import { playbackService } from './playback';
 import {
   startBackgroundFeatureIndexer,
@@ -485,7 +483,6 @@ app
       await playbackService.initialize();
 
       initializeIPC(mainWindow, abortController.signal);
-      flushScrobbleQueue();
       checkForUpdates();
       //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
       // globalShortcut.register('F5', () => {
@@ -722,19 +719,6 @@ export const setCurrentSongPath = (songPath: string) => {
 
 export const getCurrentSongPath = () => currentSongPath;
 
-function manageAuthServices(url: string) {
-  logger.debug('URL selected for auth service', { url });
-  const { searchParams } = new URL(url);
-
-  if (searchParams.has('service')) {
-    if (searchParams.get('service') === 'lastfm') {
-      const token = searchParams.get('token');
-      if (token) return manageLastFmAuth(token);
-    }
-  }
-  return undefined;
-}
-
 export async function showOpenDialog(openDialogOptions = DEFAULT_OPEN_DIALOG_OPTIONS) {
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, openDialogOptions);
 
@@ -788,10 +772,7 @@ async function handleSecondInstances(_: unknown, argv: string[]) {
   }
 }
 
-function manageSecondInstanceArgs(args: string[]) {
-  for (const arg of args) {
-    if (arg.includes('nora://auth')) return manageAuthServices(arg);
-  }
+function manageSecondInstanceArgs(_args: string[]) {
   return undefined;
 }
 

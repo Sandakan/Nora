@@ -44,7 +44,7 @@ Nora reimagines desktop music playback with thoughtful design and powerful featu
 - ✅ High-fidelity native Rust audio engine (`audio-engine`) with smooth volume ramping, gapless playback, and hardware device switching
 - ✅ 10-band parametric equalizer with preset management and pitch-preserving playback speed control (0.25x–4.0x)
 - ✅ Sing along with synced and word-level karaoke lyrics[^1] + built-in lyrics editor
-- ✅ Last.FM scrobbling (with offline retry queue) and Discord Rich Presence
+- ✅ Discord Rich Presence integration
 - ✅ Mini-player mode, system tray / hide-on-close support, and OS media controls integration
 
 **Personalization & Updates**
@@ -79,8 +79,6 @@ Go to the **[Releases page](https://github.com/Sandakan/Nora/releases) > Assets 
 ![Support for Online and Offline Lyrics](/resources/other/artwork%201.webp)
 
 ![Switch between Dark and Light Modes](/resources/other/artwork%202.webp)
-
-![Support for Last.FM Scrobbling](/resources/other/artwork%209.webp)
 
 ![Organize your music library with ease](/resources/other/artwork%203.webp)
 

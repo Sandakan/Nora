@@ -380,23 +380,6 @@
     "second_other": "giây",
 
     "accounts": "Tài khoản",
-    "integrateLastFm": "Tích hợp Last.fm với Nora.",
-    "lastFmLogo": "Logo LastFM",
-    "lastFmConnected": "Đã kết nối LastFM",
-    "lastFmNotConnected": "Chưa kết nối LastFM",
-    "loggedInAs": "Dưới tên",
-    "lastFmDescription1": "Kết nối với Last.fm để bật tính năng Scrobbling.",
-    "lastFmDescription2": "Scrobbling là một cách để gửi thông tin về âm nhạc mà một người dùng nghe.",
-    "lastFmDescription3": "Mỗi khi bạn nghe một bài hát, Last.fm sẽ \"Scrobble\" bài hát đó và thêm vào tài khoản của bạn.",
-    "lastFmDescription4": "Tính năng này yêu cầu kết nối Internet.",
-    "authenticateAgain": "Xác thực lại",
-    "loginInBrowser": "Đăng nhập qua trình duyệt",
-    "scrobblingDescription": "Kích hoạt Last.fm Scrobbling để gửi dữ liệu liên quan đến việc bạn nghe nhạc.",
-    "enableScrobbling": "Kích hoạt Last.fm Scrobbling",
-    "sendFavoritesToLastFmDescription": "Gửi dữ liệu thích đến Last.fm khi bạn thích/không thích bài hát.",
-    "sendFavoritesToLastFm": "Gửi dữ liệu thích",
-    "sendNowPlayingToLastFmDescription": "Tự động gửi dữ liệu bài hát hiện tại đến Last.fm khi bạn bắt đầu phát một bài hát.",
-    "sendNowPlayingToLastFm": "Gửi dữ liệu bài hát hiện tại",
     "enableDiscordRpcDescription": "Tích hợp Discord Rich Presence với Nora",
     "enableDiscordRpc": "Kích hoạt Discord Rich Presence",
 
@@ -520,10 +503,7 @@
     "likeArtist": "Thêm '{{name}}' vào danh sách yêu thích",
     "dislikeArtist": "Thêm '{{name}}' vào danh sách không thích",
     "appearsInAlbums": "Xuất hiện trong album",
-    "appearsInSongs": "Xuất hiện trong bài hát",
-    "similarArtistsInLibrary": "Nghệ sĩ tương tự trong thư viện",
-    "otherSimilarArtists": "Nghệ sĩ tương tự khác",
-    "viewInLastFm": "Xem '{{name}}' trên Last.fm"
+    "appearsInSongs": "Xuất hiện trong bài hát"
   },
 
   "albumInfoPage": {
@@ -982,13 +962,6 @@
     "modificationNotice": "Hãy nhớ rằng việc thêm nghệ sĩ xuất hiện vào bài hát sẽ cập nhật dữ liệu bài hát trong thư viện cũng như siêu dữ liệu của bài hát."
   },
 
-  "biography": {
-    "readMore": "Đọc thêm...",
-    "readMoreInLastFm": "Đọc thêm trên LastFM",
-    "aboutName": "Về <span/>",
-    "goToTagInLastFm": "Đến {{name}} trên LastFM"
-  },
-
   "notifications": {
     "clearAll": "Xoá tất cả",
     "playingNext": "'{{title}}' sẽ được phát tiếp theo.",
@@ -1017,7 +990,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "Đã lưu thành công dữ liệu mới chờ xử lý của '{{title}}'.",
     "METADATA_UPDATE_FAILED": "Cập nhật dữ liệu không thành công. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "Không thể lưu lời bài hát vì phần mở rộng hiện tại của bài hát ({{ext}}) không được hỗ trợ chỉnh sửa thông tin.",
-    "LASTFM_LOGIN_SUCCESS": "Bạn đã đăng nhập LastFM thành công.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{value}} đã hoàn thành trong tổng số {{total}} bài hát.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Đang tạo bảng màu cho {{value}} trong tổng số {{total}} bài hát.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "Đang tạo bảng màu cho {{value}} trong tổng số {{total}} thể loại.",

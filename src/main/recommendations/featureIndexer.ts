@@ -15,7 +15,6 @@ export interface VectorMetaInputs {
   replayGainTrackGain?: number | null;
   durationSecs: number;
   year?: number | null;
-  globalListeners?: number | null;
 }
 
 /**
@@ -46,8 +45,8 @@ export const build14DVector = (dsp: JsAudioFeatures, meta: VectorMetaInputs): st
   const dim12_duration = clamp(meta.durationSecs / 600.0);
   const dim13_year = meta.year && meta.year > 0 ? clamp((meta.year - 1950.0) / 75.0) : 0.5;
 
-  const listeners = meta.globalListeners ?? 0;
-  const dim14_popularity = clamp(Math.log10(listeners + 1) / Math.log10(5000000 + 1));
+  // Reserved 14th dimension (previously Last.fm popularity) kept at 0 for 14D vector compatibility
+  const dim14_popularity = 0;
 
   const dims = [
     dim1_rms,
@@ -93,22 +92,11 @@ export const indexSongAudioFeatures = async (
       return null;
     }
 
-    // Check if existing record has globalListeners or globalPlaycount
-    const existingFeature = await trx.query.songAudioFeatures.findFirst({
-      where: { songId },
-      columns: {
-        globalListeners: true,
-        globalPlaycount: true,
-        lastfmSyncedAt: true
-      }
-    });
-
     const meta: VectorMetaInputs = {
       bpm: songRow.bpm,
       replayGainTrackGain: songRow.replayGainTrackGain,
       durationSecs: Number(songRow.duration),
-      year: songRow.year,
-      globalListeners: existingFeature?.globalListeners
+      year: songRow.year
     };
 
     const vectorStr = build14DVector(dsp, meta);
@@ -484,8 +472,6 @@ export const getSongAudioFeatures = async (
       highEnergyRatio: row.highEnergyRatio,
       estimatedBpm: row.estimatedBpm,
       pulseClarity: row.pulseClarity,
-      globalListeners: row.globalListeners,
-      globalPlaycount: row.globalPlaycount,
       featureVersion: row.featureVersion,
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null
     };

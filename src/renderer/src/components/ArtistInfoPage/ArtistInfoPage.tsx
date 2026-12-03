@@ -1,8 +1,6 @@
 import { Album } from '@renderer/components/AlbumsPage/Album';
 import DuplicateArtistsSuggestion from '@renderer/components/ArtistInfoPage/DuplicateArtistsSuggestion';
 import SeparateArtistsSuggestion from '@renderer/components/ArtistInfoPage/SeparateArtistsSuggestion';
-import SimilarArtistsContainer from '@renderer/components/ArtistInfoPage/SimilarArtistsContainer';
-import Biography from '@renderer/components/Biography/Biography';
 import Button from '@renderer/components/Button';
 import Img from '@renderer/components/Img';
 import MainContainer from '@renderer/components/MainContainer';
@@ -69,7 +67,7 @@ export function ArtistInfoPage() {
 
   const noOfVisibleAlbums = useMemo(() => Math.floor(relevantWidth / 250) || 4, [relevantWidth]);
 
-  const { data: onlineArtistInfo } = useQuery(artistQuery.fetchOnlineInfo({ artistId }));
+  useQuery(artistQuery.fetchOnlineInfo({ artistId }));
 
   const { data: songs = [] } = useQuery({
     ...songQuery.allSongInfo({
@@ -429,23 +427,6 @@ export function ArtistInfoPage() {
             <div className="songs-container">{songComponenets}</div>
           </>
         </MainContainer>
-      )}
-
-      {onlineArtistInfo?.similarArtists && (
-        <SimilarArtistsContainer similarArtists={onlineArtistInfo.similarArtists} />
-      )}
-
-      {onlineArtistInfo?.artistBio && (
-        <Biography
-          bioUserName={artistData.name}
-          bio={onlineArtistInfo?.artistBio}
-          tags={onlineArtistInfo.tags}
-          hyperlinkData={{
-            labelTitle: t('common.readMoreAboutTitle', {
-              title: artistData.name
-            })
-          }}
-        />
       )}
     </MainContainer>
   );

@@ -11,10 +11,6 @@ import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { storeArtworks } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
-import {
-  resolveDeferredArtistSimilarities,
-  resolveDeferredSongSimilarities
-} from '../recommendations/deferredMatch';
 import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
 import manageAlbumsOfParsedSong from './manageAlbumsOfParsedSong';
@@ -309,32 +305,6 @@ export const parseSong = async (
           },
           trx
         );
-
-        // Resolve deferred similarities matching newly inserted song and artists
-        await resolveDeferredSongSimilarities(
-          {
-            id: songData.id,
-            title: songData.title,
-            mbid: songData.mbid,
-            artistNames: artistsData
-          },
-          trx
-        );
-
-        const allSongArtists = [...newArtists, ...relevantArtists];
-        const processedArtistIds = new Set<number>();
-        for (const artist of allSongArtists) {
-          if (processedArtistIds.has(artist.id)) continue;
-          processedArtistIds.add(artist.id);
-          await resolveDeferredArtistSimilarities(
-            {
-              id: artist.id,
-              name: artist.name,
-              mbid: artist.mbid
-            },
-            trx
-          );
-        }
 
         return {
           songData,

@@ -1,14 +1,12 @@
 import { db } from '@main/db/db';
-import { getArtistById, getArtistsByName } from '@main/db/queries/artists';
+import { getArtistById } from '@main/db/queries/artists';
 import { linkArtworksToArtist, saveArtworks } from '@main/db/queries/artworks';
 import { default as stringSimilarity, ReturnTypeEnums } from 'didyoumean2';
 
 import type { DeezerArtistInfo, DeezerArtistInfoApi } from '../../types/deezer_api';
-import type { SimilarArtist } from '../../types/last_fm_artist_info_api';
 import logger from '../logger';
 import { checkIfConnectedToInternet, dataUpdateEvent } from '../main';
 import generatePalette from '../other/generatePalette';
-import getArtistInfoFromLastFM from '../other/lastFm/getArtistInfoFromLastFM';
 import { convertToArtist } from '../utils/convert';
 
 const DEEZER_BASE_URL = 'https://api.deezer.com/';
@@ -110,38 +108,6 @@ const getArtistArtworksFromNet = async (artist: SavableArtist) => {
   return undefined;
 };
 
-type ArtistInfoPayload = Awaited<ReturnType<typeof getArtistInfoFromLastFM>>;
-
-const getSimilarArtistsFromArtistInfo = async (data: ArtistInfoPayload) => {
-  const unparsedSimilarArtistData = data.artist?.similar?.artist || [];
-
-  const names = unparsedSimilarArtistData.map((a) => a.name);
-
-  const similarArtists = await getArtistsByName(names);
-
-  const groupedArtistsByAvailability = Object.groupBy(unparsedSimilarArtistData, (a) =>
-    similarArtists?.some((b) => b.name === a.name) ? 'available' : 'unavailable'
-  );
-
-  const { available = [], unavailable = [] } = groupedArtistsByAvailability;
-
-  const availableArtists: SimilarArtist[] = available.map((a) => {
-    const data = similarArtists.find((similarArtist) => similarArtist.name === a.name)!;
-
-    return {
-      name: a.name,
-      url: a.url,
-      artistData: convertToArtist(data)
-    };
-  });
-  const unAvailableArtists: SimilarArtist[] = unavailable.map((a) => ({
-    name: a.name,
-    url: a.url
-  }));
-
-  return { availableArtists, unAvailableArtists };
-};
-
 const saveArtistOnlineArtworks = async (artistId: number, artistArtworks: OnlineArtistArtworks) => {
   const artworks: { path: string; width: number; height: number }[] = [];
 
@@ -198,14 +164,10 @@ const getArtistInfoFromNet = async (artistId: number): Promise<ArtistInfoFromNet
 
   const artist = convertToArtist(artistData);
 
-  const [artistArtworks, artistInfo] = await Promise.all([
-    getArtistArtworksFromNet(artist),
-    getArtistInfoFromLastFM(artist.name)
-  ]);
+  const artistArtworks = await getArtistArtworksFromNet(artist);
 
-  if (artistArtworks && artistInfo) {
+  if (artistArtworks) {
     const artistPalette = await generatePalette(artistArtworks.picture_medium);
-    const similarArtists = await getSimilarArtistsFromArtistInfo(artistInfo);
 
     if (!artist.onlineArtworkPaths) {
       await saveArtistOnlineArtworks(artistId, artistArtworks);
@@ -213,15 +175,12 @@ const getArtistInfoFromNet = async (artistId: number): Promise<ArtistInfoFromNet
     }
     return {
       artistArtworks,
-      artistBio: artistInfo.artist.bio.summary,
-      artistPalette,
-      similarArtists,
-      tags: artistInfo.artist?.tags?.tag || []
+      artistPalette
     };
   }
 
-  const errMessage = `Failed to fetch artist info or artworks from deezer network from last-fm network.`;
-  logger.error(errMessage, { artistId, artistInfo, artistArtworks });
+  const errMessage = `Failed to fetch artist artworks from deezer network.`;
+  logger.error(errMessage, { artistId, artistArtworks });
   throw new Error(errMessage);
 };
 

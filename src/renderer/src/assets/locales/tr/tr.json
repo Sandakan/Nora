@@ -333,23 +333,6 @@
     "second": "saniye",
     "second_other": "saniye",
     "accounts": "Hesaplar",
-    "integrateLastFm": "Last.fm'i Nora ile entegre edin.",
-    "lastFmLogo": "LastFM Logosu",
-    "lastFmConnected": "LastFM Bağlandı",
-    "lastFmNotConnected": "LastFM Bağlı Değil",
-    "loggedInAs": "Giriş yapan:",
-    "lastFmDescription1": "Scrobbling'i etkinleştirmek için Last.fm ile bağlantı kurun.",
-    "lastFmDescription2": "Scrobbling, bir kullanıcının dinlediği müzik hakkında bilgi göndermenin bir yoludur.",
-    "lastFmDescription3": "Ne zaman bir şarkı dinleseniz, Last.fm o şarkıyı “scrobbles” eder ve hesabınıza ekler.",
-    "lastFmDescription4": "Bu özellik için internet bağlantısı gerekir.",
-    "authenticateAgain": "Kimliği Yeniden Doğrula",
-    "loginInBrowser": "Tarayıcıda Giriş Yap",
-    "scrobblingDescription": "Şarkıları nasıl dinlediğinizle ilgili veri göndermek için Last.Fm Scrobbling'i etkinleştirin.",
-    "enableScrobbling": "Last.Fm Scrobbling'i Etkinleştir",
-    "sendFavoritesToLastFmDescription": "Şarkıları Beğendiğinizde/Beğenmediğinizde Sık Kullanılanlar verilerini Last.Fm'e gönderin.",
-    "sendFavoritesToLastFm": "Sık Kullanılanlar verilerini gönder",
-    "sendNowPlayingToLastFmDescription": "Bir şarkıyı çalmaya başladığınızda Şimdi Çalınıyor şarkı verilerini otomatik olarak LastFm'e gönderin.",
-    "sendNowPlayingToLastFm": "Şimdi Çalan Şarkı verilerini gönder",
     "doNotSaveLyricsAutomatically": "Şarkı sözlerini otomatik olarak kaydetme",
     "syncedLyricsOnly": "Sadece Senkronize Sözler",
     "saveEitherLyrics": "Senkronize veya Senkronize Edilmemiş Sözler",
@@ -450,10 +433,7 @@
     "likeArtist": "{{name}} gibi",
     "dislikeArtist": "Beğenmedim {{name}}",
     "appearsInAlbums": "Albümlerde Görünür",
-    "appearsInSongs": "Şarkılarda Görünür",
-    "similarArtistsInLibrary": "Kütüphanedeki Benzer Sanatçılar",
-    "otherSimilarArtists": "Benzer Diğer Sanatçılar",
-    "viewInLastFm": "Last.Fm'de '{{ name }}' i görüntüleyin"
+    "appearsInSongs": "Şarkılarda Görünür"
   },
   "albumInfoPage": {
     "unavailableTracks": "Bu Albümün Kullanılamayan Parçaları"
@@ -856,12 +836,6 @@
     "editInMetadataEditingPage": "Meta Veri Düzenleme Sayfasında Düzenle",
     "modificationNotice": "Şarkıya öne çıkan sanatçıların eklenmesinin, şarkı meta verilerinin yanı sıra kütüphanedeki şarkı verilerini de güncelleyeceğini unutmayın."
   },
-  "biography": {
-    "readMore": "Devamını Oku...",
-    "readMoreInLastFm": "LastFM'de Devamını Oku",
-    "aboutName": "Hakkında <span></span>",
-    "goToTagInLastFm": "LastFM'de {{name}} etiketine git"
-  },
   "notifications": {
     "clearAll": "Tümünü Temizle",
     "playingNext": "Sırada '{{ title }}' oynanacak.",
@@ -889,7 +863,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "'{{ title }}' için bekleyen meta veri güncellemeleri başarıyla kaydedildi.",
     "METADATA_UPDATE_FAILED": "Meta veri güncellemesi başarısız oldu. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "Mevcut şarkı uzantısı ({{ext}}) meta verileri değiştirmek için desteklenmediğinden şarkı sözleri kaydedilemiyor.",
-    "LASTFM_LOGIN_SUCCESS": "LastFM'e başarıyla giriş yaptınız.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{total}} şarkıdan {{value}} tanesi tamamlandı.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "{{total}} şarkıdan {{value}} tanesi için palet oluşturuluyor.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "{{total}} türden {{value}} tanesi için paletler oluşturuluyor.",

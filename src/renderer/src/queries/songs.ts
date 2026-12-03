@@ -47,12 +47,6 @@ export const songQuery = createQueryKeys('songs', {
       queryFn: () => window.api.audioLibraryControls.getSongInfo([data.songId])
     };
   },
-  similarTracks: (data: { songId: number }) => {
-    return {
-      queryKey: [data.songId],
-      queryFn: () => window.api.audioLibraryControls.getSimilarTracksForASong(data.songId)
-    };
-  },
   queue: (songIds: number[]) => {
     return {
       // Avoid mutating the provided queue array when building the cache key

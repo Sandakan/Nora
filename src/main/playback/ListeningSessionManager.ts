@@ -1,8 +1,6 @@
 import updateSongListeningData from '../core/updateSongListeningData';
 import logger from '../logger';
 import { setDiscordRpcActivity } from '../other/discordRPC';
-import scrobbleSong from '../other/lastFm/scrobbleSong';
-import sendNowPlayingSongDataToLastFM from '../other/lastFm/sendNowPlayingSongDataToLastFM';
 
 interface ActiveSession {
   songData: AudioPlayerData;
@@ -15,10 +13,6 @@ interface ActiveSession {
   lastPlayTimestampMs: number | null;
   passedSkipRange: boolean;
   passedFullListenRange: boolean;
-  passedScrobblingRange: boolean;
-  startTimeSecs: number;
-  nowPlayingTimer?: ReturnType<typeof setTimeout>;
-  scrobbleTimer?: ReturnType<typeof setTimeout>;
 }
 
 const truncateText = (text: string, maxLength: number) =>
@@ -26,8 +20,7 @@ const truncateText = (text: string, maxLength: number) =>
 
 /**
  * Tracks active listening sessions in Main using monotonic elapsed time, records LISTEN / SKIP /
- * SEEK analytics to PGlite, dispatches Last.fm Now Playing & Scrobbles, and owns unified Discord
- * Rich Presence updates.
+ * SEEK analytics to PGlite, and owns unified Discord Rich Presence updates.
  */
 export class ListeningSessionManager {
   private session: ActiveSession | null = null;
@@ -54,23 +47,10 @@ export class ListeningSessionManager {
       accumulatedSecs: 0,
       lastPlayTimestampMs: options.isPlaying ? nowMs : null,
       passedSkipRange: false,
-      passedFullListenRange: false,
-      passedScrobblingRange: false,
-      startTimeSecs: Math.floor(Date.now() / 1000)
+      passedFullListenRange: false
     };
 
-    if (songData.isKnownSource) {
-      session.nowPlayingTimer = setTimeout(() => {
-        void sendNowPlayingSongDataToLastFM(songData.songId).catch((err) => {
-          logger.debug('Failed to send Now Playing to LastFM', { error: String(err) });
-        });
-      }, 2500);
-    }
-
     this.session = session;
-    if (options.isPlaying) {
-      this.scheduleScrobbleTimer();
-    }
     this.updateDiscordPresence(0);
   }
 
@@ -79,7 +59,6 @@ export class ListeningSessionManager {
     if (this.session.isPaused) {
       this.session.isPaused = false;
       this.session.lastPlayTimestampMs = performance.now();
-      this.scheduleScrobbleTimer();
     }
     this.updateDiscordPresence(currentPositionSecs);
   }
@@ -89,7 +68,6 @@ export class ListeningSessionManager {
     this.commitElapsedTime();
     this.session.isPaused = true;
     this.session.lastPlayTimestampMs = null;
-    this.clearScrobbleTimer();
     this.updateDiscordPresence(currentPositionSecs);
   }
 
@@ -109,18 +87,12 @@ export class ListeningSessionManager {
     if (!this.session) return;
     this.commitElapsedTime();
     this.session.playbackRate = playbackRate;
-    if (!this.session.isPaused) {
-      this.scheduleScrobbleTimer();
-    }
   }
 
   stopCurrentSession(isSongEnded = false): Promise<void> {
     const session = this.session;
     if (!session) return Promise.resolve();
     this.session = null;
-
-    if (session.nowPlayingTimer) clearTimeout(session.nowPlayingTimer);
-    if (session.scrobbleTimer) clearTimeout(session.scrobbleTimer);
 
     this.commitElapsedTimeFor(session);
     this.evaluateThresholds(session);
@@ -178,43 +150,6 @@ export class ListeningSessionManager {
     if (!session.passedFullListenRange && accumulatedSecs >= duration * 0.9) {
       session.passedFullListenRange = true;
     }
-    if (
-      session.isKnownSource &&
-      duration > 30 &&
-      !session.passedScrobblingRange &&
-      accumulatedSecs >= duration * 0.5
-    ) {
-      session.passedScrobblingRange = true;
-      void scrobbleSong(session.songData.songId, session.startTimeSecs).catch((err) => {
-        logger.debug('Failed to scrobble song', { error: String(err) });
-      });
-    }
-  }
-
-  private clearScrobbleTimer(): void {
-    if (this.session?.scrobbleTimer) {
-      clearTimeout(this.session.scrobbleTimer);
-      this.session.scrobbleTimer = undefined;
-    }
-  }
-
-  private scheduleScrobbleTimer(): void {
-    this.clearScrobbleTimer();
-    const session = this.session;
-    if (!session || session.isPaused || !session.isKnownSource || session.duration <= 30) {
-      return;
-    }
-    if (session.passedScrobblingRange) return;
-
-    const targetSecs = session.duration * 0.5;
-    const remainingAudioSecs = Math.max(0, targetSecs - session.accumulatedSecs);
-    const delayMs = Math.max(50, (remainingAudioSecs / Math.max(0.1, session.playbackRate)) * 1000);
-
-    session.scrobbleTimer = setTimeout(() => {
-      if (this.session === session) {
-        this.commitElapsedTime();
-      }
-    }, delayMs);
   }
 
   private updateDiscordPresence(positionSecs: number): void {

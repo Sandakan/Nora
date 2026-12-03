@@ -386,23 +386,6 @@
     "second_other": "sekund",
 
     "accounts": "Konta",
-    "integrateLastFm": "Zintegruj LastFM z Norą.",
-    "lastFmLogo": "Logo LastFM",
-    "lastFmConnected": "Połączono z LastFM",
-    "lastFmNotConnected": "Nie połączono z LastFM",
-    "loggedInAs": "Zalogowano jako",
-    "lastFmDescription1": "Połącz z LastFM, aby włączyć Scrobbling.",
-    "lastFmDescription2": "Scrobbling to sposób na wysyłanie informacji o muzyce, której użytkownik słucha.",
-    "lastFmDescription3": "Kiedy słuchasz utworu, LastFM go „Scrobbluje” i dodaje do Twojego profilu.",
-    "lastFmDescription4": "Ta funkcja wymaga połączenia z internetem.",
-    "authenticateAgain": "Uwierzytelnij ponownie",
-    "loginInBrowser": "Zaloguj się przez przeglądarkę",
-    "scrobblingDescription": "Włącz Scrobbling LastFM, aby wysyłać dane o tym jak słuchasz utworów.",
-    "enableScrobbling": "Włącz Scrobbling LastFM",
-    "sendFavoritesToLastFmDescription": "Wysyłaj informacje o ulubionych utworach do LastFM kiedy oznaczysz je jako polubione albo nielubiane.",
-    "sendFavoritesToLastFm": "Wysyłaj dane o ulubionych utworach",
-    "sendNowPlayingToLastFmDescription": "Wysyłaj informację o aktualnie odtwarzanym utworze do LastFM automatycznie po rozpoczęciu odtwarzania.",
-    "sendNowPlayingToLastFm": "Wysyłaj dane o aktualnie granym utworze",
     "enableDiscordRpcDescription": "Zintegruj Discord Rich Presence z Norą",
     "enableDiscordRpc": "Włącz Discord Rich Presence",
 
@@ -533,10 +516,7 @@
     "likeArtist": "Polub {{name}}",
     "dislikeArtist": "Nie lubię {{name}}",
     "appearsInAlbums": "Występuje w albumach",
-    "appearsInSongs": "Występuje w utworach",
-    "similarArtistsInLibrary": "Podobni wykonawcy w bibliotece",
-    "otherSimilarArtists": "Inni podobni wykonawcy",
-    "viewInLastFm": "Zobacz `{{name}}` w LastFM"
+    "appearsInSongs": "Występuje w utworach"
   },
 
   "albumInfoPage": {
@@ -996,13 +976,6 @@
     "modificationNotice": "Pamiętaj, że dodanie artystów gościnnych do utworu zaktualizuje zarówno dane w bibliotece, jak i metadane pliku."
   },
 
-  "biography": {
-    "readMore": "Czytaj więcej...",
-    "readMoreInLastFm": "Czytaj więcej na LastFM",
-    "aboutName": "O <span/>",
-    "goToTagInLastFm": "Przejdź do tagu {{name}} na LastFM"
-  },
-
   "notifications": {
     "clearAll": "Wyczyść wszystko",
     "playingNext": "`{{title}}` będzie grane jako następne.",
@@ -1031,7 +1004,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "Pomyślnie zapisano oczekujące aktualizacje metadanych dla `{{title}}`.",
     "METADATA_UPDATE_FAILED": "Aktualizacja metadanych nie powiodła się. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "Nie można zapisać tekstu, ponieważ rozszerzenie bieżącego utworu ({{ext}}) nie obsługuje modyfikacji metadanych.",
-    "LASTFM_LOGIN_SUCCESS": "Pomyślnie zalogowano do LastFM.",
     "AUDIO_PARSING_PROCESS_UPDATE": "Przetworzono {{value}} z {{total}} utworów.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Generowanie palet kolorów dla {{value}} z {{total}} utworów.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "Generowanie palet kolorów dla {{value}} z {{total}} gatunków.",

@@ -29,7 +29,6 @@ emphasizes simplicity, beautiful design, and essential music management features
 - Synced and unsynced lyrics support
 - Media Session API integration
 - Discord Rich Presence integration
-- Last.fm scrobbling support
 - Custom metadata editing (MP3 only via node-id3)
 - Dynamic theme generation from album artwork
 - Mini-player mode with compact controls
@@ -48,7 +47,6 @@ nora/
 │   │   ├── db/                 # Database layer (Drizzle ORM + PGlite)
 │   │   ├── core/               # Core business logic (library, playlists, etc.)
 │   │   ├── fs/                 # File system watchers and operations
-│   │   ├── auth/               # Last.fm authentication
 │   │   └── other/              # Artworks, Discord RPC, utilities
 │   │
 │   ├── preload/                # Electron preload scripts
@@ -137,7 +135,7 @@ MINI_PLAYER_ASPECT_RATIO = 17/10
 **System Integration**:
 
 - **Single Instance**: Uses `app.requestSingleInstanceLock()` to prevent multiple instances
-- **Custom Protocol**: Registers `nora://` for file associations and auth callbacks (Last.fm)
+- **Custom Protocol**: Registers `nora://` for file associations
 - **Tray Menu**: Show/hide app, exit option
 - **Global Shortcuts**: F12 (devtools in development)
 - **Power Monitor**: Detect AC/battery status, prevent display sleep during playback
@@ -175,7 +173,6 @@ MINI_PLAYER_ASPECT_RATIO = 17/10
    - `getArtistData`, `getGenresData`, `getAlbumData`, `getPlaylistData`
 
 7. **External APIs** (`ipcMain.handle`):
-   - Last.fm: `scrobbleSong`, `sendNowPlayingSongDataToLastFM`, `getSimilarTracksForASong`, `getAlbumInfoFromLastFM`
    - Metadata search: `searchSongMetadataResultsInInternet`, `fetchSongMetadataFromInternet`
 
 8. **File System Operations** (`ipcMain.handle`):
@@ -327,8 +324,7 @@ export async function getAllSongs(sortType?: SongSortTypes, filterType?: SongFil
    - `resolveFeaturingArtists.ts`: Extract featuring artists from titles
 
 5. **External APIs**:
-   - `fetchSongInfoFromLastFM.ts`: Scrobbling, metadata enrichment
-   - `getArtistInfoFromNet.ts`: Artist bio and images
+   - `getArtistInfoFromNet.ts`: Artist artworks and palettes (Deezer)
    - `getSongLyrics.ts`: Fetch from multiple lyrics APIs
 
 6. **User Data**:
@@ -422,13 +418,6 @@ abortController.signal.addEventListener('abort', () => watcher.close());
 3. **Color Palette Generation** (`generatePalette.ts`):
    - Extract dominant colors from artwork using `node-vibrant`
    - Used for dynamic themes in renderer
-
-4. **Last.fm Integration** (`lastFm/`):
-   - Scrobbling (`scrobbleSong.ts`)
-   - Now playing updates (`sendNowPlayingSongDataToLastFM.ts`)
-   - Similar tracks (`getSimilarTracks.ts`)
-   - Album info (`getAlbumInfoFromLastFM.ts`)
-   - Authentication (`../auth/manageLastFmAuth.ts`)
 
 ### Song Parsing (`src/main/parseSong/`)
 

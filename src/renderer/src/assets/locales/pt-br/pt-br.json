@@ -391,23 +391,6 @@
     "second_other": "segundos",
 
     "accounts": "Contas",
-    "integrateLastFm": "Integrar Last.fm com o Nora.",
-    "lastFmLogo": "Logotipo do LastFM",
-    "lastFmConnected": "LastFM conectado",
-    "lastFmNotConnected": "LastFM não conectado",
-    "loggedInAs": "Conectado como",
-    "lastFmDescription1": "Conecte-se ao Last.fm para ativar o Scrobbling.",
-    "lastFmDescription2": "Scrobbling é uma forma de enviar informações sobre a música que um usuário está ouvindo.",
-    "lastFmDescription3": "Sempre que você ouvir uma música, o Last.fm faz \"Scrobble\" dessa música e a adiciona à sua conta.",
-    "lastFmDescription4": "Este recurso requer uma conexão com a internet.",
-    "authenticateAgain": "Autenticar novamente",
-    "loginInBrowser": "Entrar via navegador",
-    "scrobblingDescription": "Ative o Scrobbling do Last.fm para enviar dados relacionados a como você ouve músicas.",
-    "enableScrobbling": "Ativar Scrobbling do Last.fm",
-    "sendFavoritesToLastFmDescription": "Enviar dados de favoritos para o Last.fm quando você curtir/não curtir músicas.",
-    "sendFavoritesToLastFm": "Enviar dados de favoritos",
-    "sendNowPlayingToLastFmDescription": "Enviar os dados da música em reprodução para o Last.fm automaticamente quando você começar a tocar uma música.",
-    "sendNowPlayingToLastFm": "Enviar dados da música atual",
     "enableDiscordRpcDescription": "Integrar Discord Rich Presence com o Nora",
     "enableDiscordRpc": "Ativar Discord Rich Presence",
 
@@ -538,10 +521,7 @@
     "likeArtist": "Curtir {{name}}",
     "dislikeArtist": "Não curtir {{name}}",
     "appearsInAlbums": "Aparece em álbuns",
-    "appearsInSongs": "Aparece em músicas",
-    "similarArtistsInLibrary": "Artistas semelhantes na biblioteca",
-    "otherSimilarArtists": "Outros artistas semelhantes",
-    "viewInLastFm": "Ver `{{name}}` no Last.fm"
+    "appearsInSongs": "Aparece em músicas"
   },
 
   "albumInfoPage": {
@@ -1001,13 +981,6 @@
     "modificationNotice": "Lembre-se de que adicionar artistas participantes à música atualizará os dados da música na biblioteca, bem como os metadados da música."
   },
 
-  "biography": {
-    "readMore": "Leia mais...",
-    "readMoreInLastFm": "Leia mais no LastFM",
-    "aboutName": "Sobre <span/>",
-    "goToTagInLastFm": "Ir para a tag {{name}} no LastFM"
-  },
-
   "notifications": {
     "clearAll": "Limpar tudo",
     "playingNext": "`{{title}}` será reproduzida em seguida.",
@@ -1036,7 +1009,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "Atualizações de metadados pendentes de `{{title}}` salvas com sucesso.",
     "METADATA_UPDATE_FAILED": "Falha na atualização de metadados. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "As letras não podem ser salvas porque a extensão da música atual ({{ext}}) não é suportada para modificação de metadados.",
-    "LASTFM_LOGIN_SUCCESS": "Você fez login no LastFM com sucesso.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{value}} concluído(s) de {{total}} músicas.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Gerando paletas para {{value}} de {{total}} músicas.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "Gerando paletas para {{value}} de {{total}} gêneros.",

@@ -13,10 +13,6 @@ import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { removeArtwork, storeArtworks } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
-import {
-  resolveDeferredArtistSimilarities,
-  resolveDeferredSongSimilarities
-} from '../recommendations/deferredMatch';
 import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import {
   removeDeletedAlbumDataOfSong,
@@ -148,32 +144,6 @@ const reParseSong = async (filePath: string) => {
             { artworkId: artworkData[0].id, songId: songData.id, songGenres: genresData },
             trx
           );
-
-          // Resolve deferred similarities matching newly updated song and artists
-          await resolveDeferredSongSimilarities(
-            {
-              id: songData.id,
-              title: songTitle,
-              mbid: metadata.musicBrainzTrackId || undefined,
-              artistNames: artistsData
-            },
-            trx
-          );
-
-          const allSongArtists = [...newArtists, ...relevantArtists];
-          const processedArtistIds = new Set<number>();
-          for (const artist of allSongArtists) {
-            if (processedArtistIds.has(artist.id)) continue;
-            processedArtistIds.add(artist.id);
-            await resolveDeferredArtistSimilarities(
-              {
-                id: artist.id,
-                name: artist.name,
-                mbid: artist.mbid
-              },
-              trx
-            );
-          }
 
           return {
             songData,

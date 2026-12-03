@@ -128,14 +128,6 @@ vi.mock('../../../../src/main/other/discordRPC', () => ({
   setDiscordRpcActivity: vi.fn()
 }));
 
-vi.mock('../../../../src/main/other/lastFm/scrobbleSong', () => ({
-  default: vi.fn().mockResolvedValue(undefined)
-}));
-
-vi.mock('../../../../src/main/other/lastFm/sendNowPlayingSongDataToLastFM', () => ({
-  default: vi.fn().mockResolvedValue(undefined)
-}));
-
 vi.mock('../../../../src/main/logger', () => ({
   default: {
     info: vi.fn(),

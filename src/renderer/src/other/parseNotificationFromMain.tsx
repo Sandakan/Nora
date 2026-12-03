@@ -40,7 +40,6 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'RESYNC_SUCCESSFUL',
       'RESET_SUCCESSFUL',
       'PENDING_METADATA_UPDATES_SAVED',
-      'LASTFM_LOGIN_SUCCESS',
       'SONG_BLACKLISTED',
       'ARTWORK_SAVED',
       'FOLDER_PARSED_FOR_DIRECTORIES',
@@ -77,7 +76,6 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'PLAYLIST_IMPORT_TO_EXISTING_PLAYLIST_FAILED',
       'PLAYLIST_CREATION_FAILED',
       'SONG_REPARSE_FAILED',
-      'LASTFM_SESSION_EXPIRED',
       'ENCRYPTION_UNAVAILABLE',
       'APP_UPDATE_ERROR'
     ],

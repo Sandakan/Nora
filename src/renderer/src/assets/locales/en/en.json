@@ -436,24 +436,6 @@
     "fullReindexStarted": "Full library re-indexing initiated. All songs will be re-analyzed.",
 
     "accounts": "Accounts",
-    "integrateLastFm": "Integrate Last.fm with Nora.",
-    "lastFmLogo": "LastFM logo",
-    "lastFmConnected": "LastFM connected",
-    "lastFmNotConnected": "LastFM not connected",
-    "lastFmSessionExpired": "LastFM session expired or invalid",
-    "loggedInAs": "Logged in as",
-    "lastFmDescription1": "Connect with Last.fm to enable Scrobbling.",
-    "lastFmDescription2": "Scrobbling is a way to send information about the music a user is listening to.",
-    "lastFmDescription3": "Whenever you listen to a song, Last.fm “Scrobbles” that song and adds it to your account.",
-    "lastFmDescription4": "This feature requires an internet connection.",
-    "authenticateAgain": "Authenticate again",
-    "loginInBrowser": "Login via browser",
-    "scrobblingDescription": "Enable Last.fm Scrobbling to send data related to how you listen to songs.",
-    "enableScrobbling": "Enable Last.fm Scrobbling",
-    "sendFavoritesToLastFmDescription": "Send favorites data to Last.fm when you like/dislike songs.",
-    "sendFavoritesToLastFm": "Send favorites data",
-    "sendNowPlayingToLastFmDescription": "Send the currently playing song data to Last.fm automatically when you start to play a song.",
-    "sendNowPlayingToLastFm": "Send currently playing song data",
     "enableDiscordRpcDescription": "Integrate Discord Rich Presence with Nora",
     "enableDiscordRpc": "Enable Discord Rich Presence",
 
@@ -586,10 +568,7 @@
     "likeArtist": "Like {{name}}",
     "dislikeArtist": "Dislike {{name}}",
     "appearsInAlbums": "Appears in albums",
-    "appearsInSongs": "Appears in songs",
-    "similarArtistsInLibrary": "Similar artists in the library",
-    "otherSimilarArtists": "Other similar artists",
-    "viewInLastFm": "View `{{name}}` in Last.fm"
+    "appearsInSongs": "Appears in songs"
   },
 
   "albumInfoPage": {
@@ -1082,13 +1061,6 @@
     "modificationNotice": "Keep in mind that adding featuring artists to the song will update the song data in the library as well as the song metadata."
   },
 
-  "biography": {
-    "readMore": "Read more...",
-    "readMoreInLastFm": "Read more in LastFM",
-    "aboutName": "About <span/>",
-    "goToTagInLastFm": "Go to {{name}} tag in LastFM"
-  },
-
   "notifications": {
     "clearAll": "Clear all",
     "playingNext": "`{{title}}` will be played next.",
@@ -1117,8 +1089,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "Successfully saved pending metadata updates of `{{title}}`.",
     "METADATA_UPDATE_FAILED": "Metadata update failed. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "Lyrics cannot be saved because current song extension ({{ext}}) is not supported for modifying metadata.",
-    "LASTFM_LOGIN_SUCCESS": "You successfully logged in to LastFM.",
-    "LASTFM_SESSION_EXPIRED": "Your Last.fm session has expired or is invalid. Please re-authenticate.",
     "ENCRYPTION_UNAVAILABLE": "OS credential encryption is unavailable on this system.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{value}} completed out of {{total}} songs.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Generating palettes for {{value}} out of {{total}} songs.",

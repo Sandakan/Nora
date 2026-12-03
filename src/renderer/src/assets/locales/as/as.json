@@ -380,23 +380,6 @@
     "second_other": "ছেকেণ্ড",
 
     "accounts": "একাউণ্টসমূহ",
-    "integrateLastFm": "Last.fm ক ন'ৰাৰ সৈতে একত্ৰিত কৰক।",
-    "lastFmLogo": "LastFM ল'গ'",
-    "lastFmConnected": "LastFM সংযুক্ত",
-    "lastFmNotConnected": "LastFM সংযুক্ত নহয়",
-    "loggedInAs": "হিচাপে লগ ইন কৰা হৈছে",
-    "lastFmDescription1": "Scrobbling সক্ষম কৰিবলৈ Last.fm ৰ সৈতে সংযোগ কৰক।",
-    "lastFmDescription2": "Scrobbling হৈছে ব্যৱহাৰকাৰীয়ে শুনা সংগীতৰ বিষয়ে তথ্য পঠোৱাৰ এটা উপায়।",
-    "lastFmDescription3": "যেতিয়াই আপুনি এটা গীত শুনে, Last.fm য়ে সেই গীতটো “Scrobbles” কৰে আৰু আপোনাৰ একাউণ্টত যোগ কৰে।",
-    "lastFmDescription4": "এই সুবিধাৰ বাবে ইণ্টাৰনেট সংযোগৰ প্ৰয়োজন।",
-    "authenticateAgain": "পুনৰ প্ৰমাণীকৰণ কৰক",
-    "loginInBrowser": "ব্ৰাউজাৰৰ জৰিয়তে লগইন কৰক",
-    "scrobblingDescription": "আপুনি কেনেকৈ গীত শুনে তাৰ সৈতে জড়িত ডাটা পঠাবলৈ Last.fm Scrobbling সক্ষম কৰক।",
-    "enableScrobbling": "Last.fm Scrobbling সক্ষম কৰক",
-    "sendFavoritesToLastFmDescription": "যেতিয়া আপুনি গীত লাইক/ডিছলাইক কৰে তেতিয়া Last.fm লৈ প্ৰিয় ডাটা পঠাওক।",
-    "sendFavoritesToLastFm": "প্ৰিয় ডাটা পঠাওক",
-    "sendNowPlayingToLastFmDescription": "যেতিয়া আপুনি এটা গীত প্লে' কৰিবলৈ আৰম্ভ কৰে তেতিয়া স্বয়ংক্ৰিয়ভাৱে Last.fm লৈ বৰ্তমান চলি থকা গীতৰ ডাটা পঠাওক।",
-    "sendNowPlayingToLastFm": "বৰ্তমান চলি থকা গীতৰ ডাটা পঠাওক",
     "enableDiscordRpcDescription": "Discord Rich Presence ক ন'ৰাৰ সৈতে একত্ৰিত কৰক",
     "enableDiscordRpc": "Discord Rich Presence সক্ষম কৰক",
 
@@ -524,10 +507,7 @@
     "likeArtist": "{{name}}ক লাইক কৰক",
     "dislikeArtist": "{{name}}ক ডিছলাইক কৰক",
     "appearsInAlbums": "এলবামত দেখা দিয়ে",
-    "appearsInSongs": "গীতত দেখা দিয়ে",
-    "similarArtistsInLibrary": "লাইব্ৰেৰীত একেধৰণৰ শিল্পী",
-    "otherSimilarArtists": "অন্যান্য একেধৰণৰ শিল্পী",
-    "viewInLastFm": "Last.fmত `{{name}}` চাওক"
+    "appearsInSongs": "গীতত দেখা দিয়ে"
   },
 
   "albumInfoPage": {
@@ -987,13 +967,6 @@
     "modificationNotice": "মনত ৰাখিব যে গীতত ফিচাৰিং শিল্পী যোগ কৰিলে লাইব্ৰেৰীৰ গীতৰ ডাটাৰ লগতে গীতৰ মেটাডেটাও আপডেট হ'ব।"
   },
 
-  "biography": {
-    "readMore": "অধিক পঢ়ক...",
-    "readMoreInLastFm": "LastFMত অধিক পঢ়ক",
-    "aboutName": "<span/>ৰ বিষয়ে",
-    "goToTagInLastFm": "LastFMত {{name}} টেগলৈ যাওক"
-  },
-
   "notifications": {
     "clearAll": "সকলো পৰিষ্কাৰ কৰক",
     "playingNext": "`{{title}}` পৰৱৰ্তী প্লে' হ'ব।",
@@ -1022,7 +995,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "`{{title}}`ৰ অমীমাংসিত মেটাডেটা আপডেট সফলতাৰে সংৰক্ষণ কৰা হৈছে।",
     "METADATA_UPDATE_FAILED": "মেটাডেটা আপডেট বিফল হৈছে। {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "বৰ্তমানৰ গীতৰ এক্সটেনশ্যন ({{ext}}) মেটাডেটা পৰিবৰ্তনৰ বাবে সমৰ্থিত নোহোৱাৰ বাবে গীতৰ কথা সংৰক্ষণ কৰিব নোৱাৰি।",
-    "LASTFM_LOGIN_SUCCESS": "আপুনি সফলতাৰে LastFMত লগ ইন কৰিছে।",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{total}}টা গীতৰ ভিতৰত {{value}}টা সম্পূৰ্ণ হৈছে।",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "{{total}}টা গীতৰ ভিতৰত {{value}}টাৰ বাবে পেলেট উৎপন্ন কৰা হৈছে।",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "{{total}}টা ধাৰাৰ ভিতৰত {{value}}টাৰ বাবে পেলেট উৎপন্ন কৰা হৈছে।",

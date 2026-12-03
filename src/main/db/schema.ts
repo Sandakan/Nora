@@ -82,12 +82,6 @@ export const swatchTypeEnum = pgEnum('swatch_type', [
 ]);
 export const repeatModeEnum = pgEnum('repeat_mode', ['false', 'repeat', 'repeat-1']);
 export const windowStateEnum = pgEnum('window_state', ['normal', 'maximized', 'minimized']);
-export const scrobbleOperationTypeEnum = pgEnum('scrobble_operation_type', [
-  'scrobble',
-  'track.love',
-  'track.unlove'
-]);
-export const scrobbleStatusEnum = pgEnum('scrobble_status', ['pending', 'sending', 'failed']);
 
 // ============================================================================
 // Tables
@@ -413,15 +407,6 @@ export const userSettings = pgTable(
     traySingleClickTogglesWindow: boolean('tray_single_click_toggles_window')
       .notNull()
       .default(false),
-    sendSongScrobblingDataToLastFM: boolean('send_song_scrobbling_data_to_lastfm')
-      .notNull()
-      .default(false),
-    sendSongFavoritesDataToLastFM: boolean('send_song_favorites_data_to_lastfm')
-      .notNull()
-      .default(false),
-    sendNowPlayingSongDataToLastFM: boolean('send_now_playing_song_data_to_lastfm')
-      .notNull()
-      .default(false),
     saveLyricsInLrcFilesForSupportedSongs: boolean('save_lyrics_in_lrc_files_for_supported_songs')
       .notNull()
       .default(true),
@@ -450,10 +435,6 @@ export const userSettings = pgTable(
 
     // Optional settings
     customLrcFilesSaveLocation: text('custom_lrc_files_save_location'),
-
-    // LastFM session data
-    lastFmSessionName: varchar('lastfm_session_name', { length: 255 }),
-    lastFmSessionKey: text('lastfm_session_key'),
 
     ...timestamps()
   },
@@ -746,7 +727,7 @@ export const albumsArtists = pgTable(
 );
 
 // ============================================================================
-// AI Recommendation & Last.fm Cache Tables
+// AI Recommendation Tables
 // ============================================================================
 
 export const songAudioFeatures = pgTable(
@@ -765,182 +746,10 @@ export const songAudioFeatures = pgTable(
     estimatedBpm: doublePrecision('estimated_bpm'),
     pulseClarity: doublePrecision('pulse_clarity'),
     featureVector: cube('feature_vector'),
-    globalListeners: integer('global_listeners'),
-    globalPlaycount: integer('global_playcount'),
-    lastfmSyncedAt: timestamp('lastfm_synced_at', { withTimezone: true }),
     featureVersion: integer('feature_version').notNull().default(1),
     ...timestamps()
   },
-  (t) => [
-    index('idx_song_audio_features_lastfm_synced').on(t.lastfmSyncedAt),
-    index('idx_song_audio_features_vector').using('gist', t.featureVector)
-  ]
-);
-
-export const songSimilarities = pgTable(
-  'song_similarities',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    sourceSongId: integer('source_song_id')
-      .notNull()
-      .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    targetSongId: integer('target_song_id').references(() => songs.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade'
-    }),
-    targetTitle: varchar('target_title', { length: 4096 }).notNull(),
-    targetTitleCI: citext('target_title_ci').generatedAlwaysAs(
-      (): SQL => sql`${songSimilarities.targetTitle}::citext`
-    ),
-    targetArtist: varchar('target_artist', { length: 1024 }).notNull(),
-    targetArtistCI: citext('target_artist_ci').generatedAlwaysAs(
-      (): SQL => sql`${songSimilarities.targetArtist}::citext`
-    ),
-    targetMbid: varchar('target_mbid', { length: 64 }),
-    targetUrl: text('target_url'),
-    matchScore: doublePrecision('match_score').notNull(),
-    ...timestamps()
-  },
-  (t) => [
-    check('chk_song_similarities_match_score', sql`${t.matchScore} >= 0 AND ${t.matchScore} <= 1`),
-    // Enforces uniqueness per source+target and covers sourceSongId lookups
-    uniqueIndex('uq_song_similarities_source_target').on(
-      t.sourceSongId,
-      t.targetTitleCI,
-      t.targetArtistCI
-    ),
-    index('idx_song_similarities_target')
-      .on(t.targetSongId)
-      .where(sql`${t.targetSongId} IS NOT NULL`),
-    index('idx_song_similarities_target_mbid')
-      .on(t.targetMbid)
-      .where(sql`${t.targetMbid} IS NOT NULL`),
-    index('idx_song_similarities_target_title_ci').on(t.targetTitleCI),
-    index('idx_song_similarities_match_score').on(t.matchScore.desc())
-  ]
-);
-
-export const artistSimilarities = pgTable(
-  'artist_similarities',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    sourceArtistId: integer('source_artist_id')
-      .notNull()
-      .references(() => artists.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    targetArtistId: integer('target_artist_id').references(() => artists.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade'
-    }),
-    targetArtistName: varchar('target_artist_name', { length: 1024 }).notNull(),
-    targetArtistNameCI: citext('target_artist_name_ci').generatedAlwaysAs(
-      (): SQL => sql`${artistSimilarities.targetArtistName}::citext`
-    ),
-    targetMbid: varchar('target_mbid', { length: 64 }),
-    targetUrl: text('target_url'),
-    matchScore: doublePrecision('match_score').notNull(),
-    ...timestamps()
-  },
-  (t) => [
-    check(
-      'chk_artist_similarities_match_score',
-      sql`${t.matchScore} >= 0 AND ${t.matchScore} <= 1`
-    ),
-    // Enforces uniqueness per source+target and covers sourceArtistId lookups
-    uniqueIndex('uq_artist_similarities_source_target').on(t.sourceArtistId, t.targetArtistNameCI),
-    index('idx_artist_similarities_target')
-      .on(t.targetArtistId)
-      .where(sql`${t.targetArtistId} IS NOT NULL`),
-    index('idx_artist_similarities_target_mbid')
-      .on(t.targetMbid)
-      .where(sql`${t.targetMbid} IS NOT NULL`),
-    index('idx_artist_similarities_target_name_ci').on(t.targetArtistNameCI),
-    index('idx_artist_similarities_match_score').on(t.matchScore.desc())
-  ]
-);
-
-export const lastfmTags = pgTable(
-  'lastfm_tags',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    name: varchar('name', { length: 255 }).notNull(),
-    nameCI: citext('name_ci').generatedAlwaysAs((): SQL => sql`${lastfmTags.name}::citext`),
-    url: text('url'),
-    ...createdAtColumn()
-  },
-  (t) => [uniqueIndex('uq_lastfm_tags_name_ci').on(t.nameCI)]
-);
-
-export const songsLastfmTags = pgTable(
-  'songs_lastfm_tags',
-  {
-    songId: integer('song_id')
-      .notNull()
-      .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    tagId: integer('tag_id')
-      .notNull()
-      .references(() => lastfmTags.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    weight: integer('weight').notNull().default(0)
-  },
-  (t) => [
-    primaryKey({ columns: [t.songId, t.tagId] }),
-    index('idx_songs_lastfm_tags_tag_id').on(t.tagId)
-  ]
-);
-
-export const artistsLastfmTags = pgTable(
-  'artists_lastfm_tags',
-  {
-    artistId: integer('artist_id')
-      .notNull()
-      .references(() => artists.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    tagId: integer('tag_id')
-      .notNull()
-      .references(() => lastfmTags.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    weight: integer('weight').notNull().default(0)
-  },
-  (t) => [
-    primaryKey({ columns: [t.artistId, t.tagId] }),
-    index('idx_artists_lastfm_tags_tag_id').on(t.tagId)
-  ]
-);
-
-export const albumsLastfmTags = pgTable(
-  'albums_lastfm_tags',
-  {
-    albumId: integer('album_id')
-      .notNull()
-      .references(() => albums.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    tagId: integer('tag_id')
-      .notNull()
-      .references(() => lastfmTags.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    weight: integer('weight').notNull().default(0)
-  },
-  (t) => [
-    primaryKey({ columns: [t.albumId, t.tagId] }),
-    index('idx_albums_lastfm_tags_tag_id').on(t.tagId)
-  ]
-);
-
-export const scrobbleQueue = pgTable(
-  'scrobble_queue',
-  {
-    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-    songId: integer('song_id').references(() => songs.id, {
-      onDelete: 'set null',
-      onUpdate: 'cascade'
-    }),
-    startTimeSecs: integer('start_time_secs'),
-    operationType: scrobbleOperationTypeEnum('operation_type').notNull(),
-    trackTitle: varchar('track_title', { length: 4096 }),
-    artistNames: text('artist_names'),
-    status: scrobbleStatusEnum('status').notNull().default('pending'),
-    retryCount: integer('retry_count').notNull().default(0),
-    ...timestamps()
-  },
-  (t) => [
-    check('chk_scrobble_queue_retry_count_non_negative', sql`${t.retryCount} >= 0`),
-    index('idx_scrobble_queue_status_created_at').on(t.status, t.createdAt.asc())
-  ]
+  (t) => [index('idx_song_audio_features_vector').using('gist', t.featureVector)]
 );
 
 // ============================================================================
@@ -1035,13 +844,6 @@ export const relations = defineRelations(
     artworksPlaylists,
     albumsArtists,
     songAudioFeatures,
-    songSimilarities,
-    artistSimilarities,
-    lastfmTags,
-    songsLastfmTags,
-    artistsLastfmTags,
-    albumsLastfmTags,
-    scrobbleQueue,
     playbackPreferences,
     playbackSession,
     playbackQueue
@@ -1076,20 +878,13 @@ export const relations = defineRelations(
     albums: {
       songs: r.many.albumsSongs(),
       artists: r.many.albumsArtists(),
-      artworks: r.many.albumsArtworks(),
-      lastfmTags: r.many.albumsLastfmTags()
+      artworks: r.many.albumsArtworks()
     },
 
     artists: {
       songs: r.many.artistsSongs(),
       albums: r.many.albumsArtists(),
-      artworks: r.many.artistsArtworks(),
-      similarities: r.many.artistSimilarities({
-        from: r.artists.id,
-        to: r.artistSimilarities.sourceArtistId,
-        alias: 'artist_similarities_source'
-      }),
-      lastfmTags: r.many.artistsLastfmTags()
+      artworks: r.many.artistsArtworks()
     },
 
     musicFolders: {
@@ -1113,13 +908,7 @@ export const relations = defineRelations(
       playHistory: r.many.playHistory(),
       playEvents: r.many.playEvents(),
       seekEvents: r.many.seekEvents(),
-      skipEvents: r.many.skipEvents(),
-      similarities: r.many.songSimilarities({
-        from: r.songs.id,
-        to: r.songSimilarities.sourceSongId,
-        alias: 'song_similarities_source'
-      }),
-      lastfmTags: r.many.songsLastfmTags()
+      skipEvents: r.many.skipEvents()
     },
 
     artworks: {
@@ -1190,13 +979,6 @@ export const relations = defineRelations(
         from: r.playHistory.songId,
         to: r.songs.id,
         optional: false
-      })
-    },
-
-    scrobbleQueue: {
-      song: r.one.songs({
-        from: r.scrobbleQueue.songId,
-        to: r.songs.id
       })
     },
 
@@ -1342,79 +1124,6 @@ export const relations = defineRelations(
       song: r.one.songs({
         from: r.songAudioFeatures.songId,
         to: r.songs.id,
-        optional: false
-      })
-    },
-
-    songSimilarities: {
-      sourceSong: r.one.songs({
-        from: r.songSimilarities.sourceSongId,
-        to: r.songs.id,
-        optional: false,
-        alias: 'song_similarities_source'
-      }),
-      targetSong: r.one.songs({
-        from: r.songSimilarities.targetSongId,
-        to: r.songs.id,
-        alias: 'song_similarities_target'
-      })
-    },
-
-    artistSimilarities: {
-      sourceArtist: r.one.artists({
-        from: r.artistSimilarities.sourceArtistId,
-        to: r.artists.id,
-        optional: false,
-        alias: 'artist_similarities_source'
-      }),
-      targetArtist: r.one.artists({
-        from: r.artistSimilarities.targetArtistId,
-        to: r.artists.id,
-        alias: 'artist_similarities_target'
-      })
-    },
-
-    lastfmTags: {
-      songs: r.many.songsLastfmTags(),
-      artists: r.many.artistsLastfmTags(),
-      albums: r.many.albumsLastfmTags()
-    },
-
-    songsLastfmTags: {
-      song: r.one.songs({
-        from: r.songsLastfmTags.songId,
-        to: r.songs.id,
-        optional: false
-      }),
-      tag: r.one.lastfmTags({
-        from: r.songsLastfmTags.tagId,
-        to: r.lastfmTags.id,
-        optional: false
-      })
-    },
-
-    artistsLastfmTags: {
-      artist: r.one.artists({
-        from: r.artistsLastfmTags.artistId,
-        to: r.artists.id,
-        optional: false
-      }),
-      tag: r.one.lastfmTags({
-        from: r.artistsLastfmTags.tagId,
-        to: r.lastfmTags.id,
-        optional: false
-      })
-    },
-
-    albumsLastfmTags: {
-      album: r.one.albums({
-        from: r.albumsLastfmTags.albumId,
-        to: r.albums.id,
-        optional: false
-      }),
-      tag: r.one.lastfmTags({
-        from: r.albumsLastfmTags.tagId,
-        to: r.lastfmTags.id,
         optional: false
       })
     }

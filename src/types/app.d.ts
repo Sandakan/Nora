@@ -7,8 +7,6 @@ import { api } from '../preload';
 import { ButtonProps } from '../renderer/src/components/Button';
 import { DropdownOption } from '../renderer/src/components/Dropdown';
 import { songSortTypes } from '../renderer/src/components/SongsPage/SongOptions';
-import { LastFMSessionData } from './last_fm_api';
-import { SimilarArtist, Tag } from './last_fm_artist_info_api';
 
 declare global {
   interface Window {
@@ -164,8 +162,6 @@ declare global {
     highEnergyRatio: number | null;
     estimatedBpm: number | null;
     pulseClarity: number | null;
-    globalListeners: number | null;
-    globalPlaycount: number | null;
     featureVersion: number;
     updatedAt: string | null;
   }
@@ -187,7 +183,7 @@ declare global {
     song: SongData;
     score: number;
     reason: string;
-    matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag';
+    matchType: 'acoustic' | 'circadian' | 'rediscovery' | 'genre';
   }
 
   interface PaletteData extends NodeVibrantPalette {
@@ -479,16 +475,12 @@ declare global {
     | 'preferences.autoLaunchApp'
     | 'preferences.hideWindowOnClose'
     | 'preferences.openWindowAsHiddenOnSystemStart'
-    | 'preferences.sendSongScrobblingDataToLastFM'
-    | 'preferences.sendSongFavoritesDataToLastFM'
-    | 'preferences.sendNowPlayingSongDataToLastFM'
     | 'preferences.saveLyricsInLrcFilesForSupportedSongs'
     | 'preferences.autoTranslateLyrics'
     | 'preferences.autoConvertLyrics'
     | 'preferences.enableDiscordRPC'
     | 'preferences.saveVerboseLogs'
     | 'customLrcFilesSaveLocation'
-    | 'lastFmSessionData'
     | 'storageMetrics'
     | PageSortTypes;
 
@@ -524,9 +516,6 @@ declare global {
     isMiniPlayerAlwaysOnTop: boolean;
     hideWindowOnClose: boolean;
     traySingleClickTogglesWindow: boolean;
-    sendSongScrobblingDataToLastFM: boolean;
-    sendSongFavoritesDataToLastFM: boolean;
-    sendNowPlayingSongDataToLastFM: boolean;
     saveLyricsInLrcFilesForSupportedSongs: boolean;
     enableDiscordRPC: boolean;
     saveVerboseLogs: boolean;
@@ -543,11 +532,7 @@ declare global {
     windowState: WindowState;
     recentSearches: string[];
     customLrcFilesSaveLocation: string | null;
-    lastFmSessionName: string | null;
-    lastFmSessionKey: string | null;
   }
-
-  type LastFmSessionStatus = 'CONNECTED' | 'EXPIRED_OR_INVALID' | 'NOT_CONNECTED';
 
   interface UserData extends UserSettings {}
 
@@ -888,17 +873,9 @@ declare global {
     tags?: Tag[];
   }
 
-  interface SimilarArtistInfo {
-    availableArtists: SimilarArtist[];
-    unAvailableArtists: SimilarArtist[];
-  }
-
   interface ArtistInfoFromNet {
     artistArtworks?: OnlineArtistArtworks;
     artistPalette?: PaletteData;
-    artistBio?: string;
-    similarArtists: SimilarArtistInfo;
-    tags: Tag[];
   }
 
   interface OnlineArtistArtworks {
@@ -1048,8 +1025,6 @@ declare global {
     | 'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE'
     | 'LYRICS_CONVERT_SUCCESS'
     | 'RESET_CONVERTED_LYRICS_SUCCESS'
-    | 'LASTFM_LOGIN_SUCCESS'
-    | 'LASTFM_SESSION_EXPIRED'
     | 'ENCRYPTION_UNAVAILABLE'
     | 'APPDATA_EXPORT_STARTED'
     | 'APPDATA_IMPORT_STARTED'
@@ -1416,7 +1391,7 @@ declare global {
 
   // ? Song metadata results related types
 
-  export type SongMetadataSource = 'LAST_FM' | 'GENIUS' | 'DEEZER' | 'ITUNES';
+  export type SongMetadataSource = 'GENIUS' | 'DEEZER' | 'ITUNES';
 
   interface SongMetadataResultFromInternet {
     title: string;

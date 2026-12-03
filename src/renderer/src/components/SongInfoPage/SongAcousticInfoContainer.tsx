@@ -169,15 +169,6 @@ const SongAcousticInfoContainer = ({ songId }: Props) => {
                 tooltip="Rate of sign-changes along the waveform; correlates with percussive noise and attack sharpness"
               />
 
-              {(features.globalListeners !== null || features.globalPlaycount !== null) && (
-                <SongAdditionalInfoItem
-                  label={t('songInfoPage.globalPopularity', 'Global Popularity')}
-                  value={`${(features.globalListeners ?? 0).toLocaleString()} ${t('songInfoPage.listeners', 'listeners')} • ${(features.globalPlaycount ?? 0).toLocaleString()} ${t('songInfoPage.plays', 'plays')}`}
-                  technicalLabel="Last.fm Global Scrobble Statistics"
-                  tooltip="Global listener count and total playcount synced from the Last.fm community database"
-                />
-              )}
-
               <div className="border-background-color-1/30 dark:border-dark-background-color-1/30 mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
                 <div className="text-font-color-dimmed dark:text-dark-font-color-dimmed flex items-center text-xs">
                   <span className="material-icons-round-outlined mr-1.5 text-base leading-none">

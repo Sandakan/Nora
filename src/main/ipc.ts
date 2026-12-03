@@ -18,7 +18,6 @@ import exportAppData from './core/exportAppData';
 import exportPlaylist from './core/exportPlaylist';
 import fetchAlbumData from './core/fetchAlbumData';
 import fetchArtistData from './core/fetchArtistData';
-import fetchSongInfoFromLastFM from './core/fetchSongInfoFromLastFM';
 import { getAllFavoriteSongs } from './core/getAllFavoriteSongs';
 import { getAllHistorySongs } from './core/getAllHistorySongs';
 import getAllSongs from './core/getAllSongs';
@@ -92,12 +91,6 @@ import {
   updateTraySingleClickBehavior
 } from './main';
 import { generatePalettes } from './other/generatePalette';
-import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
-import getAlbumInfoFromLastFM from './other/lastFm/getAlbumInfoFromLastFM';
-import { getLastFmSessionStatus } from './other/lastFm/getLastFMAuthData';
-import getSimilarTracks from './other/lastFm/getSimilarTracks';
-import scrobbleSong from './other/lastFm/scrobbleSong';
-import sendNowPlayingSongDataToLastFM from './other/lastFm/sendNowPlayingSongDataToLastFM';
 import reParseSong from './parseSong/reParseSong';
 import { playbackService } from './playback';
 import {
@@ -403,12 +396,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       ) => getSongInfo(songIds, sortType, filterType, limit, preserveIdOrder)
     );
 
-    ipcMain.handle('app/getSimilarTracksForASong', (_, songId: number) => getSimilarTracks(songId));
-
-    ipcMain.handle('app/getAlbumInfoFromLastFM', (_, albumId: number) =>
-      getAlbumInfoFromLastFM(albumId)
-    );
-
     ipcMain.handle('app/getSongListeningData', (_, songIds: number[]) => getListeningData(songIds));
 
     ipcMain.handle(
@@ -424,20 +411,8 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.handle('app/generatePalettes', generatePalettes);
 
-    ipcMain.handle('app/scrobbleSong', (_, songId: number, startTimeInSecs: number) =>
-      scrobbleSong(songId, startTimeInSecs)
-    );
-
-    ipcMain.handle('app/sendNowPlayingSongDataToLastFM', (_, songId: number) =>
-      sendNowPlayingSongDataToLastFM(songId)
-    );
-
     ipcMain.handle('app/getArtistArtworks', (_, artistId: number) =>
       getArtistInfoFromNet(artistId)
-    );
-
-    ipcMain.handle('app/fetchSongInfoFromNet', (_, songTitle: string, songArtists: string[]) =>
-      fetchSongInfoFromLastFM(songTitle, songArtists)
     );
 
     ipcMain.handle(
@@ -596,12 +571,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.on('app/openInBrowser', (_, url: string) => shell.openExternal(url));
 
-    ipcMain.on('app/loginToLastFmInBrowser', () =>
-      shell.openExternal(
-        `http://www.last.fm/api/auth/?api_key=${import.meta.env.MAIN_VITE_LAST_FM_API_KEY}&cb=nora://auth?service=lastfm`
-      )
-    );
-
     ipcMain.handle('app/exportAppData', (_, localStorageData: string) =>
       exportAppData(localStorageData)
     );
@@ -644,8 +613,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       getMusicFolderData(folderPaths, sortType)
     );
 
-    ipcMain.handle('app/getLastFmSessionStatus', () => getLastFmSessionStatus());
-
     ipcMain.handle('app/isMetadataUpdatesPending', (_, songPath: string) =>
       isMetadataUpdatesPending(removeDefaultAppProtocolFromFilePath(songPath))
     );
@@ -670,7 +637,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
           ? `App connected to the internet successfully`
           : `App disconnected from the internet`
       );
-      if (isConnected) flushScrobbleQueue();
     });
 
     ipcMain.handle('app/getArtworksForMultipleArtworksCover', (_, songIds: number[]) =>

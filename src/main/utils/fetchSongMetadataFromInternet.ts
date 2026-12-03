@@ -1,7 +1,6 @@
 import type { AppleITunesMusicAPI } from '../../types/apple_itunes_music_api';
 import type { DeezerTrackDataAPI, DeezerTrackResultsAPI } from '../../types/deezer_api';
 import type { GeniusLyricsAPI, GeniusSongMetadataResponse } from '../../types/genius_lyrics_api';
-import type { LastFMHitCache, LastFMTrackInfoApi } from '../../types/last_fm_api';
 import logger from '../logger';
 
 const resultsController = new AbortController();
@@ -51,7 +50,7 @@ async function fetchSongMetadataResultsFromITunes(
     }
     logger.warn(`Failed to fetch song metadata from itunes api.`, { songArtist, songTitle });
   }
-  logger.error('Failed to fetch song metadata results from LastFM', {
+  logger.error('Failed to fetch song metadata results from iTunes', {
     status: res.status,
     statusText: res.statusText
   });
@@ -67,59 +66,6 @@ const fetchSongMetadataFromItunes = (sourceId: string) => {
   logger.warn(`No hit found for the given sourceId.`, { sourceId });
   return undefined;
 };
-
-const LAST_FM_API_URL = 'http://ws.audioscrobbler.com/2.0/';
-const lastFMHitCache = { id: '' } as LastFMHitCache;
-
-async function fetchSongMetadataResultsFromLastFM(
-  songTitle: string,
-  songArtist?: string
-): Promise<SongMetadataResultFromInternet[]> {
-  const LAST_FM_API_KEY = import.meta.env.MAIN_VITE_LAST_FM_API_KEY;
-
-  if (typeof LAST_FM_API_KEY !== 'string') {
-    logger.error('LAST_FM_API_KEY not found.', { LAST_FM_API_KEY });
-    throw new Error('LAST_FM_API_KEY not found');
-  }
-
-  const url = new URL(LAST_FM_API_URL);
-  url.searchParams.set('method', 'track.getInfo');
-  url.searchParams.set('format', 'json');
-  url.searchParams.set('api_key', LAST_FM_API_KEY);
-  url.searchParams.set('track', songTitle);
-  if (songArtist) url.searchParams.set('artist', songArtist);
-
-  const res = await fetch(url, { signal: resultsController.signal });
-
-  if (res.ok) {
-    const data = (await res.json()) as LastFMTrackInfoApi;
-
-    if ('track' in data) {
-      const { track } = data;
-      const result: SongMetadataResultFromInternet = {
-        title: track.name,
-        artists: [track.artist.name],
-        artworkPaths: track?.album?.image.map((x) => x['#text']) ?? [],
-        album: track?.album?.title || 'Unknown Album Title',
-        genres: track?.toptags?.tag ? track?.toptags?.tag.map((x) => x.name) : [],
-        source: 'LAST_FM',
-        // LastFM api isn't working as expected to provide searching for multiple hits.
-        sourceId: track.name
-      };
-
-      lastFMHitCache.id = track.name;
-      lastFMHitCache.data = result;
-
-      return [result];
-    }
-  }
-
-  logger.warn('Failed to fetch song metadata results from LastFM.', {
-    status: res.status,
-    statusText: res.statusText
-  });
-  return [];
-}
 
 const GENIUS_API_BASE_URL = 'https://api.genius.com/';
 
@@ -356,10 +302,6 @@ export const searchSongMetadataResultsInInternet = async (
     songTitle,
     songArtsits ? songArtsits.join(' ') : undefined
   ).catch((error) => logger.warn(`Failed to fetch song metadata hits from Genius API.`, { error }));
-  const lastFMHits = fetchSongMetadataResultsFromLastFM(
-    songTitle,
-    songArtsits ? songArtsits.join(' ') : undefined
-  ).catch((error) => logger.warn(`Failed to fetch song metadata hits from LastFM API.`, { error }));
   const deezerHits = searchSongMetadataResultsInDeezer(
     songTitle,
     songArtsits ? songArtsits.join(' ') : undefined
@@ -367,7 +309,7 @@ export const searchSongMetadataResultsInInternet = async (
     logger.warn(`Failed to fetch song metadata hits from Deezer API.;`, { error })
   );
 
-  const hits = await Promise.all([itunesHits, geniusHits, deezerHits, lastFMHits]);
+  const hits = await Promise.all([itunesHits, geniusHits, deezerHits]);
   const allHits = hits.flat(2);
 
   if (Array.isArray(allHits) && allHits.length > 0) return allHits.filter((x) => x);
@@ -379,8 +321,6 @@ export const fetchSongMetadataFromInternet = async (
   sourceId: string
 ): Promise<SongMetadataResultFromInternet | undefined> => {
   // metadataController.abort();
-  if (source === 'LAST_FM' && lastFMHitCache.id === sourceId) return lastFMHitCache.data;
-
   if (source === 'ITUNES') {
     const metadata = fetchSongMetadataFromItunes(sourceId);
     if (metadata) return metadata;

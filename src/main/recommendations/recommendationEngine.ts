@@ -3,11 +3,13 @@ import logger from '@main/logger';
 
 import getSongInfo from '../core/getSongInfo';
 
+export type RecommendationMatchType = 'acoustic' | 'circadian' | 'rediscovery' | 'genre';
+
 export interface RecommendedSongResult {
   song: SongData;
   score: number;
   reason: string;
-  matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag';
+  matchType: RecommendationMatchType;
 }
 
 export interface PersonalizedRecommendationOptions {
@@ -77,8 +79,8 @@ export const getCircadianTimeBlock = (hour: number) => {
 /**
  * Multi-Horizon Personalized Recommendation Scorer. Combines Session Seeds (0.40), Circadian
  * Time-of-Day (0.25), Long-Term Favorites & High-Completion History (0.35), minus Skip Penalties
- * (-0.35). Scores candidate library songs across acoustic Euclidean distance, Last.fm graph
- * connections, genre/tag overlap, and library novelty. Applies MMR artist diversity.
+ * (-0.35). Scores candidate library songs across acoustic Euclidean distance, local genre overlap,
+ * and library novelty. Applies MMR artist diversity.
  */
 export const getPersonalizedRecommendations = async (
   options?: PersonalizedRecommendationOptions
@@ -227,7 +229,7 @@ export const getPersonalizedRecommendations = async (
 
     // 6. Query Candidate Songs (exclude current session seeds to avoid immediate self-recommendation)
     const allFeatureCandidates = await db.query.songAudioFeatures.findMany({
-      columns: { songId: true, featureVector: true, globalListeners: true },
+      columns: { songId: true, featureVector: true },
       limit: 200
     });
 
@@ -258,58 +260,38 @@ export const getPersonalizedRecommendations = async (
       }));
     }
 
-    // 7. Graph & Tag Data for User
+    // 7. Local Genre Data for User & Candidates
     const userRelevantSongIds = [...new Set([...sessionSongIds, ...longTermSongIds])];
 
-    const graphSimilarities =
+    const userGenreRows =
       userRelevantSongIds.length > 0
-        ? await db.query.songSimilarities.findMany({
-            where: { sourceSongId: { in: userRelevantSongIds } },
-            columns: { targetSongId: true, matchScore: true, targetTitle: true }
-          })
-        : [];
-
-    const graphMap = new Map<number, { matchScore: number; sourceTitle?: string }>();
-    for (const sim of graphSimilarities) {
-      if (sim.targetSongId) {
-        const existing = graphMap.get(sim.targetSongId);
-        if (!existing || sim.matchScore > existing.matchScore) {
-          graphMap.set(sim.targetSongId, {
-            matchScore: sim.matchScore,
-            sourceTitle: sim.targetTitle
-          });
-        }
-      }
-    }
-
-    // User tags from userRelevantSongIds
-    const userTagRows =
-      userRelevantSongIds.length > 0
-        ? await db.query.songsLastfmTags.findMany({
+        ? await db.query.genresSongs.findMany({
             where: { songId: { in: userRelevantSongIds } },
-            columns: { tagId: true, weight: true }
+            columns: { genreId: true }
           })
         : [];
-    const userTagWeightMap = new Map<number, number>();
-    for (const t of userTagRows) {
-      userTagWeightMap.set(t.tagId, (userTagWeightMap.get(t.tagId) ?? 0) + (t.weight || 1));
+    const userGenreWeightMap = new Map<number, number>();
+    let totalUserGenreWeight = 0;
+    for (const g of userGenreRows) {
+      userGenreWeightMap.set(g.genreId, (userGenreWeightMap.get(g.genreId) ?? 0) + 1);
+      totalUserGenreWeight += 1;
     }
 
-    // Candidate tags
+    // Candidate genres
     const candidateSongIds = candidates.map((c) => c.songId);
-    const candidateTagRows =
+    const candidateGenreRows =
       candidateSongIds.length > 0
-        ? await db.query.songsLastfmTags.findMany({
+        ? await db.query.genresSongs.findMany({
             where: { songId: { in: candidateSongIds } },
-            columns: { songId: true, tagId: true, weight: true }
+            columns: { songId: true, genreId: true }
           })
         : [];
-    const candidateTagsBySong = new Map<number, Map<number, number>>();
-    for (const ct of candidateTagRows) {
-      if (!candidateTagsBySong.has(ct.songId)) {
-        candidateTagsBySong.set(ct.songId, new Map());
+    const candidateGenresBySong = new Map<number, Set<number>>();
+    for (const cg of candidateGenreRows) {
+      if (!candidateGenresBySong.has(cg.songId)) {
+        candidateGenresBySong.set(cg.songId, new Set());
       }
-      candidateTagsBySong.get(ct.songId)!.set(ct.tagId, ct.weight || 1);
+      candidateGenresBySong.get(cg.songId)!.add(cg.genreId);
     }
 
     // Play counts / play dates for novelty
@@ -330,10 +312,9 @@ export const getPersonalizedRecommendations = async (
       songId: number;
       score: number;
       reason: string;
-      matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag';
+      matchType: RecommendationMatchType;
       acousticScore: number;
-      graphScore: number;
-      tagScore: number;
+      genreScore: number;
       noveltyScore: number;
     }
 
@@ -349,21 +330,15 @@ export const getPersonalizedRecommendations = async (
         acousticScore = Math.max(0, 1.0 - dist / maxSqrt14);
       }
 
-      // Graph score (0.0 to 1.0)
-      const graphMatch = graphMap.get(cand.songId);
-      const graphScore = graphMatch ? Math.min(1.0, graphMatch.matchScore) : 0;
-
-      // Tag overlap score (0.0 to 1.0)
-      const candTags = candidateTagsBySong.get(cand.songId);
-      let tagScore = 0;
-      if (candTags && userTagWeightMap.size > 0) {
-        let intersection = 0;
-        for (const [tagId, candWeight] of candTags) {
-          if (userTagWeightMap.has(tagId)) {
-            intersection += Math.min(candWeight, userTagWeightMap.get(tagId)!);
-          }
+      // Local genre overlap score (0.0 to 1.0)
+      const candGenres = candidateGenresBySong.get(cand.songId);
+      let genreScore = 0;
+      if (candGenres && totalUserGenreWeight > 0) {
+        let matchedWeight = 0;
+        for (const genreId of candGenres) {
+          matchedWeight += userGenreWeightMap.get(genreId) ?? 0;
         }
-        tagScore = Math.min(1.0, intersection / 100.0);
+        genreScore = Math.min(1.0, (matchedWeight / totalUserGenreWeight) * 2);
       }
 
       // Novelty score (0.0 to 1.0)
@@ -378,26 +353,22 @@ export const getPersonalizedRecommendations = async (
       }
 
       // Final Composite Score:
-      // Acoustic (0.35) + Graph (0.30) + Tag Overlap (0.20) + Novelty (0.15)
-      const totalScore =
-        0.35 * acousticScore + 0.3 * graphScore + 0.2 * tagScore + 0.15 * noveltyScore;
+      // Acoustic (0.55) + Local Genre Overlap (0.25) + Novelty (0.20)
+      const totalScore = 0.55 * acousticScore + 0.25 * genreScore + 0.2 * noveltyScore;
 
       // Determine human-readable reason & matchType
       let reason = 'Matches your acoustic taste';
-      let matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag' = 'acoustic';
+      let matchType: RecommendationMatchType = 'acoustic';
 
-      if (graphScore >= 0.5 && graphMatch?.sourceTitle) {
-        reason = `Because you listened to ${graphMatch.sourceTitle}`;
-        matchType = 'graph';
-      } else if (circadianCentroid && vec && euclideanDistance(vec, circadianCentroid) < 1.0) {
+      if (circadianCentroid && vec && euclideanDistance(vec, circadianCentroid) < 1.0) {
         reason = `${circadianInfo.label}`;
         matchType = 'circadian';
       } else if (noveltyScore >= 0.8 && acousticScore >= 0.6) {
         reason = 'Rediscover this library gem';
         matchType = 'rediscovery';
-      } else if (tagScore >= 0.5) {
+      } else if (genreScore >= 0.5) {
         reason = 'Fits your favorite genres';
-        matchType = 'tag';
+        matchType = 'genre';
       }
 
       scoredCandidates.push({
@@ -406,8 +377,7 @@ export const getPersonalizedRecommendations = async (
         reason,
         matchType,
         acousticScore,
-        graphScore,
-        tagScore,
+        genreScore,
         noveltyScore
       });
     }
@@ -480,8 +450,8 @@ export const getPersonalizedRecommendations = async (
 };
 
 /**
- * Hybrid Similarity for a Specific Song. Blends local acoustic Euclidean distance (0.45) with
- * Last.fm track similarity (0.35) and artist/genre overlap (0.20). Fully functional offline.
+ * Hybrid Similarity for a Specific Song. Blends local acoustic Euclidean distance (0.75) with local
+ * genre and artist overlap (0.25). Fully functional offline.
  */
 export const getSimilarSongsForTrack = async (
   songId: number,
@@ -495,18 +465,19 @@ export const getSimilarSongsForTrack = async (
 
     const seedVector = seedFeature ? parseVector(seedFeature.featureVector) : null;
 
-    // Last.fm cached similarities
-    const directSimilarities = await db.query.songSimilarities.findMany({
-      where: { sourceSongId: songId },
-      columns: { targetSongId: true, matchScore: true, targetTitle: true }
-    });
-
-    const graphMap = new Map<number, number>();
-    for (const sim of directSimilarities) {
-      if (sim.targetSongId) {
-        graphMap.set(sim.targetSongId, sim.matchScore);
-      }
-    }
+    // Seed genres & artists for local metadata similarity
+    const [seedGenreRows, seedArtistRows] = await Promise.all([
+      db.query.genresSongs.findMany({
+        where: { songId },
+        columns: { genreId: true }
+      }),
+      db.query.artistsSongs.findMany({
+        where: { songId },
+        columns: { artistId: true }
+      })
+    ]);
+    const seedGenreSet = new Set(seedGenreRows.map((g) => g.genreId));
+    const seedArtistSet = new Set(seedArtistRows.map((a) => a.artistId));
 
     // All available feature candidates
     const allFeatures = await db.query.songAudioFeatures.findMany({
@@ -515,13 +486,41 @@ export const getSimilarSongsForTrack = async (
     });
 
     const candidates = allFeatures.filter((f) => f.songId !== songId);
+    const candidateIds = candidates.map((c) => c.songId);
+
+    const [candGenreRows, candArtistRows] =
+      candidateIds.length > 0
+        ? await Promise.all([
+            db.query.genresSongs.findMany({
+              where: { songId: { in: candidateIds } },
+              columns: { songId: true, genreId: true }
+            }),
+            db.query.artistsSongs.findMany({
+              where: { songId: { in: candidateIds } },
+              columns: { songId: true, artistId: true }
+            })
+          ])
+        : [[], []];
+
+    const candGenresBySong = new Map<number, Set<number>>();
+    for (const row of candGenreRows) {
+      if (!candGenresBySong.has(row.songId)) candGenresBySong.set(row.songId, new Set());
+      candGenresBySong.get(row.songId)!.add(row.genreId);
+    }
+
+    const candArtistsBySong = new Map<number, Set<number>>();
+    for (const row of candArtistRows) {
+      if (!candArtistsBySong.has(row.songId)) candArtistsBySong.set(row.songId, new Set());
+      candArtistsBySong.get(row.songId)!.add(row.artistId);
+    }
+
     const maxSqrt14 = Math.sqrt(14);
 
     const scored: Array<{
       songId: number;
       score: number;
       reason: string;
-      matchType: 'acoustic' | 'graph' | 'tag';
+      matchType: RecommendationMatchType;
     }> = [];
 
     for (const cand of candidates) {
@@ -532,14 +531,40 @@ export const getSimilarSongsForTrack = async (
         acousticScore = Math.max(0, 1.0 - dist / maxSqrt14);
       }
 
-      const graphScore = graphMap.get(cand.songId) ?? 0;
-      const hybridScore = 0.55 * acousticScore + 0.45 * graphScore;
+      const candGenres = candGenresBySong.get(cand.songId);
+      let genreOverlap = 0;
+      if (seedGenreSet.size > 0 && candGenres && candGenres.size > 0) {
+        let intersection = 0;
+        for (const g of candGenres) {
+          if (seedGenreSet.has(g)) intersection += 1;
+        }
+        const union = seedGenreSet.size + candGenres.size - intersection;
+        genreOverlap = union > 0 ? intersection / union : 0;
+      }
+
+      const candArtists = candArtistsBySong.get(cand.songId);
+      let artistOverlap = 0;
+      if (seedArtistSet.size > 0 && candArtists) {
+        for (const a of candArtists) {
+          if (seedArtistSet.has(a)) {
+            artistOverlap = 1;
+            break;
+          }
+        }
+      }
+
+      const metadataOverlapScore =
+        seedGenreSet.size > 0
+          ? Math.min(1.0, 0.7 * genreOverlap + 0.3 * artistOverlap)
+          : artistOverlap * 0.5;
+
+      const hybridScore = 0.75 * acousticScore + 0.25 * metadataOverlapScore;
 
       let reason = 'Acoustically similar';
-      let matchType: 'acoustic' | 'graph' | 'tag' = 'acoustic';
-      if (graphScore > 0.5) {
+      let matchType: RecommendationMatchType = 'acoustic';
+      if (metadataOverlapScore >= 0.5) {
         reason = 'Similar style and genre';
-        matchType = 'graph';
+        matchType = 'genre';
       }
 
       scored.push({
