@@ -35,6 +35,7 @@ asarUnpack:
   - resources/**
   - node_modules/sharp/**/*
   - node_modules/@img/**/*
+  - node_modules/@emnapi/**/*
   - node_modules/audio-engine/dist/**/*
   - audio-engine/dist/**/*
 

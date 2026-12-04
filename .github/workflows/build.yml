@@ -290,6 +290,18 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: npm run package:linux
 
+      - name: Verify Linux sharp WASM runtime
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        run: |
+          if ls -d node_modules/@img/sharp-linux-* node_modules/@img/sharp-libvips-linux-* 2>/dev/null; then
+            echo "Error: native Linux sharp packages are still present"
+            exit 1
+          fi
+          test -f node_modules/@img/sharp-wasm32/package.json
+          ./node_modules/.bin/electron -e "const s = require('sharp'); console.log('sharp versions:', s.versions); s({create:{width:32,height:32,channels:3,background:'red'}}).webp().toBuffer().then(b => console.log('WASM WebP bytes:', b.length))"
+
       - name: Package macOS
         if: matrix.os == 'macos-latest'
         run: npm run package:mac-arm64

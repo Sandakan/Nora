@@ -70,8 +70,9 @@
     "uuid": "^12.0.0"
   },
   "_comments": {
-    "sharp": "Using WASM build for cross-platform compatibility. Install with: npm install --cpu=wasm32 sharp",
-    "prebuild:wasm": "Creates placeholder directory for Sharp platform compatibility due to package-lock.json references"
+    "sharp": "Using WASM build on Linux via prebuild:linux-wasm (@img/sharp-wasm32) to avoid GLib conflicts; Windows and macOS use native sharp binaries.",
+    "prebuild:wasm": "Creates placeholder directory for Sharp platform compatibility due to package-lock.json references",
+    "prebuild:linux-wasm": "Installs @img/sharp-wasm32 and removes native Linux sharp binaries before Linux builds"
   },
   "workspaces": [
     "audio-engine"
@@ -101,19 +102,20 @@
     "dev": "npm run build:engine:debug && electron-vite dev --watch --inspect --sourcemap",
     "build": "npm run build:engine && electron-vite build",
     "prebuild:wasm": "node -e \"const fs = require('fs'); const path = require('path'); const dir = path.join(__dirname, 'node_modules', '@img', 'sharp-darwin-arm64'); if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); console.log('Created placeholder for Sharp platform compatibility (using WASM build)'); }\"",
+    "prebuild:linux-wasm": "node scripts/setup-sharp-wasm.mjs",
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run prebuild:wasm && npm run build && electron-builder --dir --publish=never",
     "build:win": "npm run prebuild:wasm && npm run build && electron-builder --win --publish=never",
     "build:win-x64": "npm run prebuild:wasm && npm run build && electron-builder --win --x64 --publish=never",
     "build:mac": "npm run prebuild:wasm && npm run build && electron-builder --mac --publish=never",
     "build:mac-arm64": "npm run prebuild:wasm && npm run build && electron-builder --mac --arm64 --publish=never",
-    "build:linux": "npm run prebuild:wasm && npm run build && electron-builder --linux --publish=never",
-    "build:flatpak": "npm run build && electron-builder --linux --dir --publish=never",
+    "build:linux": "npm run prebuild:linux-wasm && npm run build && electron-builder --linux --publish=never",
+    "build:flatpak": "npm run prebuild:linux-wasm && npm run build && electron-builder --linux --dir --publish=never",
     "package:win": "npm run prebuild:wasm && electron-builder --win --publish=never",
     "package:win-x64": "npm run prebuild:wasm && electron-builder --win --x64 --publish=never",
     "package:mac": "npm run prebuild:wasm && electron-builder --mac --publish=never",
     "package:mac-arm64": "npm run prebuild:wasm && electron-builder --mac --arm64 --publish=never",
-    "package:linux": "npm run prebuild:wasm && electron-builder --linux --publish=never",
+    "package:linux": "npm run prebuild:linux-wasm && electron-builder --linux --publish=never",
     "db:migrate": "drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
