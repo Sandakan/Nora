@@ -43,6 +43,7 @@ import { resolveSeparateArtists } from './core/resolveSeparateArtists';
 import restoreBlacklistedFolders from './core/restoreBlacklistedFolder';
 import restoreBlacklistedSongs from './core/restoreBlacklistedSongs';
 import saveArtworkToSystem from './core/saveArtworkToSystem';
+import { saveLyricsToLrcFileWithDialog } from './core/saveLyricsToLrcFile';
 import sendAudioData from './core/sendAudioData';
 import sendAudioDataFromPath from './core/sendAudioDataFromPath';
 import sendPlaylistData from './core/sendPlaylistData';
@@ -382,6 +383,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.handle('app/saveLyricsToSong', (_, songPath: string, lyrics: SongLyrics) =>
       saveLyricsToSong(songPath, lyrics)
+    );
+
+    ipcMain.handle('app/saveLyricsToLrcFile', (_, songPath: string, lyrics: SongLyrics) =>
+      saveLyricsToLrcFileWithDialog(songPath, lyrics)
     );
 
     ipcMain.handle(

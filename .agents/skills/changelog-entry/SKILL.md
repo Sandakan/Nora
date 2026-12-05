@@ -24,6 +24,7 @@ The changelog tracks changes chronologically in reverse order (newest at the top
    - `### Known Issues` (Custom category used in Nora to list unresolved bugs).
 5. **No empty headers**: Do not include subheadings if there are no changes in that category.
 6. **Compare Links**: Add a GitHub comparison link at the bottom of the file comparing the new version with the previous version.
+7. **User-Friendly Wording**: Write entries for end users in plain, clear language—explain *what* changed and *why it matters* to someone using Nora. Avoid internal developer jargon (such as config keys, function/component names, npm package names, CI workflows, or test-suite details).
 
 ---
 

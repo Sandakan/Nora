@@ -217,7 +217,13 @@ const lyrics = {
   resetLyrics: (): Promise<SongLyrics> => ipcRenderer.invoke('app/resetLyrics'),
 
   saveLyricsToSong: (songPath: string, text: SongLyrics): Promise<void> =>
-    ipcRenderer.invoke('app/saveLyricsToSong', songPath, text)
+    ipcRenderer.invoke('app/saveLyricsToSong', songPath, text),
+
+  saveLyricsToLrcFile: (
+    songPath: string,
+    text: SongLyrics
+  ): Promise<{ saved: boolean; filePath?: string }> =>
+    ipcRenderer.invoke('app/saveLyricsToLrcFile', songPath, text)
 };
 
 // $ APP MESSAGES

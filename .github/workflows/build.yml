@@ -106,6 +106,15 @@ jobs:
       - name: Run TypeScript typecheck
         run: npm run typecheck
 
+      - name: Cache test audio fixtures
+        uses: actions/cache@v5
+        with:
+          path: test/assets/sample.*
+          key: test-audio-assets-${{ hashFiles('scripts/download-test-assets.mjs') }}
+
+      - name: Download missing test audio fixtures
+        run: npm run test:assets
+
       - name: Run Vitest tests
         run: npm test
 

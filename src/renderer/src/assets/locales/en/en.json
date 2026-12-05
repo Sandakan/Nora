@@ -886,8 +886,10 @@
 
   "lyricsEditorSavePrompt": {
     "lyricsUpdateSuccess": "Lyrics successfully updated.",
+    "lrcSaveSuccess": "Lyrics saved as LRC file.",
     "saveEditedLyrics": "Save edited lyrics",
     "copyLyrics": "Copy lyrics",
+    "saveAsLrc": "Save as LRC",
     "saveLyricsToSong": "Save lyrics to song",
     "saveLyricsNotSupported": "Nora currently doesn't support saving lyrics to songs in '{{format}}' audio format.",
     "saveLyricsFormatInfo": "* Lyrics are saved in <Hyperlink>LRC format</Hyperlink>.",

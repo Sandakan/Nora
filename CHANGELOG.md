@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added a **Save as LRC** button in both the Lyrics page and the Lyrics Editor save dialog, allowing you to export lyrics as an `.lrc` file to any folder (defaulting to your configured LRC save location or the song's folder) without modifying the audio file's tags.
+- Added metadata editing support for `.flac`, `.wav`, `.ogg`, `.aac`, `.m4a`, and `.opus` files in addition to `.mp3`, covering song details, lyrics, and cover art ([#431](https://github.com/Sandakan/Nora/issues/431)).
+
+### Fixed
+
+- Fixed a Linux crash when importing music folders or processing album artwork caused by a native image-processing library conflict ([#552](https://github.com/Sandakan/Nora/issues/552)).
+
 ## [4.0.0-alpha.9] - 2026-12-03
 
 <!-- release-flags: prerelease, incomplete-major, linux-untested -->
