@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import { getUserSettings } from '@main/db/queries/settings';
+import type { SaveDialogOptions } from 'electron';
 
 import { version } from '../../../package.json';
 import {
@@ -13,7 +14,9 @@ import {
   getOffsetFromLyricsString,
   getTitleFromLyricsString
 } from '../../common/parseLyrics';
+import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
 import logger from '../logger';
+import { showSaveDialog } from '../main';
 
 export const getLrcLyricsMetadata = (songLyrics: SongLyrics) => {
   const { unparsedLyrics } = songLyrics.lyrics;
@@ -94,7 +97,7 @@ export const getLrcLyricLinesFromParsedLyrics = (parsedLyrics: LyricLine[]) => {
   return lines;
 };
 
-const convertLyricsToLrcFormat = (songLyrics: SongLyrics) => {
+export const convertLyricsToLrcFormat = (songLyrics: SongLyrics) => {
   const { lyrics } = songLyrics;
   const { parsedLyrics } = lyrics;
 
@@ -118,7 +121,10 @@ const convertLyricsToLrcFormat = (songLyrics: SongLyrics) => {
   return lyricsArr.join('\n');
 };
 
-const getLrcFileSaveDirectory = async (songPathWithoutProtocol: string, lrcFileName: string) => {
+export const getLrcFileSaveDirectory = async (
+  songPathWithoutProtocol: string,
+  lrcFileName: string
+) => {
   const userData = await getUserSettings();
   const extensionDroppedLrcFileName = lrcFileName.replaceAll(path.extname(lrcFileName), '');
   let saveDirectory: string;
@@ -140,6 +146,49 @@ const saveLyricsToLRCFile = async (songPathWithoutProtocol: string, songLyrics: 
 
   await fs.writeFile(lrcFilePath, lrcFormattedLyrics);
   logger.debug(`Lyrics saved in LRC file successfully.`, { title: songLyrics.title, lrcFilePath });
+};
+
+/**
+ * Prompts the user with a native Save As dialog (defaulting to the configured LRC directory or the
+ * song's directory) and writes the lyrics as an `.lrc` file without modifying audio tags.
+ */
+export const saveLyricsToLrcFileWithDialog = async (
+  songPathWithProtocol: string,
+  songLyrics: SongLyrics
+): Promise<{ saved: boolean; filePath?: string }> => {
+  if (!songLyrics || songLyrics.lyrics.parsedLyrics.length === 0) {
+    return { saved: false };
+  }
+
+  const songPath = removeDefaultAppProtocolFromFilePath(songPathWithProtocol);
+  const songFileName = path.basename(songPath);
+  const defaultPath = await getLrcFileSaveDirectory(songPath, songFileName);
+
+  const saveOptions: SaveDialogOptions = {
+    title: 'Save Lyrics as LRC',
+    buttonLabel: 'Save LRC',
+    defaultPath,
+    filters: [{ name: 'LRC Lyrics', extensions: ['lrc'] }]
+  };
+
+  try {
+    const filePath = await showSaveDialog(saveOptions);
+    if (!filePath) return { saved: false };
+
+    const lrcFormattedLyrics = convertLyricsToLrcFormat(songLyrics);
+    await fs.writeFile(filePath, lrcFormattedLyrics);
+    logger.debug('Lyrics exported to LRC file via Save As dialog.', {
+      title: songLyrics.title,
+      filePath
+    });
+
+    return { saved: true, filePath };
+  } catch (error) {
+    if (error instanceof Error && error.message === 'PROMPT_CLOSED_BEFORE_INPUT') {
+      return { saved: false };
+    }
+    throw error;
+  }
 };
 
 export default saveLyricsToLRCFile;
