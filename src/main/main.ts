@@ -478,6 +478,9 @@ app
         },
         onPlaybackStateSideEffects: (isPlaying) => {
           toggleAudioPlayingState(isPlaying);
+        },
+        sendNotification: (messageCode, data) => {
+          sendMessageToRenderer({ messageCode, data });
         }
       });
       await playbackService.initialize();

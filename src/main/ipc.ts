@@ -279,6 +279,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       const current = await getUserSettings();
       const updated = enable !== undefined ? enable : !current.enableSmartAutoPlay;
       await saveUserSettings({ enableSmartAutoPlay: updated });
+      void playbackService.refreshNextTrackPreload();
       return updated;
     });
 

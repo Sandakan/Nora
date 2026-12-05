@@ -103,7 +103,8 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'NO_MORE_SONG_PALETTES',
       'PLAYLIST_IMPORT_TO_EXISTING_PLAYLIST',
       'PLAYLIST_NOT_FOUND',
-      'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE'
+      'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE',
+      'QUEUE_RESTARTED_FROM_TOP'
     ],
     iconName: 'info',
     iconClassName: 'material-icons-round-outlined'

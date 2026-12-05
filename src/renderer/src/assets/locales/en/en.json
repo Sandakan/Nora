@@ -1152,7 +1152,8 @@
     "APP_UPDATE_AVAILABLE": "A new update (v{{version}}) is available.",
     "APP_UPDATE_PROGRESS": "Downloading update...",
     "APP_UPDATE_DOWNLOADED": "Update v{{version}} downloaded and ready to install.",
-    "APP_UPDATE_ERROR": "Failed to check or download app update."
+    "APP_UPDATE_ERROR": "Failed to check or download app update.",
+    "QUEUE_RESTARTED_FROM_TOP": "Queue ended — restarted from the top."
   },
 
   "audioFeatureExplainerPrompt": {

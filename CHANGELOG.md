@@ -15,8 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a **Save as LRC** button in both the Lyrics page and the Lyrics Editor save dialog, allowing you to export lyrics as an `.lrc` file to any folder (defaulting to your configured LRC save location or the song's folder) without modifying the audio file's tags.
 - Added metadata editing support for `.flac`, `.wav`, `.ogg`, `.aac`, `.m4a`, and `.opus` files in addition to `.mp3`, covering song details, lyrics, and cover art ([#431](https://github.com/Sandakan/Nora/issues/431)).
 
+### Changed
+
+- Unified end-of-queue playback behavior when Repeat and Smart Auto-Play are off: finishing the last song or pressing Next now rewinds the queue to the first track, pauses at `0:00`, and displays a notification.
+- Improved Smart Auto-Play to pre-fetch and preload the next recommended track before the last song finishes for gapless transitions, and allowed pressing Next on the last song to advance into Smart Auto-Play.
+
 ### Fixed
 
+- Fixed an issue where Repeat All on a single-song queue failed to replay the song on track end or manual skip.
 - Fixed a Linux crash when importing music folders or processing album artwork caused by a native image-processing library conflict ([#552](https://github.com/Sandakan/Nora/issues/552)).
 
 ## [4.0.0-alpha.9] - 2026-12-03

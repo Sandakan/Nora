@@ -1077,7 +1077,8 @@ declare global {
     | 'SONG_REPARSE_SUCCESS'
     | 'ADDED_SONGS_TO_PLAYLIST'
     | 'ARTWORK_SAVED'
-    | 'RESYNC_SUCCESSFUL';
+    | 'RESYNC_SUCCESSFUL'
+    | 'QUEUE_RESTARTED_FROM_TOP';
 
   interface MessageToRendererData extends Record<string, unknown> {
     total?: number;
