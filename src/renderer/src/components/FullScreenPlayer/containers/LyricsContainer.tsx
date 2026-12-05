@@ -1,5 +1,6 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,9 +16,9 @@ type Props = {
 };
 
 const LyricsContainer = (props: Props) => {
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
 
   const { isLyricsVisible, setIsLyricsAvailable } = props;
   const { t } = useTranslation();

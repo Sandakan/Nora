@@ -11,13 +11,11 @@ import { searchFilter } from '@renderer/components/SearchPage/SearchOptions';
 import SearchResultsFilter from '@renderer/components/SearchPage/SearchResultsFilter';
 import SearchStartPlaceholder from '@renderer/components/SearchPage/SearchStartPlaceholder';
 import useResizeObserver from '@renderer/hooks/useResizeObserver';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { searchQuery } from '@renderer/queries/search';
-import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useThrottledCallback } from '@tanstack/react-pacer';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -39,16 +37,16 @@ const GENRE_WIDTH = 300;
  *   result containers.
  */
 export default function SearchPage() {
-  const isSimilaritySearchEnabledInLocalStorage = useStore(
-    store,
-    (state) => state.localStorage.preferences.isSimilaritySearchEnabled
-  );
+  const {
+    preferences: { isSimilaritySearchEnabled: isSimilaritySearchEnabledInSettings },
+    setPreference
+  } = useUiPreferences();
 
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/main-player/search/' });
   const {
     keyword,
-    isSimilaritySearchEnabled = isSimilaritySearchEnabledInLocalStorage,
+    isSimilaritySearchEnabled = isSimilaritySearchEnabledInSettings,
     filterBy
   } = routeApi.useSearch();
 
@@ -128,10 +126,7 @@ export default function SearchPage() {
               )}
               iconClassName="material-icons-round-outlined"
               clickHandler={() => {
-                storage.preferences.setPreferences(
-                  'isSimilaritySearchEnabled',
-                  !isSimilaritySearchEnabled
-                );
+                setPreference('isSimilaritySearchEnabled', !isSimilaritySearchEnabled);
                 navigate({
                   search: (prev) => ({
                     ...prev,

@@ -6,24 +6,24 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { genreQuery } from '@renderer/queries/genres';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const genreInfoRouteApi = getRouteApi('/main-player/genres/$genreId');
 
 export function GenreInfoPage() {
-  const queue = useStore(store, (state) => state.localStorage.queue);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-  const genreDetailSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates?.genreDetailPage || 'aToZ'
+  const queue = useSelector(store, (state) => state.queue);
+  const { preferences } = useUiPreferences();
+  const [genreDetailSortingState, setGenreDetailSortingState] = useSortingState(
+    'genreDetailPage',
+    'aToZ'
   );
 
   const { createQueue, updateQueueData, addNewNotifications, playSong } =
@@ -41,8 +41,10 @@ export function GenreInfoPage() {
   } = genreInfoRouteApi.useSearch();
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('genreDetailPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== genreDetailSortingState) {
+      setGenreDetailSortingState(sortingOrder);
+    }
+  }, [sortingOrder, genreDetailSortingState, setGenreDetailSortingState]);
 
   const { data: genreData } = useSuspenseQuery({
     ...genreQuery.single({ genreId }),

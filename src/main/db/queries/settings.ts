@@ -1,3 +1,9 @@
+import {
+  DEFAULT_LYRICS_EDITOR_SETTINGS,
+  DEFAULT_SORTING_STATES,
+  DEFAULT_UI_PREFERENCES
+} from '@common/userSettingsDefaults';
+
 import { db } from '../db';
 import { userSettings } from '../schema';
 
@@ -6,12 +12,66 @@ export const getUserSettings = async () => {
 
   if (!settings) throw new Error('User settings not found');
 
-  return settings;
+  return {
+    ...settings,
+    uiPreferences: {
+      ...DEFAULT_UI_PREFERENCES,
+      ...(settings.uiPreferences ?? {})
+    },
+    sortingStates: {
+      ...DEFAULT_SORTING_STATES,
+      ...(settings.sortingStates ?? {})
+    },
+    lyricsEditorSettings: {
+      ...DEFAULT_LYRICS_EDITOR_SETTINGS,
+      ...(settings.lyricsEditorSettings ?? {})
+    }
+  };
 };
 
 export const saveUserSettings = async (
-  settings: typeof userSettings.$inferInsert,
+  settings: UserSettingsUpdate,
   trx: DB | DBTransaction = db
 ) => {
-  await trx.update(userSettings).set({ ...settings, updatedAt: new Date() });
+  const { uiPreferences, sortingStates, lyricsEditorSettings, ...scalarSettings } = settings;
+  const updatePayload: Partial<typeof userSettings.$inferInsert> = {
+    ...scalarSettings,
+    updatedAt: new Date()
+  };
+
+  if (uiPreferences || sortingStates || lyricsEditorSettings) {
+    const current = await trx.query.userSettings.findFirst({
+      columns: {
+        uiPreferences: true,
+        sortingStates: true,
+        lyricsEditorSettings: true
+      }
+    });
+
+    if (uiPreferences) {
+      updatePayload.uiPreferences = {
+        ...DEFAULT_UI_PREFERENCES,
+        ...(current?.uiPreferences ?? {}),
+        ...uiPreferences
+      };
+    }
+
+    if (sortingStates) {
+      updatePayload.sortingStates = {
+        ...DEFAULT_SORTING_STATES,
+        ...(current?.sortingStates ?? {}),
+        ...sortingStates
+      };
+    }
+
+    if (lyricsEditorSettings) {
+      updatePayload.lyricsEditorSettings = {
+        ...DEFAULT_LYRICS_EDITOR_SETTINGS,
+        ...(current?.lyricsEditorSettings ?? {}),
+        ...lyricsEditorSettings
+      };
+    }
+  }
+
+  await trx.update(userSettings).set(updatePayload);
 };

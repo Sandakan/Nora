@@ -1,12 +1,17 @@
+import {
+  DEFAULT_LYRICS_EDITOR_SETTINGS,
+  DEFAULT_SORTING_STATES,
+  DEFAULT_UI_PREFERENCES
+} from '@common/userSettingsDefaults';
+import { updateUserSettingsOptimistically } from '@renderer/hooks/useSettings';
+import { useUserPreferences } from '@renderer/hooks/useUserPreferences';
 import { Trans, useTranslation } from 'react-i18next';
 
-import storage from '../../utils/localStorage';
 import Button from '../Button';
 
 const ClearLocalStoragePrompt = () => {
   const { t } = useTranslation();
-
-  const { resetLocalStorage } = storage;
+  const { saveKeyboardShortcutsMutation } = useUserPreferences();
 
   return (
     <>
@@ -34,8 +39,15 @@ const ClearLocalStoragePrompt = () => {
         <Button
           label={t('settingsPage.clearOptionalData')}
           className="confirm-app-reset-btn danger-btn bg-font-color-crimson! text-font-color-white hover:border-font-color-crimson dark:bg-font-color-crimson! dark:text-font-color-white dark:hover:border-font-color-crimson float-right mt-6 h-10 w-48 cursor-pointer rounded-lg outline-hidden ease-in-out"
-          clickHandler={() => {
-            resetLocalStorage();
+          clickHandler={async () => {
+            await Promise.allSettled([
+              updateUserSettingsOptimistically({
+                uiPreferences: DEFAULT_UI_PREFERENCES,
+                sortingStates: DEFAULT_SORTING_STATES,
+                lyricsEditorSettings: DEFAULT_LYRICS_EDITOR_SETTINGS
+              }),
+              saveKeyboardShortcutsMutation.mutateAsync({})
+            ]);
             window.api.appControls.restartRenderer('LOCAL_STORAGE_CLEARED');
           }}
         />

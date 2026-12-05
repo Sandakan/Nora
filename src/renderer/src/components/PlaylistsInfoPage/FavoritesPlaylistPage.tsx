@@ -7,13 +7,13 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -48,12 +48,12 @@ const playlistData: Playlist = {
 export default function FavoritesPlaylistInfoPage() {
   const { scrollTopOffset } = routeApi.useSearch();
 
-  const queue = useStore(store, (state) => state.localStorage.queue);
-  const playlistSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates?.playlistDetailPage || 'addedOrder'
+  const queue = useSelector(store, (state) => state.queue);
+  const [playlistSortingState, setPlaylistSortingState] = useSortingState(
+    'playlistDetailPage',
+    'addedOrder'
   );
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences } = useUiPreferences();
   const { updateQueueData, addNewNotifications, createQueue, playSong } =
     useContext(AppUpdateContext);
   const { t } = useTranslation();
@@ -61,8 +61,10 @@ export default function FavoritesPlaylistInfoPage() {
   const navigate = useNavigate({ from: '/main-player/playlists/favorites' });
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('playlistDetailPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== playlistSortingState) {
+      setPlaylistSortingState(sortingOrder);
+    }
+  }, [sortingOrder, playlistSortingState, setPlaylistSortingState]);
 
   const { data: favoriteSongs = [] } = useSuspenseQuery({
     ...songQuery.favorites({ sortType: sortingOrder }),

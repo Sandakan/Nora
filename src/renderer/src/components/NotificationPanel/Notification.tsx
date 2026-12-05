@@ -1,5 +1,4 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import {
   useCallback,
   useContext,
@@ -24,7 +23,7 @@ const Notification = (props: AppNotification) => {
     type = 'DEFAULT',
     progressBarData = { total: 100, value: 50 }
   } = props;
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences } = useUiPreferences();
   const { updateNotifications } = useContext(AppUpdateContext);
 
   const notificationRef = useRef(null as HTMLDivElement | null);

@@ -1,12 +1,12 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import rawChangelog from '../../../../../CHANGELOG.md?raw';
 import { version, releaseNotes as currentReleaseNotes, urls } from '../../../../../package.json';
 import useNetworkConnectivity from '../../hooks/useNetworkConnectivity';
-import storage from '../../utils/localStorage';
 import { parseChangelog } from '../../utils/parseChangelog';
 import Checkbox from '../Checkbox';
 import Img from '../Img';
@@ -15,8 +15,8 @@ import ReleaseNotesAppUpdateInfo from './ReleaseNotesAppUpdateInfo';
 import Version from './Version';
 
 const ReleaseNotesPrompt = () => {
-  const appUpdateInfo = useStore(store, (state) => state.appUpdateInfo);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const appUpdateInfo = useSelector(store, (state) => state.appUpdateInfo);
+  const { preferences, setPreference } = useUiPreferences();
   const { t } = useTranslation();
 
   const { isOnline } = useNetworkConnectivity();
@@ -59,9 +59,9 @@ const ReleaseNotesPrompt = () => {
     (state: boolean) => {
       if (!targetUpdateVersion) return;
       const result = state ? targetUpdateVersion : version;
-      storage.preferences.setPreferences('noUpdateNotificationForNewUpdate', result);
+      setPreference('noUpdateNotificationForNewUpdate', result);
     },
-    [targetUpdateVersion]
+    [targetUpdateVersion, setPreference]
   );
 
   useEffect(() => {

@@ -1,5 +1,6 @@
+import { getCachedUiPreferences } from '@renderer/hooks/useSettings';
+
 import i18n from '../i18n';
-import storage from '../utils/localStorage';
 import openReleaseNotesPrompt from './openReleaseNotesPrompt';
 
 interface AppNotificationConfig extends Partial<AppNotification> {
@@ -263,7 +264,7 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     iconName: 'system_update',
     iconClassName: 'material-icons-round-outlined',
     suppressIf({ data }) {
-      const ignoredVersion = storage.preferences.getPreferences('noUpdateNotificationForNewUpdate');
+      const ignoredVersion = getCachedUiPreferences().noUpdateNotificationForNewUpdate;
       return Boolean(data?.version && ignoredVersion === data.version);
     },
     buttons: [

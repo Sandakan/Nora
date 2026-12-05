@@ -1,10 +1,9 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n from '../../../i18n';
-import storage from '../../../utils/localStorage';
 import Button from '../../Button';
 import Checkbox from '../../Checkbox';
 import Dropdown, { type DropdownOption } from '../../Dropdown';
@@ -22,23 +21,23 @@ const seekbarScrollIntervals: DropdownOption<string>[] = [
 ];
 
 const AudioPlaybackSettings = () => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences, setPreference } = useUiPreferences();
 
   const { t } = useTranslation();
 
-  const [seekbarScrollInterval, setSeekbarScrollInterval] = useState('5');
+  const [seekbarScrollInterval, setSeekbarScrollInterval] = useState(() =>
+    preferences.seekbarScrollInterval.toString()
+  );
   const [playbackRateInterval, setPlaybackRateInterval] = useState(1);
   const [selectedDevice, setSelectedDevice] = useState('');
   const [availableDevices, setAvailableDevices] = useState<string[]>([]);
   const [defaultDeviceName, setDefaultDeviceName] = useState('');
 
   useEffect(() => {
-    const interval = storage.preferences.getPreferences('seekbarScrollInterval');
     const playbackRate = store.state.player.playbackRate || 1;
-    const savedDevice = store.state.localStorage.playback.selectedAudioDevice || '';
+    const savedDevice = store.state.selectedAudioDevice || '';
 
     setPlaybackRateInterval(playbackRate);
-    setSeekbarScrollInterval(interval.toString());
     setSelectedDevice(savedDevice);
 
     if (window.api?.playback?.listDevices) {
@@ -130,10 +129,8 @@ const AudioPlaybackSettings = () => {
           </div>
           <Checkbox
             id="toggleShowRemainingSongDuration"
-            isChecked={preferences?.showSongRemainingTime}
-            checkedStateUpdateFunction={(state) =>
-              storage.preferences.setPreferences('showSongRemainingTime', state)
-            }
+            isChecked={preferences.showSongRemainingTime}
+            checkedStateUpdateFunction={(state) => setPreference('showSongRemainingTime', state)}
             labelContent={t('settingsPage.showRemainingSongDuration')}
           />
         </li>
@@ -190,7 +187,7 @@ const AudioPlaybackSettings = () => {
             onChange={(e) => {
               const val = e.currentTarget.value;
               setSeekbarScrollInterval(val);
-              storage.preferences.setPreferences('seekbarScrollInterval', parseFloat(val));
+              setPreference('seekbarScrollInterval', parseFloat(val));
             }}
           />
         </li>

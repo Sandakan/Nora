@@ -1,5 +1,5 @@
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,12 +9,12 @@ import NavLink from '../NavLink';
 import SeekBarContainer from './SeekBarContainer';
 
 const SongControlsAndSeekbarContainer = () => {
-  const isAFavorite = useStore(store, (state) => state.currentSongData.isAFavorite);
-  const isKnownSource = useStore(store, (state) => state.currentSongData.isKnownSource);
-  const isShuffling = useStore(store, (state) => state.player.isShuffling);
-  const isRepeating = useStore(store, (state) => state.player.isRepeating);
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const isPlayerStalled = useStore(store, (state) => state.player.isPlayerStalled);
+  const isAFavorite = useSelector(store, (state) => state.currentSongData.isAFavorite);
+  const isKnownSource = useSelector(store, (state) => state.currentSongData.isKnownSource);
+  const isShuffling = useSelector(store, (state) => state.player.isShuffling);
+  const isRepeating = useSelector(store, (state) => state.player.isRepeating);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const isPlayerStalled = useSelector(store, (state) => state.player.isPlayerStalled);
 
   const {
     toggleQueueShuffle,

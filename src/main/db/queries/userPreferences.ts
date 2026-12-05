@@ -15,7 +15,7 @@ export const getUserKeyboardShortcuts = async () => {
   return shortcuts;
 };
 
-export const saveUserKeyboardShortcuts = async (shortcuts: Record<string, string>) => {
+export const saveUserKeyboardShortcuts = async (shortcuts: ShortcutOverrides) => {
   const existing = await db.query.userKeyboardShortcuts.findFirst();
 
   if (existing) {

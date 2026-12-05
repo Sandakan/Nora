@@ -1,8 +1,9 @@
 import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { recommendationQuery } from '@renderer/queries/recommendations';
 import { store } from '@renderer/store/store';
 import { useQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,8 +14,8 @@ import TitleContainer from '../TitleContainer';
 type Props = { songId: number };
 
 const SimilarTracksContainer = (props: Props) => {
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const { preferences } = useUiPreferences();
 
   const { addToNext } = useQueueOperations();
   const { createQueue, playSong, addNewNotifications } = useContext(AppUpdateContext);

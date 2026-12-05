@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +8,7 @@ import { store } from '../../store/store';
 import Button from '../Button';
 
 const WindowControlsContainer = () => {
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
   const {
     data: { hideWindowOnClose }
   } = useSuspenseQuery({

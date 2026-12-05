@@ -1,12 +1,10 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useTranslation } from 'react-i18next';
 
-import storage from '../../../utils/localStorage';
 import Checkbox from '../../Checkbox';
 
 const PerformanceSettings = () => {
-  const localStorageData = useStore(store, (state) => state.localStorage);
+  const { preferences, setPreference } = useUiPreferences();
 
   const { t } = useTranslation();
 
@@ -25,12 +23,9 @@ const PerformanceSettings = () => {
           <Checkbox
             id="removeAnimationsOnBatteryPower"
             labelContent={t('settingsPage.removeAnimationOnBattery')}
-            isChecked={
-              localStorageData !== undefined &&
-              localStorageData.preferences.removeAnimationsOnBatteryPower
-            }
+            isChecked={preferences.removeAnimationsOnBatteryPower}
             checkedStateUpdateFunction={(state) =>
-              storage.preferences.setPreferences('removeAnimationsOnBatteryPower', state)
+              setPreference('removeAnimationsOnBatteryPower', state)
             }
           />
         </li>
@@ -41,12 +36,9 @@ const PerformanceSettings = () => {
           <Checkbox
             id="allowToPreventScreenSleeping"
             labelContent={t('settingsPage.allowToPreventScreenSleeping')}
-            isChecked={
-              localStorageData !== undefined &&
-              localStorageData.preferences.allowToPreventScreenSleeping
-            }
+            isChecked={preferences.allowToPreventScreenSleeping}
             checkedStateUpdateFunction={(state) =>
-              storage.preferences.setPreferences('allowToPreventScreenSleeping', state)
+              setPreference('allowToPreventScreenSleeping', state)
             }
           />
         </li>

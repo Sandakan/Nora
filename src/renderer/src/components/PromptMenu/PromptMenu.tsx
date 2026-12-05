@@ -1,6 +1,6 @@
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { Suspense, useCallback, useContext, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,7 +11,7 @@ import SuspenseLoader from '../SuspenseLoader';
 import PromptMenuNavigationControlsContainer from './PromptMenuNavigationControlsContainer';
 
 const PromptMenu = () => {
-  const promptMenuData = useStore(store, (state) => state.promptMenuData);
+  const promptMenuData = useSelector(store, (state) => state.promptMenuData);
   const { changePromptMenuData, updatePromptMenuHistoryIndex } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 

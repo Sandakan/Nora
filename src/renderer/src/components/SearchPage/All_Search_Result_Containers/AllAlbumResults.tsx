@@ -1,5 +1,5 @@
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 
 import useSelectAllHandler from '../../../hooks/useSelectAllHandler';
 import { Album } from '../../AlbumsPage/Album';
@@ -12,7 +12,7 @@ const MIN_ITEM_WIDTH = 220;
 const MIN_ITEM_HEIGHT = 280;
 
 const AllAlbumResults = (prop: Props) => {
-  const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
+  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
   const { albumData } = prop;
 
   const selectAllHandler = useSelectAllHandler(albumData, 'album', 'albumId');

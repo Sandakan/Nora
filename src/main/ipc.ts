@@ -229,7 +229,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     // ipcMain.handle('app/saveUserData', (_, dataType: UserDataTypes, data: string) =>
     //   saveUserData(dataType, data)
     // );
-    ipcMain.handle('app/saveUserSettings', (_, settings: Partial<UserSettings>) => {
+    ipcMain.handle('app/saveUserSettings', (_, settings: UserSettingsUpdate) => {
       if (typeof settings.hideWindowOnClose === 'boolean') {
         updateHideWindowOnClose(settings.hideWindowOnClose);
       }
@@ -288,7 +288,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       return shortcuts.shortcuts;
     });
 
-    ipcMain.handle('app/saveUserKeyboardShortcuts', (_, shortcuts: Record<string, string>) =>
+    ipcMain.handle('app/saveUserKeyboardShortcuts', (_, shortcuts: ShortcutOverrides) =>
       saveUserKeyboardShortcuts(shortcuts)
     );
 
@@ -576,9 +576,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.on('app/openInBrowser', (_, url: string) => shell.openExternal(url));
 
-    ipcMain.handle('app/exportAppData', (_, localStorageData: string) =>
-      exportAppData(localStorageData)
-    );
+    ipcMain.handle('app/exportAppData', () => exportAppData());
 
     ipcMain.handle('app/exportPlaylist', (_, playlistId: number) => exportPlaylist(playlistId));
 

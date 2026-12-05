@@ -532,7 +532,18 @@ declare global {
     windowState: WindowState;
     recentSearches: string[];
     customLrcFilesSaveLocation: string | null;
+    uiPreferences: Preferences;
+    sortingStates: SortingStates;
+    lyricsEditorSettings: LyricsEditorSettings;
   }
+
+  type UserSettingsUpdate = Partial<
+    Omit<UserSettings, 'uiPreferences' | 'sortingStates' | 'lyricsEditorSettings'>
+  > & {
+    uiPreferences?: Partial<Preferences>;
+    sortingStates?: Partial<SortingStates>;
+    lyricsEditorSettings?: Partial<LyricsEditorSettings>;
+  };
 
   interface UserData extends UserSettings {}
 
@@ -717,7 +728,44 @@ declare global {
     editNextAndCurrentStartAndEndTagsAutomatically: boolean;
   }
 
+  type ShortcutActionId =
+    | 'playPause'
+    | 'toggleMute'
+    | 'nextSong'
+    | 'prevSong'
+    | 'tenSecondsForward'
+    | 'tenSecondsBackward'
+    | 'upVolume'
+    | 'downVolume'
+    | 'toggleShuffle'
+    | 'toggleRepeat'
+    | 'toggleFavorite'
+    | 'upPlaybackRate'
+    | 'downPlaybackRate'
+    | 'resetPlaybackRate'
+    | 'openAppShortcutsPrompt'
+    | 'goHome'
+    | 'goBack'
+    | 'goForward'
+    | 'openMiniPlayer'
+    | 'goToLyrics'
+    | 'goToQueue'
+    | 'goToSearch'
+    | 'selectMultipleItems'
+    | 'playNextLyricsLine'
+    | 'playPrevLyricsLine'
+    | 'selectNextLyricsLine'
+    | 'selectPrevLyricsLine'
+    | 'selectCustomLyricsLine'
+    | 'toggleTheme'
+    | 'toggleMiniPlayerAlwaysOnTop'
+    | 'reload'
+    | 'openDevtools';
+
+  type ShortcutOverrides = Partial<Record<ShortcutActionId, string[]>>;
+
   interface Shortcut {
+    id: ShortcutActionId;
     label: string;
     keys: string[];
   }
@@ -776,16 +824,6 @@ declare global {
     position: number;
     queueBeforeShuffle?: number[];
     metadata?: PlayerQueueMetadata;
-  }
-
-  interface LocalStorage {
-    preferences: Preferences;
-    playback: Playback;
-    queue: PlayerQueueJson;
-    sortingStates: SortingStates;
-    lyricsEditorSettings: LyricsEditorSettings;
-    equalizerPreset: Equalizer;
-    keyboardShortcuts: ShortcutCategoryList;
   }
 
   // ? Playlists related types

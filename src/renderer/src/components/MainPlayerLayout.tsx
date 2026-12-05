@@ -4,25 +4,24 @@ import Img from '@renderer/components/Img';
 import PromptMenu from '@renderer/components/PromptMenu/PromptMenu';
 import SongControlsContainer from '@renderer/components/SongsControlsContainer/SongControlsContainer';
 import TitleBar from '@renderer/components/TitleBar/TitleBar';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 
 export function MainPlayerLayout() {
-  const isReducedMotion = useStore(store, (state) => {
-    return (
-      state.localStorage.preferences.isReducedMotion ||
-      (state.isOnBatteryPower && state.localStorage.preferences.removeAnimationsOnBatteryPower)
-    );
-  });
+  const { preferences } = useUiPreferences();
+  const isOnBatteryPower = useSelector(store, (state) => state.isOnBatteryPower);
+  const isReducedMotion =
+    preferences.isReducedMotion || (isOnBatteryPower && preferences.removeAnimationsOnBatteryPower);
   const {
     data: { isDarkMode }
   } = useSuspenseQuery({
     ...settingsQuery.all,
     select: (data) => ({ isDarkMode: data.isDarkMode })
   });
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
 
   return (
     <div

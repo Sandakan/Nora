@@ -1,5 +1,5 @@
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 
 import useSelectAllHandler from '../../../hooks/useSelectAllHandler';
 import { Playlist } from '../../PlaylistsPage/Playlist';
@@ -11,7 +11,7 @@ const MIN_ITEM_WIDTH = 175;
 const MIN_ITEM_HEIGHT = 220;
 
 const AllPlaylistResults = (prop: Props) => {
-  const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
+  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
   const { playlistData } = prop;
 
   const selectAllHandler = useSelectAllHandler(playlistData, 'playlist', 'playlistId');

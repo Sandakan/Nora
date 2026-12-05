@@ -16,6 +16,12 @@ import {
   varchar
 } from 'drizzle-orm/pg-core';
 
+import {
+  DEFAULT_LYRICS_EDITOR_SETTINGS,
+  DEFAULT_SORTING_STATES,
+  DEFAULT_UI_PREFERENCES
+} from '../../common/userSettingsDefaults';
+
 // ============================================================================
 // Shared Column Helpers
 // ============================================================================
@@ -436,6 +442,20 @@ export const userSettings = pgTable(
     // Optional settings
     customLrcFilesSaveLocation: text('custom_lrc_files_save_location'),
 
+    // UI Preferences, Sorting States & Lyrics Editor Settings (Migrated from localStorage)
+    uiPreferences: jsonb('ui_preferences')
+      .$type<Preferences>()
+      .notNull()
+      .default(DEFAULT_UI_PREFERENCES),
+    sortingStates: jsonb('sorting_states')
+      .$type<SortingStates>()
+      .notNull()
+      .default(DEFAULT_SORTING_STATES),
+    lyricsEditorSettings: jsonb('lyrics_editor_settings')
+      .$type<LyricsEditorSettings>()
+      .notNull()
+      .default(DEFAULT_LYRICS_EDITOR_SETTINGS),
+
     ...timestamps()
   },
   (t) => [
@@ -451,7 +471,7 @@ export const userKeyboardShortcuts = pgTable(
   'user_keyboard_shortcuts',
   {
     id: integer('id').primaryKey().default(1),
-    shortcuts: jsonb('shortcuts').$type<Record<string, string>>().notNull().default({}),
+    shortcuts: jsonb('shortcuts').$type<ShortcutOverrides>().notNull().default({}),
     ...timestamps()
   },
   (t) => [check('chk_user_keyboard_shortcuts_singleton', sql`${t.id} = 1`)]

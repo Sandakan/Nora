@@ -4,6 +4,8 @@ import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import './i18n';
+import { settingsQuery } from './queries/settings';
+import { userPreferencesQuery } from './queries/userPreferences';
 // Import the generated route tree
 import { routeTree } from './routeTree.gen';
 
@@ -89,15 +91,30 @@ router.subscribe('onRendered', () => {
   return window.api.windowControls.changePlayerType('normal');
 });
 
-root.render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      {ReactQueryDevtools && (
-        <Suspense fallback={null}>
-          <ReactQueryDevtools />
-        </Suspense>
-      )}
-    </QueryClientProvider>
-  </StrictMode>
-);
+async function bootstrap() {
+  await Promise.allSettled([
+    queryClient.query({
+      ...settingsQuery.all,
+      staleTime: Infinity
+    }),
+    queryClient.query({
+      ...userPreferencesQuery.keyboardShortcuts,
+      staleTime: Infinity
+    })
+  ]);
+
+  root.render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        {ReactQueryDevtools && (
+          <Suspense fallback={null}>
+            <ReactQueryDevtools />
+          </Suspense>
+        )}
+      </QueryClientProvider>
+    </StrictMode>
+  );
+}
+
+void bootstrap();

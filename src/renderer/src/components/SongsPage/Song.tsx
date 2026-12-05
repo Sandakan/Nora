@@ -26,11 +26,12 @@ const DeleteSongsFromSystemConfrimPrompt = lazy(
 );
 
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 
 import { appPreferences } from '../../../../../package.json';
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
 import { useQueueOperations } from '../../hooks/useQueueOperations';
+import { useUiPreferences } from '../../hooks/useSettings';
 import { store } from '../../store/store';
 import Button from '../Button';
 import NavLink from '../NavLink';
@@ -60,15 +61,15 @@ interface SongProp {
 }
 
 const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const localStorageData = useStore(store, (state) => state.localStorage);
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  const isMultipleSelectionEnabled = useStore(
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const { preferences } = useUiPreferences();
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const {
     playSong,
@@ -474,7 +475,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
             window.api.audioLibraryControls
               .restoreBlacklistedSongs([songId])
               .catch((err) => console.error(err));
-          else if (localStorageData?.preferences.doNotShowBlacklistSongConfirm)
+          else if (preferences.doNotShowBlacklistSongConfirm)
             window.api.audioLibraryControls
               .blacklistSongs([songId])
               .then(() =>
@@ -542,7 +543,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     updateMultipleSelections,
     navigate,
     path,
-    localStorageData?.preferences.doNotShowBlacklistSongConfirm
+    preferences.doNotShowBlacklistSongConfirm
   ]);
 
   const contextMenuItemData: ContextMenuAdditionalData =
@@ -629,8 +630,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
               block
             </span>
           </div>
-        ) : isIndexingSongs ||
-          (trackNo && localStorageData.preferences.showTrackNumberAsSongIndex) ? (
+        ) : isIndexingSongs || (trackNo && preferences.showTrackNumberAsSongIndex) ? (
           <div
             className={`bg-background-color-1 text-font-color-highlight group-even:bg-background-color-2/75 group-hover:bg-background-color-1 dark:bg-dark-background-color-1 dark:text-dark-background-color-3 dark:group-even:bg-dark-background-color-2/50 dark:group-hover:bg-dark-background-color-1 relative mx-1 flex items-center justify-center rounded-2xl px-3 py-1 text-center ${
               index < 10

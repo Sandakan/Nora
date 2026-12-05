@@ -10,16 +10,16 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useResizeObserver from '@renderer/hooks/useResizeObserver';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { albumQuery } from '@renderer/queries/albums';
 import { artistQuery } from '@renderer/queries/aritsts';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
 import calculateTimeFromSeconds from '@renderer/utils/calculateTimeFromSeconds';
-import storage from '@renderer/utils/localStorage';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -30,13 +30,13 @@ export function ArtistInfoPage() {
     select: (params) => ({ artistId: Number(params.artistId) })
   });
 
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  const isMultipleSelectionEnabled = useStore(
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const { preferences } = useUiPreferences();
 
   const { createQueue, updateContextMenuData, toggleMultipleSelections, playSong } =
     useContext(AppUpdateContext);
@@ -48,16 +48,18 @@ export function ArtistInfoPage() {
   });
   const [isAllAlbumsVisible, setIsAllAlbumsVisible] = useState(false);
   const [isAllSongsVisible, setIsAllSongsVisible] = useState(false);
-  const artistDetailSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates?.artistDetailPage || 'aToZ'
+  const [artistDetailSortingState, setArtistDetailSortingState] = useSortingState(
+    'artistDetailPage',
+    'aToZ'
   );
   const { sortingOrder = artistDetailSortingState } = artistInfoRouteApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/artists/$artistId' });
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('artistDetailPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== artistDetailSortingState) {
+      setArtistDetailSortingState(sortingOrder);
+    }
+  }, [sortingOrder, artistDetailSortingState, setArtistDetailSortingState]);
 
   const songsContainerRef = useRef(null);
   const { width } = useResizeObserver(songsContainerRef);

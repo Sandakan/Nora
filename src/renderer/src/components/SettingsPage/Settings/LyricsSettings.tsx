@@ -1,11 +1,10 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { settingsQuery } from '@renderer/queries/settings';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n from '../../../i18n';
-import storage from '../../../utils/localStorage';
 import Button from '../../Button';
 import Checkbox from '../../Checkbox';
 import Dropdown, { type DropdownOption } from '../../Dropdown';
@@ -24,11 +23,9 @@ const automaticallySaveLyricsOptions: DropdownOption<AutomaticallySaveLyricsType
 
 const LyricsSettings = () => {
   const { data: userSettings } = useQuery(settingsQuery.all);
+  const { preferences, setPreference } = useUiPreferences();
 
   const { t } = useTranslation();
-
-  const [lyricsAutomaticallySaveState, setLyricsAutomaticallySaveState] =
-    useState<AutomaticallySaveLyricsTypes>('NONE');
 
   const { mutate: updateSaveLyricsInLrcFilesForSupportedSongs } = useMutation({
     mutationFn: (enableSave: boolean) =>
@@ -46,27 +43,7 @@ const LyricsSettings = () => {
     }
   });
 
-  useEffect(() => {
-    const lyricsSaveState = storage.preferences.getPreferences('lyricsAutomaticallySaveState');
-
-    setLyricsAutomaticallySaveState(lyricsSaveState);
-  }, []);
-
-  const [autoTranslateLyrics, setAutoTranslateLyrics] = useState(false);
-
-  useEffect(() => {
-    const autoTranslateLyrics = storage.preferences.getPreferences('autoTranslateLyrics');
-
-    setAutoTranslateLyrics(autoTranslateLyrics);
-  }, []);
-
-  const [autoConvertLyrics, setAutoConvertLyrics] = useState(false);
-
-  useEffect(() => {
-    const autoConvertLyrics = storage.preferences.getPreferences('autoConvertLyrics');
-
-    setAutoConvertLyrics(autoConvertLyrics);
-  }, []);
+  const { lyricsAutomaticallySaveState, autoTranslateLyrics, autoConvertLyrics } = preferences;
 
   return (
     <li
@@ -87,8 +64,7 @@ const LyricsSettings = () => {
               options={automaticallySaveLyricsOptions}
               onChange={(e) => {
                 const val = e.currentTarget.value as AutomaticallySaveLyricsTypes;
-                setLyricsAutomaticallySaveState(val);
-                storage.preferences.setPreferences('lyricsAutomaticallySaveState', val);
+                setPreference('lyricsAutomaticallySaveState', val);
               }}
             />
             <span
@@ -149,8 +125,7 @@ const LyricsSettings = () => {
             id="autoTranslateLyrics"
             isChecked={autoTranslateLyrics}
             checkedStateUpdateFunction={(state) => {
-              setAutoTranslateLyrics(state);
-              storage.preferences.setPreferences('autoTranslateLyrics', state);
+              setPreference('autoTranslateLyrics', state);
             }}
             labelContent={t('settingsPage.autoTranslateLyrics')}
           />
@@ -162,8 +137,7 @@ const LyricsSettings = () => {
             id="autoConvertLyrics"
             isChecked={autoConvertLyrics}
             checkedStateUpdateFunction={(state) => {
-              setAutoConvertLyrics(state);
-              storage.preferences.setPreferences('autoConvertLyrics', state);
+              setPreference('autoConvertLyrics', state);
             }}
             labelContent={t('settingsPage.autoConvertLyrics')}
           />

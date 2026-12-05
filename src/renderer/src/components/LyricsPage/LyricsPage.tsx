@@ -7,6 +7,7 @@ import MainContainer from '@renderer/components/MainContainer';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useActiveLyricLine from '@renderer/hooks/useActiveLyricLine';
 import useNetworkConnectivity from '@renderer/hooks/useNetworkConnectivity';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import useSkipLyricsLines from '@renderer/hooks/useSkipLyricsLines';
 import { queryClient } from '@renderer/index';
 import { lyricsQuery } from '@renderer/queries/lyrics';
@@ -14,7 +15,7 @@ import { updateRouteState } from '@renderer/store/routeStateStore';
 import { store } from '@renderer/store/store';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,8 +26,8 @@ const { metadataEditingSupportedExtensions } = appPreferences;
 const routeApi = getRouteApi('/main-player/lyrics/');
 
 export default function LyricsPage() {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
 
   const { t } = useTranslation();
   const { addNewNotifications } = useContext(AppUpdateContext);

@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useTranslation } from 'react-i18next';
 
 import { store } from '../../store/store';
@@ -14,9 +14,9 @@ const NavigationControlsContainer = (props: Props) => {
 
   // const canGoForward = history.index < history.entries.length - 1;
 
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  // const pageHistoryIndex = useStore(store, (state) => state.navigationHistory.pageHistoryIndex);
-  // const noOfPagesInHistory = useStore(store, (state) => state.navigationHistory.history.length - 1);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  // const pageHistoryIndex = useSelector(store, (state) => state.navigationHistory.pageHistoryIndex);
+  // const noOfPagesInHistory = useSelector(store, (state) => state.navigationHistory.history.length - 1);
 
   const { t } = useTranslation();
 

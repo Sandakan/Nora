@@ -1,10 +1,8 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useContext, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { AppUpdateContext } from '../contexts/AppUpdateContext';
-import storage from '../utils/localStorage';
 import Button from './Button';
 import Checkbox from './Checkbox';
 
@@ -16,7 +14,7 @@ interface OpenLinkConfirmPromptProps {
 
 const OpenLinkConfirmPrompt = (props: OpenLinkConfirmPromptProps) => {
   const { title, link, buttonClassName } = props;
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences, setPreference } = useUiPreferences();
   const { changePromptMenuData } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -72,7 +70,7 @@ const OpenLinkConfirmPrompt = (props: OpenLinkConfirmPromptProps) => {
           label={t('openLinkConfirmPrompt.openLink')}
           className={`remove-song-from-library-btn bg-background-color-3! text-font-color-black hover:border-background-color-3 dark:bg-dark-background-color-3! dark:text-font-color-black! dark:hover:border-background-color-3 w-[10rem] py-3! ${buttonClassName}`}
           clickHandler={() => {
-            storage.preferences.setPreferences('doNotVerifyWhenOpeningLinks', checkboxState);
+            setPreference('doNotVerifyWhenOpeningLinks', checkboxState);
             window.api.settingsHelpers.openInBrowser(link);
             changePromptMenuData(false);
           }}

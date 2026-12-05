@@ -1,4 +1,4 @@
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +8,7 @@ import Button from '../Button';
 import Checkbox from '../Checkbox';
 
 const DeleteSongFromSystemConfirmPrompt = (props: { songIds: number[] }) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
 
   const { addNewNotifications, changePromptMenuData, clearAudioPlayerData } =
     useContext(AppUpdateContext);

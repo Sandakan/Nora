@@ -2,7 +2,7 @@ import { queryClient } from '@renderer/index';
 import { settingsMutation, settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../../Button';
@@ -11,7 +11,7 @@ import NavLink from '../../NavLink';
 type Props = { isLyricsVisible: boolean };
 
 const TitleBarContainer = (props: Props) => {
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
   const {
     data: { isMiniPlayerAlwaysOnTop, hideWindowOnClose }
   } = useSuspenseQuery({

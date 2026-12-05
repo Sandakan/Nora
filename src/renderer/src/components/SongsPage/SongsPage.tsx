@@ -7,13 +7,13 @@ import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPa
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -24,19 +24,15 @@ const AddMusicFoldersPrompt = lazy(
 );
 
 export function SongsPage() {
-  const songsPageSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates.songsPage
-  );
-  const isSongIndexingEnabled = useStore(
-    store,
-    (state) => state.localStorage.preferences.isSongIndexingEnabled
-  );
-  const isMultipleSelectionEnabled = useStore(
+  const [songsPageSortingState, setSongsPageSortingState] = useSortingState('songsPage', 'aToZ');
+  const {
+    preferences: { isSongIndexingEnabled }
+  } = useUiPreferences();
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const {
     createQueue,
@@ -60,8 +56,10 @@ export function SongsPage() {
   );
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('songsPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== songsPageSortingState) {
+      setSongsPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, songsPageSortingState, setSongsPageSortingState]);
 
   const addNewSongs = useCallback(() => {
     changePromptMenuData(
@@ -92,10 +90,6 @@ export function SongsPage() {
 
       return window.api.settingsHelpers
         .importAppData()
-        .then((res) => {
-          if (res) storage.setAllItems(res);
-          return undefined;
-        })
         .finally(() => {
           setIsDisabled(false);
           setIsPending(false);

@@ -1,5 +1,4 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useCallback, useContext } from 'react';
 
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
@@ -11,10 +10,9 @@ import VirtualizedList from '../../VirtualizedList';
 type Props = { songData: SongData[]; scrollTopOffset?: number };
 
 const AllSongResults = (prop: Props) => {
-  const isSongIndexingEnabled = useStore(
-    store,
-    (state) => state.localStorage.preferences.isSongIndexingEnabled
-  );
+  const {
+    preferences: { isSongIndexingEnabled }
+  } = useUiPreferences();
 
   const { createQueue, playSong } = useContext(AppUpdateContext);
 

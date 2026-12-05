@@ -6,22 +6,23 @@ import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPa
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const routeApi = getRouteApi('/main-player/folders/$folderPath');
 
 export default function MusicFolderInfoPage() {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const { preferences } = useUiPreferences();
+  const [songsPageSortingState, setSongsPageSortingState] = useSortingState('songsPage', 'aToZ');
 
   const { createQueue, toggleMultipleSelections, updateContextMenuData, playSong } =
     useContext(AppUpdateContext);
@@ -104,8 +105,10 @@ export default function MusicFolderInfoPage() {
   }, [fetchFolderSongs]);
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('songsPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== songsPageSortingState) {
+      setSongsPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, songsPageSortingState, setSongsPageSortingState]);
 
   const selectAllHandler = useSelectAllHandler(folderSongs, 'songs', 'songId');
 

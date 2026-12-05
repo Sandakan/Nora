@@ -1,5 +1,4 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { type ReactElement, lazy, useCallback, useContext } from 'react';
 
 import { AppUpdateContext } from '../contexts/AppUpdateContext';
@@ -16,7 +15,7 @@ interface HyperlinkProp {
 }
 
 const Hyperlink = (props: HyperlinkProp) => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences } = useUiPreferences();
   const { changePromptMenuData } = useContext(AppUpdateContext);
   const {
     link,

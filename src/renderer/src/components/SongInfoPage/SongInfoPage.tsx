@@ -19,7 +19,7 @@ import calculateTimeFromSeconds from '@renderer/utils/calculateTimeFromSeconds';
 import { valueRounder } from '@renderer/utils/valueRounder';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -30,7 +30,7 @@ export function SongInfoPage() {
     select: (params) => ({ songId: Number(params.songId) })
   });
 
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
 
   const { updateBodyBackgroundImage, updateContextMenuData, updateSongPosition } =
     useContext(AppUpdateContext);

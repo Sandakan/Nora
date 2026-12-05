@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 
 import type PlaybackClient from '../other/playbackClient';
-import { dispatch } from '../store/store';
-import storage from '../utils/localStorage';
 
 export interface AppLifecycleDependencies {
   audio: PlaybackClient;
@@ -23,13 +21,6 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
   useEffect(() => {
     player.initialize();
 
-    const syncLocalStorage = () => {
-      const allItems = storage.getAllItems();
-      dispatch({ type: 'UPDATE_LOCAL_STORAGE', data: allItems });
-    };
-
-    document.addEventListener('localStorage', syncLocalStorage);
-
     // Check for startup songs (e.g., songs opened via OS file association)
     window.api.audioLibraryControls
       .checkForStartUpSongs()
@@ -40,10 +31,6 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
         return undefined;
       })
       .catch((err) => console.error(err));
-
-    return () => {
-      document.removeEventListener('localStorage', syncLocalStorage);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

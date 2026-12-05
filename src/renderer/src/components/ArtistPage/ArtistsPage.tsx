@@ -10,12 +10,12 @@ import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState } from '@renderer/hooks/useSettings';
 import { artistQuery } from '@renderer/queries/aritsts';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,15 +25,18 @@ const MIN_ITEM_WIDTH = 175;
 const MIN_ITEM_HEIGHT = 200;
 
 export function ArtistsPage() {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const sortingStates = useStore(store, (state) => state.localStorage.sortingStates);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const [artistsPageSortingState, setArtistsPageSortingState] = useSortingState(
+    'artistsPage',
+    'aToZ'
+  );
 
   const { toggleMultipleSelections } = useContext(AppUpdateContext);
-  const { scrollTopOffset, sortingOrder = sortingStates?.artistsPage || 'aToZ' } =
+  const { scrollTopOffset, sortingOrder = artistsPageSortingState || 'aToZ' } =
     artistsRouteApi.useSearch();
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/main-player/artists/' });
@@ -44,8 +47,10 @@ export function ArtistsPage() {
   } = useSuspenseQuery(artistQuery.all({ sortType: sortingOrder, filterType: filteringOrder }));
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('artistsPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== artistsPageSortingState) {
+      setArtistsPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, artistsPageSortingState, setArtistsPageSortingState]);
 
   const selectAllHandler = useSelectAllHandler(artistsData, 'artist', 'artistId');
 

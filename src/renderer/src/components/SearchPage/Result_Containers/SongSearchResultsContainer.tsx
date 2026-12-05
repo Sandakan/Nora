@@ -1,6 +1,7 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,12 +19,12 @@ type Props = {
 
 const SongSearchResultsContainer = (props: Props) => {
   const { searchInput, songs, noOfVisibleSongs = 5, isSimilaritySearchEnabled } = props;
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const isMultipleSelectionEnabled = useStore(
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences } = useUiPreferences();
 
   const { toggleMultipleSelections, createQueue, playSong } = useContext(AppUpdateContext);
   const { t } = useTranslation();
