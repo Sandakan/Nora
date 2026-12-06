@@ -2,6 +2,7 @@ import { db } from '@main/db/db';
 import { getArtistById } from '@main/db/queries/artists';
 import { linkArtworksToArtist, saveArtworks } from '@main/db/queries/artworks';
 import { default as stringSimilarity, ReturnTypeEnums } from 'didyoumean2';
+import { net } from 'electron';
 
 import { version } from '../../../package.json';
 import type { DeezerArtistInfo, DeezerArtistInfoApi } from '../../types/deezer_api';
@@ -38,7 +39,7 @@ async function fetchWithTimeout(url: string | URL, headers?: Record<string, stri
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(url, { headers, signal: controller.signal });
+    return await net.fetch(url.toString(), { headers, signal: controller.signal });
   } finally {
     clearTimeout(timeoutId);
   }
@@ -56,6 +57,7 @@ export async function getDeezerArtistIdsFromMusicBrainz(mbid: string): Promise<s
     });
 
     if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
       logger.debug('MusicBrainz artist url-rels lookup did not succeed', {
         mbid,
         status: res.status
@@ -133,7 +135,7 @@ const getArtistInfoFromDeezer = async (artistName: string): Promise<DeezerArtist
       const url = new URL('/search/artist', DEEZER_BASE_URL);
       url.searchParams.set('q', encodeURIComponent(artistName.trim()));
 
-      const res = await fetch(url);
+      const res = await net.fetch(url.toString());
       if (res.ok) {
         const data = (await res.json()) as DeezerArtistInfoApi;
         if (data.total > 0) return data.data;
@@ -141,6 +143,7 @@ const getArtistInfoFromDeezer = async (artistName: string): Promise<DeezerArtist
         logger.info('No matching artists results on Deezer', { artistName });
         return [];
       }
+      await res.body?.cancel().catch(() => {});
       logger.warn('Failed to fetch artist info from Deezer', {
         status: res.status,
         statusText: res.statusText
@@ -248,7 +251,9 @@ const getArtistArtworksFromNet = async (artist: SavableArtist) => {
           deezerIds.map((id) => getArtistInfoFromDeezerById(id))
         );
         const candidates = settled
-          .filter((r): r is PromiseFulfilledResult<DeezerArtistInfo | null> => r.status === 'fulfilled')
+          .filter(
+            (r): r is PromiseFulfilledResult<DeezerArtistInfo | null> => r.status === 'fulfilled'
+          )
           .map((r) => r.value)
           .filter((v): v is DeezerArtistInfo => Boolean(v));
 

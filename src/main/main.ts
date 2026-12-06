@@ -58,6 +58,14 @@ sharp.cache({ memory: 25, files: 10, items: 50 });
 sharp.concurrency(1);
 logMemoryCheckpoint('main-module-init');
 
+process.on('uncaughtException', (error) => {
+  logger.error('Uncaught exception in main process:', { error }, error);
+});
+
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled promise rejection in main process:', { reason });
+});
+
 // / / / / / / / CONSTANTS / / / / / / / / /
 const DEFAULT_APP_PROTOCOL = 'nora';
 

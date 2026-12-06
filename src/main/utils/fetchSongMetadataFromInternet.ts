@@ -1,3 +1,5 @@
+import { net } from 'electron';
+
 import type { AppleITunesMusicAPI } from '../../types/apple_itunes_music_api';
 import type { DeezerTrackDataAPI, DeezerTrackResultsAPI } from '../../types/deezer_api';
 import type { GeniusLyricsAPI, GeniusSongMetadataResponse } from '../../types/genius_lyrics_api';
@@ -17,7 +19,7 @@ async function fetchSongMetadataResultsFromITunes(
   url.searchParams.set('media', 'music');
   url.searchParams.set('term', `${songTitle} ${songArtist}`);
 
-  const res = await fetch(url, { signal: resultsController.signal });
+  const res = await net.fetch(url.toString(), { signal: resultsController.signal });
 
   if (res.ok) {
     itunesHitsCache = [];
@@ -84,7 +86,7 @@ async function searchSongMetadataResultsInGenius(
   const url = new URL('/search', GENIUS_API_BASE_URL);
   url.searchParams.set('q', query);
 
-  const res = await fetch(url, {
+  const res = await net.fetch(url.toString(), {
     headers: {
       Authorization: `Bearer ${GENIUS_API_KEY}`
     },
@@ -150,7 +152,7 @@ async function fetchSongMetadataFromGenius(
   const url = new URL('/songs', GENIUS_API_BASE_URL);
   url.searchParams.set('q', geniusSongId);
 
-  const res = await fetch(url, {
+  const res = await net.fetch(url.toString(), {
     headers: {
       Authorization: `Bearer ${GENIUS_API_KEY}`
     },
@@ -193,7 +195,7 @@ async function searchSongMetadataResultsInDeezer(
   const url = new URL('/search', DEEZER_BASE_URL);
   url.searchParams.set('q', query);
 
-  const res = await fetch(url, { signal: resultsController.signal });
+  const res = await net.fetch(url.toString(), { signal: resultsController.signal });
 
   if (res.ok) {
     const data = (await res.json()) as DeezerTrackResultsAPI;
@@ -246,7 +248,7 @@ async function fetchSongMetadataFromDeezer(
 ): Promise<SongMetadataResultFromInternet | undefined> {
   const url = new URL(`/track/${deezerSongId}`, DEEZER_BASE_URL);
 
-  const res = await fetch(url, { signal: metadataController.signal });
+  const res = await net.fetch(url.toString(), { signal: metadataController.signal });
 
   if (res.ok) {
     const data = (await res.json()) as DeezerTrackDataAPI;

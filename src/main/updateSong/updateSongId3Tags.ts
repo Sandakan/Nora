@@ -2,6 +2,7 @@ import { statSync } from 'fs';
 import { readFile } from 'fs/promises';
 import path from 'path';
 
+import { net } from 'electron';
 import { ByteVector, Picture, PictureType } from 'node-taglib-sharp';
 import sharp from 'sharp';
 
@@ -199,7 +200,7 @@ const addMetadataToPendingQueue = (data: PendingMetadataUpdates) => {
 
 export const fetchArtworkBufferFromURL = async (url: string) => {
   try {
-    const res = await fetch(url);
+    const res = await net.fetch(url);
     if (res.ok && res.body) return Buffer.from(await res.arrayBuffer());
 
     logger.warn(`Error occurred when fetching artwork from url.`, {

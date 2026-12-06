@@ -39,7 +39,14 @@ export const handleFileProtocol = async (req: GlobalRequest) => {
       const start = parseInt(parts[0], 10);
       const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
 
-      if (start >= fileSize || end >= fileSize || start > end) {
+      if (
+        Number.isNaN(start) ||
+        Number.isNaN(end) ||
+        start < 0 ||
+        start >= fileSize ||
+        end >= fileSize ||
+        start > end
+      ) {
         return new Response(null, {
           status: 416,
           headers: { ...headers, 'Content-Range': `bytes */${fileSize}` }
@@ -62,6 +69,8 @@ export const handleFileProtocol = async (req: GlobalRequest) => {
               // Stream might be closed, ignore the error
               if (controller.desiredSize !== null) {
                 controller.error(error);
+              } else {
+                fileStream.destroy();
               }
             }
           });

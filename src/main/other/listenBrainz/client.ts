@@ -24,7 +24,8 @@ export class ListenBrainzApiError extends Error {
     this.status = status;
     this.isRateLimited = status === 429;
     this.isPermanent =
-      options?.isPermanent ?? (status === 400 || status === 401 || status === 403 || status === 404);
+      options?.isPermanent ??
+      (status === 400 || status === 401 || status === 403 || status === 404);
     this.retryAfterMs = options?.retryAfterMs;
   }
 }
@@ -126,7 +127,7 @@ export async function listenBrainzFetch<T>(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(url.toString(), {
+    const res = await net.fetch(url.toString(), {
       method: options.method ?? (bodyStr !== undefined ? 'POST' : 'GET'),
       headers,
       body: bodyStr,
@@ -137,7 +138,9 @@ export async function listenBrainzFetch<T>(
 
     if (!res.ok) {
       const resetInHeader = res.headers.get('X-RateLimit-Reset-In');
-      const retryAfterMs = resetInHeader ? Math.ceil(Number.parseFloat(resetInHeader) * 1000) : undefined;
+      const retryAfterMs = resetInHeader
+        ? Math.ceil(Number.parseFloat(resetInHeader) * 1000)
+        : undefined;
       if (res.status === 429 && retryAfterMs) {
         rateLimitResetAtMs = Date.now() + Math.min(retryAfterMs, 30_000);
       }
