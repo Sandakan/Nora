@@ -52,7 +52,7 @@ const AudioFeatureIndexingCard = () => {
       </div>
 
       <div
-        className="bg-background-color-2 dark:bg-dark-background-color-2/75 mt-2 flex h-4 overflow-hidden rounded-md"
+        className="bg-background-color-2 dark:bg-dark-background-color-2/75 mt-2 flex h-2 overflow-hidden rounded-full"
         title={`${percentage}%`}
       >
         <div

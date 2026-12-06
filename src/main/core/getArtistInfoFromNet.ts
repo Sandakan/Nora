@@ -7,6 +7,7 @@ import type { DeezerArtistInfo, DeezerArtistInfoApi } from '../../types/deezer_a
 import logger from '../logger';
 import { checkIfConnectedToInternet, dataUpdateEvent } from '../main';
 import generatePalette from '../other/generatePalette';
+import { getArtistOnlineInfoFromListenBrainz } from '../other/listenBrainz/getOnlineInfo';
 import { convertToArtist } from '../utils/convert';
 
 const DEEZER_BASE_URL = 'https://api.deezer.com/';
@@ -164,7 +165,13 @@ const getArtistInfoFromNet = async (artistId: number): Promise<ArtistInfoFromNet
 
   const artist = convertToArtist(artistData);
 
-  const artistArtworks = await getArtistArtworksFromNet(artist);
+  const [artistArtworks, lbOnlineInfo] = await Promise.all([
+    getArtistArtworksFromNet(artist),
+    getArtistOnlineInfoFromListenBrainz(artistId).catch((err) => {
+      logger.debug('Failed to fetch ListenBrainz online artist info', { artistId, err });
+      return undefined;
+    })
+  ]);
 
   if (artistArtworks) {
     const artistPalette = await generatePalette(artistArtworks.picture_medium);
@@ -175,7 +182,14 @@ const getArtistInfoFromNet = async (artistId: number): Promise<ArtistInfoFromNet
     }
     return {
       artistArtworks,
-      artistPalette
+      artistPalette,
+      ...(lbOnlineInfo ?? {})
+    };
+  }
+
+  if (lbOnlineInfo) {
+    return {
+      ...lbOnlineInfo
     };
   }
 

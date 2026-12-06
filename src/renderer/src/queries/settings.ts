@@ -8,6 +8,10 @@ export const settingsQuery = createQueryKeys('settings', {
   storageMetrics: {
     queryKey: null,
     queryFn: async () => window.api.storageData.getStorageUsage()
+  },
+  listenBrainzSessionStatus: {
+    queryKey: null,
+    queryFn: async () => window.api.listenBrainz.getSessionStatus()
   }
 });
 

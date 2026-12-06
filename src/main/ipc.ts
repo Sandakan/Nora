@@ -92,6 +92,16 @@ import {
   updateTraySingleClickBehavior
 } from './main';
 import { generatePalettes } from './other/generatePalette';
+import {
+  connectListenBrainz,
+  disconnectListenBrainz,
+  getListenBrainzSessionStatus
+} from './other/listenBrainz/auth';
+import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
+import {
+  getAlbumOnlineInfoFromListenBrainz,
+  getSimilarTracksFromListenBrainz
+} from './other/listenBrainz/getOnlineInfo';
 import reParseSong from './parseSong/reParseSong';
 import { playbackService } from './playback';
 import {
@@ -345,7 +355,11 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/getStorageUsage', () => getStorageUsage());
     ipcMain.handle('app/getDatabaseMetrics', () => getDatabaseMetrics());
 
-    ipcMain.handle('app/getUserData', async () => await getUserSettings());
+    ipcMain.handle('app/getUserData', async () => {
+      const settings = await getUserSettings();
+      const { listenBrainzToken: _token, ...safeSettings } = settings;
+      return safeSettings;
+    });
     ipcMain.handle('app/getUserSettings', async () => await getUserSettings());
 
     ipcMain.handle(
@@ -641,7 +655,31 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
           ? `App connected to the internet successfully`
           : `App disconnected from the internet`
       );
+      if (isConnected) void flushListenBrainzQueue();
     });
+
+    ipcMain.handle(
+      'app/listenBrainz/connect',
+      async (_, token: string, serverUrl?: string | null) => {
+        const res = await connectListenBrainz(token, serverUrl);
+        if (res.success) void flushListenBrainzQueue();
+        return res;
+      }
+    );
+
+    ipcMain.handle('app/listenBrainz/disconnect', () => disconnectListenBrainz());
+
+    ipcMain.handle('app/listenBrainz/getSessionStatus', () => getListenBrainzSessionStatus());
+
+    ipcMain.handle('app/listenBrainz/flushQueue', () => flushListenBrainzQueue());
+
+    ipcMain.handle('app/listenBrainz/getOnlineAlbumInfo', (_, albumId: number) =>
+      getAlbumOnlineInfoFromListenBrainz(albumId)
+    );
+
+    ipcMain.handle('app/listenBrainz/getSimilarTracks', (_, songId: number) =>
+      getSimilarTracksFromListenBrainz(songId)
+    );
 
     ipcMain.handle('app/getArtworksForMultipleArtworksCover', (_, songIds: number[]) =>
       getArtworksForMultipleArtworksCover(songIds)

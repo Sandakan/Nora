@@ -62,6 +62,7 @@ const LyricsSettings = () => {
               name="lyricsAutomaticallySaveState"
               value={lyricsAutomaticallySaveState}
               options={automaticallySaveLyricsOptions}
+              className="w-64"
               onChange={(e) => {
                 const val = e.currentTarget.value as AutomaticallySaveLyricsTypes;
                 setPreference('lyricsAutomaticallySaveState', val);
@@ -94,16 +95,6 @@ const LyricsSettings = () => {
           <div className="description">
             {t('settingsPage.lrcFileCustomSaveLocationDescription')}
           </div>
-          <div className="mt-4 ml-2 flex-row text-sm">
-            {userSettings?.customLrcFilesSaveLocation && (
-              <>
-                <span>{t('settingsPage.selectedCustomLocation')}: </span>
-                <span className="text-font-color-highlight dark:text-dark-font-color-highlight mr-4">
-                  {userSettings.customLrcFilesSaveLocation}
-                </span>
-              </>
-            )}
-          </div>
           <div className="mt-4 flex flex-row items-center">
             <Button
               label={t('settingsPage.setCustomLocation')}
@@ -116,6 +107,16 @@ const LyricsSettings = () => {
                   .catch((err) => console.warn(err))
               }
             />
+            <span className="text-sm">
+              {userSettings?.customLrcFilesSaveLocation && (
+                <>
+                  <span>{t('settingsPage.selectedCustomLocation')}: </span>
+                  <span className="text-font-color-highlight dark:text-dark-font-color-highlight mr-4">
+                    {userSettings.customLrcFilesSaveLocation}
+                  </span>
+                </>
+              )}
+            </span>
           </div>
         </li>
 

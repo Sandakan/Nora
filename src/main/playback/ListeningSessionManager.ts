@@ -1,6 +1,14 @@
 import updateSongListeningData from '../core/updateSongListeningData';
 import logger from '../logger';
 import { setDiscordRpcActivity } from '../other/discordRPC';
+import {
+  NOW_PLAYING_DEBOUNCE_MS,
+  SCROBBLE_MAX_THRESHOLD_SECS,
+  SCROBBLE_MIN_DURATION_SECS,
+  SCROBBLE_RATIO_THRESHOLD
+} from '../other/listenBrainz/constants';
+import { sendNowPlayingToListenBrainz } from '../other/listenBrainz/sendNowPlaying';
+import { submitListen } from '../other/listenBrainz/submitListen';
 
 interface ActiveSession {
   songData: AudioPlayerData;
@@ -13,6 +21,10 @@ interface ActiveSession {
   lastPlayTimestampMs: number | null;
   passedSkipRange: boolean;
   passedFullListenRange: boolean;
+  passedScrobblingRange: boolean;
+  startTimeSecs: number;
+  nowPlayingTimer?: ReturnType<typeof setTimeout>;
+  scrobbleTimer?: ReturnType<typeof setTimeout>;
 }
 
 const truncateText = (text: string, maxLength: number) =>
@@ -47,10 +59,23 @@ export class ListeningSessionManager {
       accumulatedSecs: 0,
       lastPlayTimestampMs: options.isPlaying ? nowMs : null,
       passedSkipRange: false,
-      passedFullListenRange: false
+      passedFullListenRange: false,
+      passedScrobblingRange: false,
+      startTimeSecs: Math.floor(Date.now() / 1000)
     };
 
+    if (songData.title?.trim()) {
+      session.nowPlayingTimer = setTimeout(() => {
+        void sendNowPlayingToListenBrainz(songData).catch((err) => {
+          logger.debug('Failed to send Now Playing to ListenBrainz', { error: String(err) });
+        });
+      }, NOW_PLAYING_DEBOUNCE_MS);
+    }
+
     this.session = session;
+    if (options.isPlaying) {
+      this.scheduleScrobbleTimer();
+    }
     this.updateDiscordPresence(0);
   }
 
@@ -59,6 +84,7 @@ export class ListeningSessionManager {
     if (this.session.isPaused) {
       this.session.isPaused = false;
       this.session.lastPlayTimestampMs = performance.now();
+      this.scheduleScrobbleTimer();
     }
     this.updateDiscordPresence(currentPositionSecs);
   }
@@ -68,6 +94,7 @@ export class ListeningSessionManager {
     this.commitElapsedTime();
     this.session.isPaused = true;
     this.session.lastPlayTimestampMs = null;
+    this.clearScrobbleTimer();
     this.updateDiscordPresence(currentPositionSecs);
   }
 
@@ -87,12 +114,24 @@ export class ListeningSessionManager {
     if (!this.session) return;
     this.commitElapsedTime();
     this.session.playbackRate = playbackRate;
+    if (!this.session.isPaused) {
+      this.scheduleScrobbleTimer();
+    }
   }
 
   stopCurrentSession(isSongEnded = false): Promise<void> {
     const session = this.session;
     if (!session) return Promise.resolve();
     this.session = null;
+
+    if (session.nowPlayingTimer) {
+      clearTimeout(session.nowPlayingTimer);
+      session.nowPlayingTimer = undefined;
+    }
+    if (session.scrobbleTimer) {
+      clearTimeout(session.scrobbleTimer);
+      session.scrobbleTimer = undefined;
+    }
 
     this.commitElapsedTimeFor(session);
     this.evaluateThresholds(session);
@@ -150,6 +189,55 @@ export class ListeningSessionManager {
     if (!session.passedFullListenRange && accumulatedSecs >= duration * 0.9) {
       session.passedFullListenRange = true;
     }
+
+    const scrobbleThresholdSecs = Math.min(
+      duration * SCROBBLE_RATIO_THRESHOLD,
+      SCROBBLE_MAX_THRESHOLD_SECS
+    );
+    if (
+      !session.passedScrobblingRange &&
+      duration >= SCROBBLE_MIN_DURATION_SECS &&
+      accumulatedSecs >= scrobbleThresholdSecs
+    ) {
+      session.passedScrobblingRange = true;
+      void submitListen(session.songData, session.startTimeSecs).catch((err) => {
+        logger.debug('Failed to submit listen to ListenBrainz', { error: String(err) });
+      });
+    }
+  }
+
+  private clearScrobbleTimer(): void {
+    if (this.session?.scrobbleTimer) {
+      clearTimeout(this.session.scrobbleTimer);
+      this.session.scrobbleTimer = undefined;
+    }
+  }
+
+  private scheduleScrobbleTimer(): void {
+    this.clearScrobbleTimer();
+    const session = this.session;
+    if (
+      !session ||
+      session.passedScrobblingRange ||
+      session.isPaused ||
+      session.duration < SCROBBLE_MIN_DURATION_SECS
+    ) {
+      return;
+    }
+
+    const thresholdSecs = Math.min(
+      session.duration * SCROBBLE_RATIO_THRESHOLD,
+      SCROBBLE_MAX_THRESHOLD_SECS
+    );
+    const remainingAudioSecs = Math.max(0, thresholdSecs - session.accumulatedSecs);
+    const rate = session.playbackRate > 0 ? session.playbackRate : 1.0;
+    const delayMs = Math.max(0, Math.ceil((remainingAudioSecs / rate) * 1000));
+
+    session.scrobbleTimer = setTimeout(() => {
+      if (this.session !== session) return;
+      this.commitElapsedTimeFor(session);
+      this.evaluateThresholds(session);
+    }, delayMs);
   }
 
   private updateDiscordPresence(positionSecs: number): void {

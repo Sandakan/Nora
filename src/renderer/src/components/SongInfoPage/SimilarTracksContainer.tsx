@@ -1,6 +1,7 @@
 import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
 import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { recommendationQuery } from '@renderer/queries/recommendations';
+import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
@@ -8,8 +9,10 @@ import { useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
+import OnlineTagsAndStats from '../ListenBrainz/OnlineTagsAndStats';
 import Song from '../SongsPage/Song';
 import TitleContainer from '../TitleContainer';
+import UnAvailableTrack from './UnAvailableTrack';
 
 type Props = { songId: number };
 
@@ -23,9 +26,23 @@ const SimilarTracksContainer = (props: Props) => {
 
   const { songId } = props;
 
-  const { data: similarSongs = [] } = useQuery(
+  const { data: localSimilarSongs = [] } = useQuery(
     recommendationQuery.similarSongs({ songId, limit: 10 })
   );
+
+  const { data: onlineSimilarTracks } = useQuery(songQuery.fetchSimilarTracks({ songId }));
+
+  const similarSongs = useMemo(() => {
+    const merged: Array<{ song: SongData }> = [...localSimilarSongs];
+    const seenIds = new Set(localSimilarSongs.map((item) => item.song.songId));
+    for (const track of onlineSimilarTracks?.availableTracks ?? []) {
+      if (track.songData && !seenIds.has(track.songData.songId)) {
+        merged.push({ song: track.songData });
+        seenIds.add(track.songData.songId);
+      }
+    }
+    return merged;
+  }, [localSimilarSongs, onlineSimilarTracks?.availableTracks]);
 
   const handleSongPlayBtnClick = useCallback(
     (startSongId?: number) => {
@@ -82,34 +99,73 @@ const SimilarTracksContainer = (props: Props) => {
     [handleSongPlayBtnClick, preferences?.isSongIndexingEnabled, similarSongs]
   );
 
-  if (similarTrackComponents.length === 0) return null;
+  const hasUnavailableTracks = (onlineSimilarTracks?.unAvailableTracks?.length ?? 0) > 0;
+  const hasOnlineMeta = Boolean(onlineSimilarTracks?.tags || onlineSimilarTracks?.stats);
+
+  if (similarTrackComponents.length === 0 && !hasUnavailableTracks && !hasOnlineMeta) return null;
 
   return (
     <div className="w-full">
-      <TitleContainer
-        title={t('songInfoPage.similarTracksInLibrary')}
-        buttons={[
-          {
-            label: t('common.play'),
-            clickHandler: () => handleSongPlayBtnClick(),
-            iconName: 'play_arrow',
-            className: 'bg-background-color-1/40! dark:bg-dark-background-color-1/40!'
-          },
-          {
-            label: t('common.playNextAll'),
-            clickHandler: addSongsToPlayNext,
-            iconName: 'shortcut',
-            className: 'bg-background-color-1/40! dark:bg-dark-background-color-1/40!'
-          }
-        ]}
-        titleClassName="text-xl! text-font-color-black font-normal! dark:text-font-color-white"
-        className={`title-container ${
-          bodyBackgroundImage
-            ? 'text-font-color-white'
-            : 'text-font-color-black dark:text-font-color-white'
-        } !mt-8 mb-4`}
-      />
-      <div className="my-2 flex flex-wrap">{similarTrackComponents}</div>
+      {hasOnlineMeta && (
+        <OnlineTagsAndStats
+          tags={onlineSimilarTracks?.tags}
+          stats={onlineSimilarTracks?.stats}
+          className="mr-4"
+        />
+      )}
+
+      {similarTrackComponents.length > 0 && (
+        <>
+          <TitleContainer
+            title={t('songInfoPage.similarTracksInLibrary')}
+            buttons={[
+              {
+                label: t('common.play'),
+                clickHandler: () => handleSongPlayBtnClick(),
+                iconName: 'play_arrow',
+                className: 'bg-background-color-1/40! dark:bg-dark-background-color-1/40!'
+              },
+              {
+                label: t('common.playNextAll'),
+                clickHandler: addSongsToPlayNext,
+                iconName: 'shortcut',
+                className: 'bg-background-color-1/40! dark:bg-dark-background-color-1/40!'
+              }
+            ]}
+            titleClassName="text-xl! text-font-color-black font-normal! dark:text-font-color-white"
+            className={`title-container ${
+              bodyBackgroundImage
+                ? 'text-font-color-white'
+                : 'text-font-color-black dark:text-font-color-white'
+            } !mt-8 mb-4`}
+          />
+          <div className="my-2 flex flex-wrap">{similarTrackComponents}</div>
+        </>
+      )}
+
+      {hasUnavailableTracks && (
+        <div className="mt-6">
+          <TitleContainer
+            title={t('songInfoPage.otherSimilarTracks', 'More Similar Tracks on ListenBrainz')}
+            titleClassName="text-lg! text-font-color-black font-normal! dark:text-font-color-white"
+            className={`title-container ${
+              bodyBackgroundImage
+                ? 'text-font-color-white'
+                : 'text-font-color-black dark:text-font-color-white'
+            } mb-3`}
+          />
+          <div className="my-2 flex flex-wrap gap-2">
+            {onlineSimilarTracks!.unAvailableTracks.map((track) => (
+              <UnAvailableTrack
+                key={track.mbid ?? track.title}
+                title={track.title}
+                artists={track.artists}
+                url={track.url}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

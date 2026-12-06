@@ -1,4 +1,5 @@
 import AlbumImgAndInfoContainer from '@renderer/components/AlbumInfoPage/AlbumImgAndInfoContainer';
+import OnlineTagsAndStats from '@renderer/components/ListenBrainz/OnlineTagsAndStats';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
 import { songSortOptions } from '@renderer/components/SongsPage/SongOptions';
@@ -46,6 +47,8 @@ export function AlbumInfoPage() {
     ...albumQuery.single({ albumId: albumId }),
     select: (data) => data.data[0]
   });
+
+  const { data: onlineAlbumInfo } = useQuery(albumQuery.fetchOnlineInfo({ albumId }));
 
   const { data: albumSongs = [] } = useQuery({
     ...songQuery.allSongInfo({
@@ -157,7 +160,18 @@ export function AlbumInfoPage() {
         fixedItemHeight={60}
         scrollTopOffset={scrollTopOffset}
         components={{
-          Header: () => <AlbumImgAndInfoContainer albumData={albumData} songsData={albumSongs} />
+          Header: () => <AlbumImgAndInfoContainer albumData={albumData} songsData={albumSongs} />,
+          Footer: onlineAlbumInfo
+            ? () => (
+                <OnlineTagsAndStats
+                  tags={onlineAlbumInfo.tags}
+                  stats={onlineAlbumInfo.stats}
+                  listenBrainzUrl={onlineAlbumInfo.listenBrainzUrl}
+                  musicBrainzUrl={onlineAlbumInfo.musicBrainzUrl}
+                  className="mx-2 mb-6"
+                />
+              )
+            : undefined
         }}
         itemContent={(index, item) => {
           return (

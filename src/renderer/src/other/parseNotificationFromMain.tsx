@@ -78,9 +78,15 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'PLAYLIST_CREATION_FAILED',
       'SONG_REPARSE_FAILED',
       'ENCRYPTION_UNAVAILABLE',
+      'LISTENBRAINZ_LOGIN_FAILED',
       'APP_UPDATE_ERROR'
     ],
     iconName: 'error',
+    iconClassName: 'material-icons-round-outlined'
+  },
+  {
+    trigger: ['LISTENBRAINZ_LOGIN_SUCCESS', 'LISTENBRAINZ_DISCONNECTED'],
+    iconName: 'podcasts',
     iconClassName: 'material-icons-round-outlined'
   },
   {

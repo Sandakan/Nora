@@ -65,7 +65,7 @@ const reParseSong = async (filePath: string) => {
           noOfChannels: file.properties.audioChannels,
           diskNumber: metadata.disc ?? undefined,
           trackNumber: metadata.track ?? undefined,
-          mbid: metadata.musicBrainzTrackId || undefined,
+          mbid: metadata.musicBrainzTrackId || songData.mbid || undefined,
           bpm:
             metadata.beatsPerMinute && metadata.beatsPerMinute > 0
               ? Math.round(metadata.beatsPerMinute)

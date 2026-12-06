@@ -42,6 +42,7 @@ import { initializeIPC } from './ipc';
 import logger from './logger';
 import { clearTempArtworkFolder } from './other/artworks';
 import { clearDiscordRpcActivity } from './other/discordRPC';
+import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
 import { playbackService } from './playback';
 import {
   startBackgroundFeatureIndexer,
@@ -486,6 +487,7 @@ app
       await playbackService.initialize();
 
       initializeIPC(mainWindow, abortController.signal);
+      void flushListenBrainzQueue();
       checkForUpdates();
       //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
       // globalShortcut.register('F5', () => {

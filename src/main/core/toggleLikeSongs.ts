@@ -3,6 +3,7 @@ import { getSongFavoriteStatuses, updateSongFavoriteStatuses } from '@main/db/qu
 
 import logger from '../logger';
 import { dataUpdateEvent } from '../main';
+import { sendFavoritesDataToListenBrainz } from '../other/listenBrainz/sendFeedback';
 
 const toggleLikeSongs = async (songIds: number[], isLikeSong?: boolean) => {
   const songStatuses = await getSongFavoriteStatuses(songIds);
@@ -41,6 +42,10 @@ const toggleLikeSongs = async (songIds: number[], isLikeSong?: boolean) => {
   });
 
   dataUpdateEvent('songs/likes', [...result.likes, ...result.dislikes]);
+
+  void sendFavoritesDataToListenBrainz(result).catch((error) => {
+    logger.debug('Failed to sync favorites to ListenBrainz', { error });
+  });
 
   return result;
 };

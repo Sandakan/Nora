@@ -97,7 +97,13 @@ declare global {
     | 'app/recommendations/pauseIndexing'
     | 'app/recommendations/resumeIndexing'
     | 'app/recommendations/reindex'
-    | 'app/recommendations/indexingProgress';
+    | 'app/recommendations/indexingProgress'
+    | 'app/listenBrainz/connect'
+    | 'app/listenBrainz/disconnect'
+    | 'app/listenBrainz/getSessionStatus'
+    | 'app/listenBrainz/flushQueue'
+    | 'app/listenBrainz/getOnlineAlbumInfo'
+    | 'app/listenBrainz/getSimilarTracks';
 
   interface ImageCoverData {
     format: string;
@@ -163,6 +169,8 @@ declare global {
     estimatedBpm: number | null;
     pulseClarity: number | null;
     featureVersion: number;
+    globalListeners?: number | null;
+    globalPlaycount?: number | null;
     updatedAt: string | null;
   }
 
@@ -520,6 +528,11 @@ declare global {
     enableDiscordRPC: boolean;
     saveVerboseLogs: boolean;
     enableSmartAutoPlay: boolean;
+    sendSongScrobblingDataToListenBrainz: boolean;
+    sendNowPlayingSongDataToListenBrainz: boolean;
+    sendSongFavoritesDataToListenBrainz: boolean;
+    listenBrainzUsername: string | null;
+    listenBrainzServerUrl: string | null;
     mainWindowX: number | null;
     mainWindowY: number | null;
     miniPlayerX: number | null;
@@ -904,16 +917,78 @@ declare global {
     artworkPaths: ArtworkPaths;
   }
 
+  interface Tag {
+    name: string;
+    url?: string;
+    count?: number;
+  }
+
+  interface ListenBrainzStats {
+    totalListenCount?: number;
+    totalUserCount?: number;
+  }
+
+  interface ListenBrainzSessionStatus {
+    isConnected: boolean;
+    username?: string;
+    serverUrl: string;
+    isOfficialServer: boolean;
+  }
+
+  interface SimilarArtist {
+    name: string;
+    mbid?: string;
+    url: string;
+    score?: number;
+    artistData?: Artist;
+  }
+
+  interface SimilarArtistInfo {
+    availableArtists: SimilarArtist[];
+    unAvailableArtists: SimilarArtist[];
+  }
+
+  interface OnlineAlbumInfo {
+    mbid?: string;
+    tags?: Tag[];
+    stats?: ListenBrainzStats;
+    listenBrainzUrl?: string;
+    musicBrainzUrl?: string;
+  }
+
+  interface SimilarTrack {
+    title: string;
+    artists: string[];
+    mbid?: string;
+    url: string;
+    score?: number;
+    songData?: SongData;
+  }
+
+  interface SimilarTracksOutput {
+    availableTracks: SimilarTrack[];
+    unAvailableTracks: SimilarTrack[];
+    tags?: Tag[];
+    stats?: ListenBrainzStats;
+  }
+
   interface ArtistInfo extends Artist {
     artistPalette?: NodeVibrantPalette;
-    artistBio?: string;
     similarArtists?: SimilarArtistInfo;
     tags?: Tag[];
+    stats?: ListenBrainzStats;
+    listenBrainzUrl?: string;
+    musicBrainzUrl?: string;
   }
 
   interface ArtistInfoFromNet {
     artistArtworks?: OnlineArtistArtworks;
     artistPalette?: PaletteData;
+    similarArtists?: SimilarArtistInfo;
+    tags?: Tag[];
+    stats?: ListenBrainzStats;
+    listenBrainzUrl?: string;
+    musicBrainzUrl?: string;
   }
 
   interface OnlineArtistArtworks {
@@ -1064,6 +1139,9 @@ declare global {
     | 'LYRICS_CONVERT_SUCCESS'
     | 'RESET_CONVERTED_LYRICS_SUCCESS'
     | 'ENCRYPTION_UNAVAILABLE'
+    | 'LISTENBRAINZ_LOGIN_SUCCESS'
+    | 'LISTENBRAINZ_LOGIN_FAILED'
+    | 'LISTENBRAINZ_DISCONNECTED'
     | 'APPDATA_EXPORT_STARTED'
     | 'APPDATA_IMPORT_STARTED'
     | 'APPDATA_EXPORT_SUCCESS'

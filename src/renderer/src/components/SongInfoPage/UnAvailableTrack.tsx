@@ -1,0 +1,63 @@
+import { lazy, useCallback, useContext } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+
+import { AppUpdateContext } from '../../contexts/AppUpdateContext';
+
+const OpenLinkConfirmPrompt = lazy(() => import('../OpenLinkConfirmPrompt'));
+
+interface Props {
+  title: string;
+  artists?: string[];
+  url: string;
+  index?: number;
+}
+
+const UnAvailableTrack = ({ title, artists = [], url, index }: Props) => {
+  const { changePromptMenuData } = useContext(AppUpdateContext);
+  const { t } = useTranslation();
+
+  const handleButtonClick = useCallback(() => {
+    return changePromptMenuData(
+      true,
+      <OpenLinkConfirmPrompt link={url} title={`View '${title}' on ListenBrainz`} />,
+      'confirm-link-direct'
+    );
+  }, [changePromptMenuData, title, url]);
+
+  return (
+    <button
+      type="button"
+      className="bg-background-color-2 dark:bg-dark-background-color-2 dark:text-font-color-white mr-3 mb-2 flex cursor-pointer items-center rounded-3xl px-4 py-1 last:mr-0"
+      title={t('listenBrainz.openTrackOnListenBrainz', "View '{{title}}' on ListenBrainz", {
+        title
+      })}
+      onClick={handleButtonClick}
+    >
+      <span className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight mr-2 text-lg">
+        open_in_new
+      </span>
+      <p className="text-sm">
+        {index && (
+          <span className="index text-font-color-highlight dark:text-dark-font-color-highlight">
+            {index}.{' '}
+          </span>
+        )}
+        <span className="title">{title}</span>
+        {artists.length > 0 && (
+          <Trans
+            i18nKey="songInfoPage.byArtists"
+            values={{ val: artists }}
+            components={{
+              By: (
+                <span className="text-font-color-highlight dark:text-dark-font-color-highlight" />
+              ),
+              span: <span />
+            }}
+          />
+        )}
+      </p>
+    </button>
+  );
+};
+
+export default UnAvailableTrack;

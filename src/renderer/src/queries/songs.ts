@@ -80,5 +80,9 @@ export const songQuery = createQueryKeys('songs', {
       queryKey: [`sortType=${sortType}`, `start=${start}`, `end=${end}`, `limit=${limit}`],
       queryFn: () => window.api.audioLibraryControls.getAllHistorySongs(sortType, { start, end })
     };
-  }
+  },
+  fetchSimilarTracks: (data: { songId: number }) => ({
+    queryKey: ['similarTracks', data.songId],
+    queryFn: () => window.api.listenBrainz.getSimilarTracks(data.songId)
+  })
 });

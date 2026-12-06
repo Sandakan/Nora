@@ -725,6 +725,23 @@ const playback = {
   }
 };
 
+// $ LISTENBRAINZ
+const listenBrainz = {
+  connect: (
+    token: string,
+    serverUrl?: string | null
+  ): Promise<{ success: boolean; username?: string; error?: string }> =>
+    ipcRenderer.invoke('app/listenBrainz/connect', token, serverUrl),
+  disconnect: (): Promise<void> => ipcRenderer.invoke('app/listenBrainz/disconnect'),
+  getSessionStatus: (): Promise<ListenBrainzSessionStatus> =>
+    ipcRenderer.invoke('app/listenBrainz/getSessionStatus'),
+  flushQueue: (): Promise<void> => ipcRenderer.invoke('app/listenBrainz/flushQueue'),
+  getOnlineAlbumInfo: (albumId: number): Promise<OnlineAlbumInfo | undefined> =>
+    ipcRenderer.invoke('app/listenBrainz/getOnlineAlbumInfo', albumId),
+  getSimilarTracks: (songId: number): Promise<SimilarTracksOutput | undefined> =>
+    ipcRenderer.invoke('app/listenBrainz/getSimilarTracks', songId)
+};
+
 export const api = {
   appUpdates,
   playback,
@@ -758,7 +775,8 @@ export const api = {
   settingsHelpers,
   appControls,
   utils,
-  queue
+  queue,
+  listenBrainz
 };
 
 contextBridge.exposeInMainWorld('api', api);

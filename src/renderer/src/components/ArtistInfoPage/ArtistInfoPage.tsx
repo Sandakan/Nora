@@ -1,8 +1,10 @@
 import { Album } from '@renderer/components/AlbumsPage/Album';
 import DuplicateArtistsSuggestion from '@renderer/components/ArtistInfoPage/DuplicateArtistsSuggestion';
 import SeparateArtistsSuggestion from '@renderer/components/ArtistInfoPage/SeparateArtistsSuggestion';
+import SimilarArtistsContainer from '@renderer/components/ArtistInfoPage/SimilarArtistsContainer';
 import Button from '@renderer/components/Button';
 import Img from '@renderer/components/Img';
+import OnlineTagsAndStats from '@renderer/components/ListenBrainz/OnlineTagsAndStats';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
 import { songSortOptions } from '@renderer/components/SongsPage/SongOptions';
@@ -69,7 +71,7 @@ export function ArtistInfoPage() {
 
   const noOfVisibleAlbums = useMemo(() => Math.floor(relevantWidth / 250) || 4, [relevantWidth]);
 
-  useQuery(artistQuery.fetchOnlineInfo({ artistId }));
+  const { data: onlineArtistInfo } = useQuery(artistQuery.fetchOnlineInfo({ artistId }));
 
   const { data: songs = [] } = useQuery({
     ...songQuery.allSongInfo({
@@ -429,6 +431,22 @@ export function ArtistInfoPage() {
             <div className="songs-container">{songComponenets}</div>
           </>
         </MainContainer>
+      )}
+
+      {onlineArtistInfo?.similarArtists && (
+        <SimilarArtistsContainer similarArtists={onlineArtistInfo.similarArtists} />
+      )}
+
+      {(onlineArtistInfo?.tags ||
+        onlineArtistInfo?.stats ||
+        onlineArtistInfo?.listenBrainzUrl ||
+        onlineArtistInfo?.musicBrainzUrl) && (
+        <OnlineTagsAndStats
+          tags={onlineArtistInfo.tags}
+          stats={onlineArtistInfo.stats}
+          listenBrainzUrl={onlineArtistInfo.listenBrainzUrl}
+          musicBrainzUrl={onlineArtistInfo.musicBrainzUrl}
+        />
       )}
     </MainContainer>
   );
