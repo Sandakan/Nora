@@ -71,7 +71,44 @@ async function resolveArtistMbid(artistId: number, existingMbid?: string | null)
   return undefined;
 }
 
-export async function getArtistOnlineInfoFromListenBrainz(artistId: number): Promise<{
+const LABS_SIMILAR_ALGORITHM =
+  'session_based_days_1800_session_300_contribution_3_threshold_10_limit_100_filter_True_skip_30';
+
+const inFlightArtistOnlineInfo = new Map<
+  number,
+  Promise<
+    | {
+        similarArtists?: SimilarArtistInfo;
+        tags?: Tag[];
+        stats?: ListenBrainzStats;
+        listenBrainzUrl?: string;
+        musicBrainzUrl?: string;
+      }
+    | undefined
+  >
+>();
+const inFlightAlbumOnlineInfo = new Map<number, Promise<OnlineAlbumInfo | undefined>>();
+const inFlightSimilarTracks = new Map<number, Promise<SimilarTracksOutput | undefined>>();
+const labsFailedMbids = new Set<string>();
+
+export function getArtistOnlineInfoFromListenBrainz(artistId: number): Promise<{
+  similarArtists?: SimilarArtistInfo;
+  tags?: Tag[];
+  stats?: ListenBrainzStats;
+  listenBrainzUrl?: string;
+  musicBrainzUrl?: string;
+} | undefined> {
+  const existing = inFlightArtistOnlineInfo.get(artistId);
+  if (existing) return existing;
+
+  const promise = getArtistOnlineInfoFromListenBrainzInternal(artistId).finally(() => {
+    inFlightArtistOnlineInfo.delete(artistId);
+  });
+  inFlightArtistOnlineInfo.set(artistId, promise);
+  return promise;
+}
+
+async function getArtistOnlineInfoFromListenBrainzInternal(artistId: number): Promise<{
   similarArtists?: SimilarArtistInfo;
   tags?: Tag[];
   stats?: ListenBrainzStats;
@@ -106,16 +143,21 @@ export async function getArtistOnlineInfoFromListenBrainz(artistId: number): Pro
       method: 'POST',
       body: { artist_mbids: [artistMbid] }
     }),
-    listenBrainzFetch<LabsSimilarArtistItem[]>('/similar-artists/json', {
-      baseUrl: LISTENBRAINZ_LABS_BASE_URL,
-      method: 'POST',
-      body: [
-        {
-          artist_mbids: [artistMbid],
-          algorithm: 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_true_skip_30'
-        }
-      ]
-    })
+    labsFailedMbids.has(`artist:${artistMbid}`)
+      ? Promise.resolve([] as LabsSimilarArtistItem[])
+      : listenBrainzFetch<LabsSimilarArtistItem[]>('/similar-artists/json', {
+          baseUrl: LISTENBRAINZ_LABS_BASE_URL,
+          method: 'POST',
+          body: [
+            {
+              artist_mbids: [artistMbid],
+              algorithm: LABS_SIMILAR_ALGORITHM
+            }
+          ]
+        }).catch((err) => {
+          labsFailedMbids.add(`artist:${artistMbid}`);
+          throw err;
+        })
   ]);
 
   if (metaRes.status === 'fulfilled' && Array.isArray(metaRes.value) && metaRes.value[0]) {
@@ -192,7 +234,20 @@ export async function getArtistOnlineInfoFromListenBrainz(artistId: number): Pro
   };
 }
 
-export async function getAlbumOnlineInfoFromListenBrainz(
+export function getAlbumOnlineInfoFromListenBrainz(
+  albumId: number
+): Promise<OnlineAlbumInfo | undefined> {
+  const existing = inFlightAlbumOnlineInfo.get(albumId);
+  if (existing) return existing;
+
+  const promise = getAlbumOnlineInfoFromListenBrainzInternal(albumId).finally(() => {
+    inFlightAlbumOnlineInfo.delete(albumId);
+  });
+  inFlightAlbumOnlineInfo.set(albumId, promise);
+  return promise;
+}
+
+async function getAlbumOnlineInfoFromListenBrainzInternal(
   albumId: number
 ): Promise<OnlineAlbumInfo | undefined> {
   if (!checkIfConnectedToInternet()) return undefined;
@@ -295,7 +350,20 @@ export async function getAlbumOnlineInfoFromListenBrainz(
   };
 }
 
-export async function getSimilarTracksFromListenBrainz(
+export function getSimilarTracksFromListenBrainz(
+  songId: number
+): Promise<SimilarTracksOutput | undefined> {
+  const existing = inFlightSimilarTracks.get(songId);
+  if (existing) return existing;
+
+  const promise = getSimilarTracksFromListenBrainzInternal(songId).finally(() => {
+    inFlightSimilarTracks.delete(songId);
+  });
+  inFlightSimilarTracks.set(songId, promise);
+  return promise;
+}
+
+async function getSimilarTracksFromListenBrainzInternal(
   songId: number
 ): Promise<SimilarTracksOutput | undefined> {
   if (!checkIfConnectedToInternet()) return undefined;
@@ -323,16 +391,21 @@ export async function getSimilarTracksFromListenBrainz(
       method: 'POST',
       body: { recording_mbids: [recordingMbid] }
     }),
-    listenBrainzFetch<LabsSimilarRecordingItem[]>('/similar-recordings/json', {
-      baseUrl: LISTENBRAINZ_LABS_BASE_URL,
-      method: 'POST',
-      body: [
-        {
-          recording_mbids: [recordingMbid],
-          algorithm: 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_true_skip_30'
-        }
-      ]
-    })
+    labsFailedMbids.has(`recording:${recordingMbid}`)
+      ? Promise.resolve([] as LabsSimilarRecordingItem[])
+      : listenBrainzFetch<LabsSimilarRecordingItem[]>('/similar-recordings/json', {
+          baseUrl: LISTENBRAINZ_LABS_BASE_URL,
+          method: 'POST',
+          body: [
+            {
+              recording_mbids: [recordingMbid],
+              algorithm: LABS_SIMILAR_ALGORITHM
+            }
+          ]
+        }).catch((err) => {
+          labsFailedMbids.add(`recording:${recordingMbid}`);
+          throw err;
+        })
   ]);
 
   let tags: Tag[] = [];

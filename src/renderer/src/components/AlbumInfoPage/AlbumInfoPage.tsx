@@ -48,7 +48,10 @@ export function AlbumInfoPage() {
     select: (data) => data.data[0]
   });
 
-  const { data: onlineAlbumInfo } = useQuery(albumQuery.fetchOnlineInfo({ albumId }));
+  const { data: onlineAlbumInfo } = useQuery({
+    ...albumQuery.fetchOnlineInfo({ albumId }),
+    staleTime: 30 * 60 * 1000
+  });
 
   const { data: albumSongs = [] } = useQuery({
     ...songQuery.allSongInfo({

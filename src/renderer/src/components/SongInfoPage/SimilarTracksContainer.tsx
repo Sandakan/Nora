@@ -30,7 +30,10 @@ const SimilarTracksContainer = (props: Props) => {
     recommendationQuery.similarSongs({ songId, limit: 10 })
   );
 
-  const { data: onlineSimilarTracks } = useQuery(songQuery.fetchSimilarTracks({ songId }));
+  const { data: onlineSimilarTracks } = useQuery({
+    ...songQuery.fetchSimilarTracks({ songId }),
+    staleTime: 30 * 60 * 1000
+  });
 
   const similarSongs = useMemo(() => {
     const merged: Array<{ song: SongData }> = [...localSimilarSongs];

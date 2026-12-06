@@ -7,6 +7,7 @@ import {
 } from '@main/fs/resolveFilePaths';
 import logger from '@main/logger';
 import { and, eq, sql } from 'drizzle-orm';
+import { BrowserWindow } from 'electron';
 
 export const CURRENT_FEATURE_VERSION = 1;
 
@@ -258,13 +259,16 @@ let currentSongInfo: {
 
 export const broadcastIndexingStatus = async (customStatus?: FeatureIndexingStatus) => {
   try {
-    const { mainWindow } = await import('@main/main');
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+    const win =
+      typeof BrowserWindow?.getAllWindows === 'function'
+        ? BrowserWindow.getAllWindows()[0]
+        : undefined;
+    if (win && !win.isDestroyed() && win.webContents) {
       const status = customStatus ?? (await getFeatureIndexingStatus());
-      mainWindow.webContents.send('app/recommendations/indexingProgress', status);
+      win.webContents.send('app/recommendations/indexingProgress', status);
     }
   } catch {
-    // Ignore error in environments without mainWindow
+    // Ignore error in environments without BrowserWindow
   }
 };
 

@@ -17,12 +17,24 @@ export interface ResolvedSongMbids {
 }
 
 const negativeLookupCache = new Map<number, number>();
+const inFlightLookups = new Map<number, Promise<ResolvedSongMbids>>();
 
 export function clearNegativeMbidCache(): void {
   negativeLookupCache.clear();
 }
 
-export async function resolveSongMbids(songId: number): Promise<ResolvedSongMbids> {
+export function resolveSongMbids(songId: number): Promise<ResolvedSongMbids> {
+  const existing = inFlightLookups.get(songId);
+  if (existing) return existing;
+
+  const promise = resolveSongMbidsInternal(songId).finally(() => {
+    inFlightLookups.delete(songId);
+  });
+  inFlightLookups.set(songId, promise);
+  return promise;
+}
+
+async function resolveSongMbidsInternal(songId: number): Promise<ResolvedSongMbids> {
   const song = await getSongById(songId);
   if (!song) return {};
 

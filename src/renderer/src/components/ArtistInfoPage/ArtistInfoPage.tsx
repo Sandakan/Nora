@@ -71,7 +71,10 @@ export function ArtistInfoPage() {
 
   const noOfVisibleAlbums = useMemo(() => Math.floor(relevantWidth / 250) || 4, [relevantWidth]);
 
-  const { data: onlineArtistInfo } = useQuery(artistQuery.fetchOnlineInfo({ artistId }));
+  const { data: onlineArtistInfo } = useQuery({
+    ...artistQuery.fetchOnlineInfo({ artistId }),
+    staleTime: 30 * 60 * 1000
+  });
 
   const { data: songs = [] } = useQuery({
     ...songQuery.allSongInfo({

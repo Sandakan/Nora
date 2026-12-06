@@ -152,7 +152,20 @@ const saveArtistOnlineArtworks = async (artistId: number, artistArtworks: Online
   });
 };
 
-const getArtistInfoFromNet = async (artistId: number): Promise<ArtistInfoFromNet> => {
+const inFlightArtistInfo = new Map<number, Promise<ArtistInfoFromNet>>();
+
+const getArtistInfoFromNet = (artistId: number): Promise<ArtistInfoFromNet> => {
+  const existing = inFlightArtistInfo.get(artistId);
+  if (existing) return existing;
+
+  const promise = getArtistInfoFromNetInternal(artistId).finally(() => {
+    inFlightArtistInfo.delete(artistId);
+  });
+  inFlightArtistInfo.set(artistId, promise);
+  return promise;
+};
+
+const getArtistInfoFromNetInternal = async (artistId: number): Promise<ArtistInfoFromNet> => {
   logger.debug(
     `Requested artist information related to an artist with id ${artistId} from the internet`
   );

@@ -151,7 +151,13 @@ function launchExtensionBackgroundWorkers(session = electronSession.defaultSessi
     session.extensions.getAllExtensions().map(async (extension) => {
       const manifest = extension.manifest;
       if (manifest.manifest_version === 3 && manifest?.background?.service_worker) {
-        await session.serviceWorkers.startWorkerForScope(extension.url);
+        try {
+          await session.serviceWorkers.startWorkerForScope(extension.url);
+        } catch (err) {
+          logger.debug(`Skipped starting service worker for extension ${extension.name}`, {
+            error: err instanceof Error ? err.message : String(err)
+          });
+        }
       }
     })
   );
@@ -161,14 +167,30 @@ const installExtensions = async () => {
   try {
     const forceDownload = !!process.env.UPGRADE_EXTENSIONS;
 
-    const { default: installExtension, REACT_DEVELOPER_TOOLS } =
-      await import('electron-devtools-installer');
+    const devtoolsInstaller = await import('electron-devtools-installer');
+    const cjsDefault = devtoolsInstaller.default as unknown as {
+      default?: typeof devtoolsInstaller.installExtension;
+      installExtension?: typeof devtoolsInstaller.installExtension;
+      REACT_DEVELOPER_TOOLS?: typeof devtoolsInstaller.REACT_DEVELOPER_TOOLS;
+    };
+    const installExtension =
+      typeof devtoolsInstaller.installExtension === 'function'
+        ? devtoolsInstaller.installExtension
+        : typeof devtoolsInstaller.default === 'function'
+          ? devtoolsInstaller.default
+          : (cjsDefault?.installExtension ?? cjsDefault?.default);
+    const reactDevTools =
+      devtoolsInstaller.REACT_DEVELOPER_TOOLS ?? cjsDefault?.REACT_DEVELOPER_TOOLS;
 
-    const ext = await installExtension(REACT_DEVELOPER_TOOLS, {
+    if (typeof installExtension !== 'function' || !reactDevTools) {
+      throw new Error('electron-devtools-installer did not expose installExtension');
+    }
+
+    const ext = await installExtension(reactDevTools, {
       loadExtensionOptions: { allowFileAccess: true },
       forceDownload
     });
-    logger.debug(`Added Extension: ${ext}`);
+    logger.debug(`Added Extension: ${ext.name}`);
     await launchExtensionBackgroundWorkers();
   } catch (error) {
     logger.error(`Failed to install extensions to devtools`, { error });
