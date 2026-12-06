@@ -71,10 +71,13 @@ export function ArtistInfoPage() {
 
   const noOfVisibleAlbums = useMemo(() => Math.floor(relevantWidth / 250) || 4, [relevantWidth]);
 
-  const { data: onlineArtistInfo } = useQuery({
+  const { data: onlineArtistInfo, isFetching: isFetchingOnlineArtistInfo } = useQuery({
     ...artistQuery.fetchOnlineInfo({ artistId }),
     staleTime: 30 * 60 * 1000
   });
+
+  const isSearchingArtistArtwork =
+    isFetchingOnlineArtistInfo && !artistData?.onlineArtworkPaths?.picture_medium;
 
   const { data: songs = [] } = useQuery({
     ...songQuery.allSongInfo({
@@ -188,7 +191,7 @@ export function ArtistInfoPage() {
             fallbackSrc={artistData?.artworkPaths?.artworkPath}
             className="aspect-square! h-60 w-60 rounded-full object-cover"
             loading="eager"
-            alt="Album Cover"
+            alt="Artist Cover Image"
             onContextMenu={(e) =>
               (artistData?.onlineArtworkPaths?.picture_xl ||
                 artistData?.onlineArtworkPaths?.picture_medium) &&
@@ -215,6 +218,14 @@ export function ArtistInfoPage() {
               )
             }
           />
+          {isSearchingArtistArtwork && (
+            <div
+              className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-black/35 backdrop-blur-[1px]"
+              aria-label={t('artistInfoPage.searchingArtwork', 'Searching for artist artwork')}
+            >
+              <span className="animate-spin-ease h-7 w-7 rounded-full border-3 border-white/25 border-t-white/90" />
+            </div>
+          )}
           <Button
             className="bg-background-color-1 text-font-color-highlight hover:bg-background-color-1 dark:bg-dark-background-color-2 dark:hover:bg-dark-background-color-2 absolute -bottom-5 m-0! flex rounded-full border-0! p-3! shadow-xl -outline-offset-[6px] focus-visible:outline!"
             tooltipLabel={t(
