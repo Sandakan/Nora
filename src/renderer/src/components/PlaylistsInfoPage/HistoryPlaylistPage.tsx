@@ -49,7 +49,8 @@ export default function HistoryPlaylistInfoPage() {
   const queue = useSelector(store, (state) => state.queue);
   const [playlistSortingState, setPlaylistSortingState] = useSortingState(
     'playlistDetailPage',
-    'addedOrder'
+    'addedOrder',
+    'history'
   );
   const { preferences } = useUiPreferences();
   const { updateQueueData, addNewNotifications, createQueue, playSong } =

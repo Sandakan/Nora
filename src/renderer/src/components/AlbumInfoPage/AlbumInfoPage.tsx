@@ -25,7 +25,8 @@ export function AlbumInfoPage() {
   });
   const [albumDetailSortingState, setAlbumDetailSortingState] = useSortingState(
     'albumDetailPage',
-    'trackNoDescending'
+    'trackNoDescending',
+    `album:${albumId}`
   );
   const { scrollTopOffset, sortingOrder = albumDetailSortingState } = albumInfoRouteApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/albums/$albumId' });

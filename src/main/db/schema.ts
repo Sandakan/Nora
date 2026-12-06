@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import {
+  DEFAULT_FILTERING_STATES,
   DEFAULT_LYRICS_EDITOR_SETTINGS,
   DEFAULT_SORTING_STATES,
   DEFAULT_UI_PREFERENCES
@@ -475,6 +476,10 @@ export const userSettings = pgTable(
       .$type<SortingStates>()
       .notNull()
       .default(DEFAULT_SORTING_STATES),
+    filteringStates: jsonb('filtering_states')
+      .$type<FilteringStates>()
+      .notNull()
+      .default(DEFAULT_FILTERING_STATES),
     lyricsEditorSettings: jsonb('lyrics_editor_settings')
       .$type<LyricsEditorSettings>()
       .notNull()

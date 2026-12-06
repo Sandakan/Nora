@@ -32,7 +32,16 @@ export const DEFAULT_SORTING_STATES: SortingStates = {
   playlistDetailPage: 'addedOrder',
   albumDetailPage: 'trackNoDescending',
   genreDetailPage: 'aToZ',
-  artistDetailPage: 'aToZ'
+  artistDetailPage: 'aToZ',
+  folderDetailPage: 'aToZ'
+};
+
+export const DEFAULT_FILTERING_STATES: FilteringStates = {
+  songsPage: 'notSelected',
+  artistsPage: 'notSelected',
+  playlistDetailPage: 'notSelected',
+  genreDetailPage: 'notSelected',
+  folderDetailPage: 'notSelected'
 };
 
 export const DEFAULT_LYRICS_EDITOR_SETTINGS: LyricsEditorSettings = {

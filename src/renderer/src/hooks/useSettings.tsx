@@ -1,4 +1,5 @@
 import {
+  DEFAULT_FILTERING_STATES,
   DEFAULT_LYRICS_EDITOR_SETTINGS,
   DEFAULT_SORTING_STATES,
   DEFAULT_UI_PREFERENCES
@@ -17,11 +18,32 @@ export const getCachedUiPreferences = (): Preferences =>
 export const getCachedSortingStates = (): SortingStates =>
   getCachedUserSettings()?.sortingStates ?? DEFAULT_SORTING_STATES;
 
+export const getCachedFilteringStates = (): FilteringStates =>
+  getCachedUserSettings()?.filteringStates ?? DEFAULT_FILTERING_STATES;
+
 export const getCachedLyricsEditorSettings = (): LyricsEditorSettings =>
   getCachedUserSettings()?.lyricsEditorSettings ?? DEFAULT_LYRICS_EDITOR_SETTINGS;
 
-const mergeSettingsPatch = (prev: UserSettings, patch: UserSettingsUpdate): UserSettings => {
-  const { uiPreferences, sortingStates, lyricsEditorSettings, ...scalarPatch } = patch;
+export const mergeSettingsPatch = (prev: UserSettings, patch: UserSettingsUpdate): UserSettings => {
+  const { uiPreferences, sortingStates, filteringStates, lyricsEditorSettings, ...scalarPatch } =
+    patch;
+
+  const mergedSortingPerItem =
+    prev.sortingStates?.perItem || sortingStates?.perItem
+      ? {
+          ...(prev.sortingStates?.perItem ?? {}),
+          ...(sortingStates?.perItem ?? {})
+        }
+      : undefined;
+
+  const mergedFilteringPerItem =
+    prev.filteringStates?.perItem || filteringStates?.perItem
+      ? {
+          ...(prev.filteringStates?.perItem ?? {}),
+          ...(filteringStates?.perItem ?? {})
+        }
+      : undefined;
+
   return {
     ...prev,
     ...scalarPatch,
@@ -29,8 +51,21 @@ const mergeSettingsPatch = (prev: UserSettings, patch: UserSettingsUpdate): User
       ? { ...DEFAULT_UI_PREFERENCES, ...prev.uiPreferences, ...uiPreferences }
       : prev.uiPreferences,
     sortingStates: sortingStates
-      ? { ...DEFAULT_SORTING_STATES, ...prev.sortingStates, ...sortingStates }
+      ? {
+          ...DEFAULT_SORTING_STATES,
+          ...prev.sortingStates,
+          ...sortingStates,
+          ...(mergedSortingPerItem ? { perItem: mergedSortingPerItem } : {})
+        }
       : prev.sortingStates,
+    filteringStates: filteringStates
+      ? {
+          ...DEFAULT_FILTERING_STATES,
+          ...prev.filteringStates,
+          ...filteringStates,
+          ...(mergedFilteringPerItem ? { perItem: mergedFilteringPerItem } : {})
+        }
+      : prev.filteringStates,
     lyricsEditorSettings: lyricsEditorSettings
       ? {
           ...DEFAULT_LYRICS_EDITOR_SETTINGS,
@@ -82,29 +117,70 @@ export function useUiPreferences() {
   return { preferences, setPreference };
 }
 
-export function useSortingState<K extends keyof SortingStates>(
+export function useSortingState<K extends Exclude<keyof SortingStates, 'perItem'>>(
   page: K,
-  fallback?: NonNullable<SortingStates[K]>
+  fallback?: NonNullable<SortingStates[K]>,
+  itemKey?: string
 ): [NonNullable<SortingStates[K]>, (order: NonNullable<SortingStates[K]>) => void] {
   const defaultOrder = (fallback ?? DEFAULT_SORTING_STATES[page]) as NonNullable<SortingStates[K]>;
 
   const { data: sortingOrder = defaultOrder } = useQuery({
     ...settingsQuery.all,
     staleTime: Infinity,
-    select: (settings) =>
-      (settings.sortingStates?.[page] ?? defaultOrder) as NonNullable<SortingStates[K]>
+    select: (settings) => {
+      const itemOverride = itemKey ? settings.sortingStates?.perItem?.[itemKey] : undefined;
+      return (itemOverride ?? settings.sortingStates?.[page] ?? defaultOrder) as NonNullable<
+        SortingStates[K]
+      >;
+    }
   });
 
   const setSortingOrder = useCallback(
     (order: NonNullable<SortingStates[K]>) => {
       void updateUserSettingsOptimistically({
-        sortingStates: { [page]: order }
+        sortingStates: itemKey
+          ? { perItem: { [itemKey]: order as SongSortTypes } }
+          : { [page]: order }
       });
     },
-    [page]
+    [page, itemKey]
   );
 
   return [sortingOrder, setSortingOrder];
+}
+
+export function useFilteringState<K extends Exclude<keyof FilteringStates, 'perItem'>>(
+  page: K,
+  fallback?: NonNullable<FilteringStates[K]>,
+  itemKey?: string
+): [NonNullable<FilteringStates[K]>, (filter: NonNullable<FilteringStates[K]>) => void] {
+  const defaultFilter = (fallback ?? DEFAULT_FILTERING_STATES[page]) as NonNullable<
+    FilteringStates[K]
+  >;
+
+  const { data: filteringOrder = defaultFilter } = useQuery({
+    ...settingsQuery.all,
+    staleTime: Infinity,
+    select: (settings) => {
+      const itemOverride = itemKey ? settings.filteringStates?.perItem?.[itemKey] : undefined;
+      return (itemOverride ?? settings.filteringStates?.[page] ?? defaultFilter) as NonNullable<
+        FilteringStates[K]
+      >;
+    }
+  });
+
+  const setFilteringOrder = useCallback(
+    (filter: NonNullable<FilteringStates[K]>) => {
+      void updateUserSettingsOptimistically({
+        filteringStates: itemKey
+          ? { perItem: { [itemKey]: filter as SongFilterTypes } }
+          : { [page]: filter }
+      });
+    },
+    [page, itemKey]
+  );
+
+  return [filteringOrder, setFilteringOrder];
 }
 
 export function useLyricsEditorSettings() {

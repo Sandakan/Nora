@@ -10,13 +10,13 @@ import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
-import { useSortingState } from '@renderer/hooks/useSettings';
+import { useFilteringState, useSortingState } from '@renderer/hooks/useSettings';
 import { artistQuery } from '@renderer/queries/aritsts';
 import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const artistsRouteApi = getRouteApi('/main-player/artists/');
@@ -34,14 +34,20 @@ export function ArtistsPage() {
     'artistsPage',
     'aToZ'
   );
+  const [artistsPageFilteringState, setArtistsPageFilteringState] = useFilteringState(
+    'artistsPage',
+    'notSelected'
+  );
 
   const { toggleMultipleSelections } = useContext(AppUpdateContext);
-  const { scrollTopOffset, sortingOrder = artistsPageSortingState || 'aToZ' } =
-    artistsRouteApi.useSearch();
+  const {
+    scrollTopOffset,
+    sortingOrder = artistsPageSortingState || 'aToZ',
+    filteringOrder = artistsPageFilteringState || 'notSelected'
+  } = artistsRouteApi.useSearch();
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/main-player/artists/' });
 
-  const [filteringOrder, setFilteringOrder] = useState<ArtistFilterTypes>('notSelected');
   const {
     data: { data: artistsData }
   } = useSuspenseQuery(artistQuery.all({ sortType: sortingOrder, filterType: filteringOrder }));
@@ -51,6 +57,12 @@ export function ArtistsPage() {
       setArtistsPageSortingState(sortingOrder);
     }
   }, [sortingOrder, artistsPageSortingState, setArtistsPageSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== artistsPageFilteringState) {
+      setArtistsPageFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, artistsPageFilteringState, setArtistsPageFilteringState]);
 
   const selectAllHandler = useSelectAllHandler(artistsData, 'artist', 'artistId');
 
@@ -102,7 +114,12 @@ export function ArtistsPage() {
                 value={filteringOrder}
                 options={artistFilterOptions}
                 onChange={(e) => {
-                  setFilteringOrder(e.currentTarget.value as ArtistFilterTypes);
+                  navigate({
+                    search: (prev) => ({
+                      ...prev,
+                      filteringOrder: e.currentTarget.value as ArtistFilterTypes
+                    })
+                  });
                 }}
               />
               <Dropdown

@@ -51,7 +51,8 @@ export default function FavoritesPlaylistInfoPage() {
   const queue = useSelector(store, (state) => state.queue);
   const [playlistSortingState, setPlaylistSortingState] = useSortingState(
     'playlistDetailPage',
-    'addedOrder'
+    'addedOrder',
+    'favorites'
   );
   const { preferences } = useUiPreferences();
   const { updateQueueData, addNewNotifications, createQueue, playSong } =

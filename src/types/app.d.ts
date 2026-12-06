@@ -547,14 +547,19 @@ declare global {
     customLrcFilesSaveLocation: string | null;
     uiPreferences: Preferences;
     sortingStates: SortingStates;
+    filteringStates: FilteringStates;
     lyricsEditorSettings: LyricsEditorSettings;
   }
 
   type UserSettingsUpdate = Partial<
-    Omit<UserSettings, 'uiPreferences' | 'sortingStates' | 'lyricsEditorSettings'>
+    Omit<
+      UserSettings,
+      'uiPreferences' | 'sortingStates' | 'filteringStates' | 'lyricsEditorSettings'
+    >
   > & {
     uiPreferences?: Partial<Preferences>;
     sortingStates?: Partial<SortingStates>;
+    filteringStates?: Partial<FilteringStates>;
     lyricsEditorSettings?: Partial<LyricsEditorSettings>;
   };
 
@@ -734,6 +739,17 @@ declare global {
     albumDetailPage?: SongSortTypes;
     genreDetailPage?: SongSortTypes;
     artistDetailPage?: SongSortTypes;
+    folderDetailPage?: SongSortTypes;
+    perItem?: Record<string, SongSortTypes>;
+  }
+
+  interface FilteringStates {
+    songsPage?: SongFilterTypes;
+    artistsPage?: ArtistFilterTypes;
+    playlistDetailPage?: SongFilterTypes;
+    genreDetailPage?: SongFilterTypes;
+    folderDetailPage?: SongFilterTypes;
+    perItem?: Record<string, SongFilterTypes>;
   }
 
   interface LyricsEditorSettings {

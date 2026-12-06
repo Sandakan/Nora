@@ -7,7 +7,11 @@ import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPa
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
-import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
+import {
+  useFilteringState,
+  useSortingState,
+  useUiPreferences
+} from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
@@ -25,6 +29,10 @@ const AddMusicFoldersPrompt = lazy(
 
 export function SongsPage() {
   const [songsPageSortingState, setSongsPageSortingState] = useSortingState('songsPage', 'aToZ');
+  const [songsPageFilteringState, setSongsPageFilteringState] = useFilteringState(
+    'songsPage',
+    'notSelected'
+  );
   const {
     preferences: { isSongIndexingEnabled }
   } = useUiPreferences();
@@ -45,7 +53,7 @@ export function SongsPage() {
   const {
     scrollTopOffset,
     sortingOrder = songsPageSortingState || 'aToZ',
-    filteringOrder = 'notSelected'
+    filteringOrder = songsPageFilteringState || 'notSelected'
   } = songsRouteApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/songs/' });
 
@@ -60,6 +68,12 @@ export function SongsPage() {
       setSongsPageSortingState(sortingOrder);
     }
   }, [sortingOrder, songsPageSortingState, setSongsPageSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== songsPageFilteringState) {
+      setSongsPageFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, songsPageFilteringState, setSongsPageFilteringState]);
 
   const addNewSongs = useCallback(() => {
     changePromptMenuData(

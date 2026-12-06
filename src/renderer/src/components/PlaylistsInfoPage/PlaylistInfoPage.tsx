@@ -7,7 +7,11 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
-import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
+import {
+  useFilteringState,
+  useSortingState,
+  useUiPreferences
+} from '@renderer/hooks/useSettings';
 import { playlistQuery } from '@renderer/queries/playlists';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
@@ -42,13 +46,19 @@ export default function PlaylistInfoPage() {
   const queue = useSelector(store, (state) => state.queue);
   const [playlistSortingState, setPlaylistSortingState] = useSortingState(
     'playlistDetailPage',
-    'addedOrder'
+    'addedOrder',
+    `playlist:${playlistId}`
+  );
+  const [playlistFilteringState, setPlaylistFilteringState] = useFilteringState(
+    'playlistDetailPage',
+    'notSelected',
+    `playlist:${playlistId}`
   );
   const { preferences } = useUiPreferences();
   const { updateQueueData, changePromptMenuData, addNewNotifications, createQueue, playSong } =
     useContext(AppUpdateContext);
   const { t } = useTranslation();
-  const { sortingOrder = playlistSortingState, filteringOrder = 'notSelected' } =
+  const { sortingOrder = playlistSortingState, filteringOrder = playlistFilteringState } =
     routeApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/playlists/$playlistId' });
 
@@ -57,6 +67,12 @@ export default function PlaylistInfoPage() {
       setPlaylistSortingState(sortingOrder);
     }
   }, [sortingOrder, playlistSortingState, setPlaylistSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== playlistFilteringState) {
+      setPlaylistFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, playlistFilteringState, setPlaylistFilteringState]);
 
   const { data: playlistData } = useSuspenseQuery({
     ...playlistQuery.single({ playlistId: playlistId }),

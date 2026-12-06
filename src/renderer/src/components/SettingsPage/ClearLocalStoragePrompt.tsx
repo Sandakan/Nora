@@ -1,4 +1,5 @@
 import {
+  DEFAULT_FILTERING_STATES,
   DEFAULT_LYRICS_EDITOR_SETTINGS,
   DEFAULT_SORTING_STATES,
   DEFAULT_UI_PREFERENCES
@@ -44,6 +45,7 @@ const ClearLocalStoragePrompt = () => {
               updateUserSettingsOptimistically({
                 uiPreferences: DEFAULT_UI_PREFERENCES,
                 sortingStates: DEFAULT_SORTING_STATES,
+                filteringStates: DEFAULT_FILTERING_STATES,
                 lyricsEditorSettings: DEFAULT_LYRICS_EDITOR_SETTINGS
               }),
               saveKeyboardShortcutsMutation.mutateAsync({})

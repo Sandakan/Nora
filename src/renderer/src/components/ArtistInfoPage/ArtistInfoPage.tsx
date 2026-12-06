@@ -52,7 +52,8 @@ export function ArtistInfoPage() {
   const [isAllSongsVisible, setIsAllSongsVisible] = useState(false);
   const [artistDetailSortingState, setArtistDetailSortingState] = useSortingState(
     'artistDetailPage',
-    'aToZ'
+    'aToZ',
+    `artist:${artistId}`
   );
   const { sortingOrder = artistDetailSortingState } = artistInfoRouteApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/artists/$artistId' });

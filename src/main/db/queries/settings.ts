@@ -1,4 +1,5 @@
 import {
+  DEFAULT_FILTERING_STATES,
   DEFAULT_LYRICS_EDITOR_SETTINGS,
   DEFAULT_SORTING_STATES,
   DEFAULT_UI_PREFERENCES
@@ -22,6 +23,10 @@ export const getUserSettings = async () => {
       ...DEFAULT_SORTING_STATES,
       ...(settings.sortingStates ?? {})
     },
+    filteringStates: {
+      ...DEFAULT_FILTERING_STATES,
+      ...(settings.filteringStates ?? {})
+    },
     lyricsEditorSettings: {
       ...DEFAULT_LYRICS_EDITOR_SETTINGS,
       ...(settings.lyricsEditorSettings ?? {})
@@ -33,17 +38,19 @@ export const saveUserSettings = async (
   settings: UserSettingsUpdate,
   trx: DB | DBTransaction = db
 ) => {
-  const { uiPreferences, sortingStates, lyricsEditorSettings, ...scalarSettings } = settings;
+  const { uiPreferences, sortingStates, filteringStates, lyricsEditorSettings, ...scalarSettings } =
+    settings;
   const updatePayload: Partial<typeof userSettings.$inferInsert> = {
     ...scalarSettings,
     updatedAt: new Date()
   };
 
-  if (uiPreferences || sortingStates || lyricsEditorSettings) {
+  if (uiPreferences || sortingStates || filteringStates || lyricsEditorSettings) {
     const current = await trx.query.userSettings.findFirst({
       columns: {
         uiPreferences: true,
         sortingStates: true,
+        filteringStates: true,
         lyricsEditorSettings: true
       }
     });
@@ -57,10 +64,36 @@ export const saveUserSettings = async (
     }
 
     if (sortingStates) {
+      const mergedPerItem =
+        current?.sortingStates?.perItem || sortingStates.perItem
+          ? {
+              ...(current?.sortingStates?.perItem ?? {}),
+              ...(sortingStates.perItem ?? {})
+            }
+          : undefined;
+
       updatePayload.sortingStates = {
         ...DEFAULT_SORTING_STATES,
         ...(current?.sortingStates ?? {}),
-        ...sortingStates
+        ...sortingStates,
+        ...(mergedPerItem ? { perItem: mergedPerItem } : {})
+      };
+    }
+
+    if (filteringStates) {
+      const mergedPerItem =
+        current?.filteringStates?.perItem || filteringStates.perItem
+          ? {
+              ...(current?.filteringStates?.perItem ?? {}),
+              ...(filteringStates.perItem ?? {})
+            }
+          : undefined;
+
+      updatePayload.filteringStates = {
+        ...DEFAULT_FILTERING_STATES,
+        ...(current?.filteringStates ?? {}),
+        ...filteringStates,
+        ...(mergedPerItem ? { perItem: mergedPerItem } : {})
       };
     }
 

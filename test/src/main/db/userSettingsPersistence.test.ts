@@ -1,6 +1,7 @@
 import path from 'path';
 
 import {
+  DEFAULT_FILTERING_STATES,
   DEFAULT_LYRICS_EDITOR_SETTINGS,
   DEFAULT_SORTING_STATES,
   DEFAULT_UI_PREFERENCES
@@ -83,11 +84,12 @@ describe('User Settings & Keyboard Shortcuts PGlite Persistence', () => {
     await testDb.insert(userKeyboardShortcuts).values({ shortcuts: {} });
   });
 
-  it('returns seeded default uiPreferences, sortingStates, and lyricsEditorSettings', async () => {
+  it('returns seeded default uiPreferences, sortingStates, filteringStates, and lyricsEditorSettings', async () => {
     const settings = await getUserSettings();
 
     expect(settings.uiPreferences).toEqual(DEFAULT_UI_PREFERENCES);
     expect(settings.sortingStates).toEqual(DEFAULT_SORTING_STATES);
+    expect(settings.filteringStates).toEqual(DEFAULT_FILTERING_STATES);
     expect(settings.lyricsEditorSettings).toEqual(DEFAULT_LYRICS_EDITOR_SETTINGS);
   });
 
@@ -122,6 +124,32 @@ describe('User Settings & Keyboard Shortcuts PGlite Persistence', () => {
     expect(settings.lyricsEditorSettings.editNextAndCurrentStartAndEndTagsAutomatically).toBe(
       DEFAULT_LYRICS_EDITOR_SETTINGS.editNextAndCurrentStartAndEndTagsAutomatically
     );
+
+    await saveUserSettings({
+      sortingStates: { perItem: { 'playlist:1': 'aToZ', favorites: 'addedOrder' } }
+    });
+    await saveUserSettings({
+      sortingStates: { perItem: { 'playlist:2': 'zToA' } }
+    });
+    await saveUserSettings({
+      filteringStates: { songsPage: 'blacklistedSongs', perItem: { 'playlist:1': 'favorites' } }
+    });
+    await saveUserSettings({
+      filteringStates: { perItem: { 'genre:5': 'notBlacklistedSongs' } }
+    });
+
+    const settings2 = await getUserSettings();
+    expect(settings2.sortingStates.perItem).toEqual({
+      'playlist:1': 'aToZ',
+      favorites: 'addedOrder',
+      'playlist:2': 'zToA'
+    });
+    expect(settings2.filteringStates.songsPage).toBe('blacklistedSongs');
+    expect(settings2.filteringStates.artistsPage).toBe(DEFAULT_FILTERING_STATES.artistsPage);
+    expect(settings2.filteringStates.perItem).toEqual({
+      'playlist:1': 'favorites',
+      'genre:5': 'notBlacklistedSongs'
+    });
   });
 
   it('persists and resets action-ID keyboard shortcut overrides', async () => {
