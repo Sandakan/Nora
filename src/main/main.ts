@@ -268,6 +268,14 @@ const restoreWindowZoomOnFocus = () => {
   applyWindowZoomFactor(currentWindowZoomFactor, 'window-focus');
 };
 
+const loadMainWindow = () => {
+  if (IS_DEVELOPMENT && process.env['ELECTRON_RENDERER_URL']) {
+    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+  } else {
+    void mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+  }
+};
+
 const createWindow = async () => {
   if (IS_DEVELOPMENT) await installExtensions();
 
@@ -290,16 +298,39 @@ const createWindow = async () => {
     show: false
   });
 
-  if (IS_DEVELOPMENT && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
-  } else {
-    mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'));
-  }
+  mainWindow.webContents.on(
+    'did-fail-load',
+    (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      logger.error('Renderer failed to load.', {
+        errorCode,
+        errorDescription,
+        validatedURL,
+        isMainFrame
+      });
+    }
+  );
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    logger.error('Renderer process gone.', {
+      reason: details.reason,
+      exitCode: details.exitCode
+    });
+  });
+
+  mainWindow.webContents.on('console-message', (event) => {
+    if (event.level === 'error') {
+      logger.error('Renderer console error.', {
+        message: event.message,
+        sourceId: event.sourceId,
+        lineNumber: event.lineNumber
+      });
+    }
+  });
+
   mainWindow.once('ready-to-show', () => {
     logMemoryCheckpoint('ready-to-show');
     if (app.hasSingleInstanceLock()) {
       logger.info('Started checking for new songs during the application start.');
-      void clearSmtcCoversFolder();
       void reconcileLibraryFolders()
         .then(() => startWatchingAllRoots())
         .catch((error) => {
@@ -389,6 +420,9 @@ app
     hideWindowOnClose = userHideWindowOnClose;
     currentWindowZoomFactor = normalizeZoomFactor(zoomFactor);
 
+    // protocol.registerFileProtocol('nora', registerFileProtocol);
+    protocol.handle('nora', handleFileProtocol);
+
     if (BrowserWindow.getAllWindows().length === 0) await createWindow();
 
     if (windowState === 'maximized') mainWindow.maximize();
@@ -402,9 +436,6 @@ app
       if (res) logger.info('Default protocol registered successfully.');
       else logger.warn('Default protocol registration failed.');
     }
-
-    // protocol.registerFileProtocol('nora', registerFileProtocol);
-    protocol.handle('nora', handleFileProtocol);
 
     tray = new Tray(appIcon);
     trayContextMenu = Menu.buildFromTemplate([
@@ -514,9 +545,26 @@ app
           sendMessageToRenderer({ messageCode, data });
         }
       });
-      await playbackService.initialize();
 
       initializeIPC(mainWindow, abortController.signal);
+      loadMainWindow();
+
+      void (async () => {
+        try {
+          await clearSmtcCoversFolder();
+        } catch (error) {
+          logger.warn('Failed to clear SMTC covers folder before playback initialization.', {
+            error
+          });
+        }
+
+        try {
+          await playbackService.initialize();
+        } catch (error) {
+          logger.error('Failed to initialize playback service.', { error });
+        }
+      })();
+
       void flushListenBrainzQueue();
       checkForUpdates();
       //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /

@@ -84,4 +84,28 @@ describe('logger Error serialization', () => {
 
     expect(serializeLogValue(null)).toBeNull();
   });
+
+  test('uses .dev.log.txt when app is not packaged and .prod.log.txt when packaged in production', async () => {
+    const { logFilePath } = await import('../../../src/main/logger');
+    expect(logFilePath).toMatch(/\.dev\.log\.txt$/);
+
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    vi.resetModules();
+
+    vi.doMock('electron', () => ({
+      app: {
+        isPackaged: true,
+        getPath: () => '/tmp/nora-test'
+      }
+    }));
+
+    try {
+      const prodLogger = await import('../../../src/main/logger');
+      expect(prodLogger.logFilePath).toMatch(/\.prod\.log\.txt$/);
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+      vi.resetModules();
+    }
+  });
 });

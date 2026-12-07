@@ -3,7 +3,7 @@ import { Link, RouterProvider, createHashHistory, createRouter } from '@tanstack
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import './i18n';
+import i18n from './i18n';
 import { settingsQuery } from './queries/settings';
 import { userPreferencesQuery } from './queries/userPreferences';
 // Import the generated route tree
@@ -92,29 +92,39 @@ router.subscribe('onRendered', () => {
 });
 
 async function bootstrap() {
-  await Promise.allSettled([
-    queryClient.query({
-      ...settingsQuery.all,
-      staleTime: Infinity
-    }),
-    queryClient.query({
-      ...userPreferencesQuery.keyboardShortcuts,
-      staleTime: Infinity
-    })
-  ]);
+  try {
+    const [settingsResult] = await Promise.allSettled([
+      queryClient.query({
+        ...settingsQuery.all,
+        staleTime: Infinity
+      }),
+      queryClient.query({
+        ...userPreferencesQuery.keyboardShortcuts,
+        staleTime: Infinity
+      })
+    ]);
 
-  root.render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-        {ReactQueryDevtools && (
-          <Suspense fallback={null}>
-            <ReactQueryDevtools />
-          </Suspense>
-        )}
-      </QueryClientProvider>
-    </StrictMode>
-  );
+    if (settingsResult.status === 'fulfilled' && settingsResult.value?.language) {
+      await i18n.changeLanguage(settingsResult.value.language);
+    }
+  } catch (error) {
+    console.error('Failed during renderer bootstrap preloading:', error);
+  } finally {
+    root.render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+          {ReactQueryDevtools && (
+            <Suspense fallback={null}>
+              <ReactQueryDevtools />
+            </Suspense>
+          )}
+        </QueryClientProvider>
+      </StrictMode>
+    );
+  }
 }
 
-void bootstrap();
+bootstrap().catch((error) => {
+  console.error('Fatal error during renderer bootstrap:', error);
+});

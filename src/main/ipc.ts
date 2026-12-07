@@ -701,8 +701,14 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.on('app/restartApp', (_: unknown, reason: string) => restartApp(reason));
 
     // ? / / / / / / / / /  PLAYBACK SERVICE IPC  / / / / / / / / / / / /
-    ipcMain.handle('app/playback/getState', () => playbackService.getStateSnapshot());
-    ipcMain.handle('app/playback/getQueue', () => playbackService.getQueueSnapshot());
+    ipcMain.handle('app/playback/getState', async () => {
+      await playbackService.whenReady();
+      return playbackService.getStateSnapshot();
+    });
+    ipcMain.handle('app/playback/getQueue', async () => {
+      await playbackService.whenReady();
+      return playbackService.getQueueSnapshot();
+    });
     ipcMain.handle(
       'app/playback/playSong',
       (_, songId: number, autoPlay = true, chosenByUser = true) =>

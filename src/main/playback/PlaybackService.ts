@@ -38,6 +38,7 @@ export class PlaybackService {
   private readonly persistence = new PlaybackPersistence();
 
   private initialized = false;
+  private initializePromise: Promise<void> | null = null;
   private isRendererVisible = true;
   private isPlaying = false;
   private isStalled = false;
@@ -73,8 +74,19 @@ export class PlaybackService {
     this.deps = deps;
   }
 
+  whenReady(): Promise<void> {
+    return this.initializePromise ?? Promise.resolve();
+  }
+
   async initialize(): Promise<void> {
+    if (this.initializePromise) return this.initializePromise;
     if (this.initialized) return;
+
+    this.initializePromise = this.performInitialize();
+    return this.initializePromise;
+  }
+
+  private async performInitialize(): Promise<void> {
     this.initialized = true;
 
     const [{ preferences, session, queue }, eqPreset] = await Promise.all([
@@ -153,6 +165,9 @@ export class PlaybackService {
       queueLength: this.queue.length,
       currentSongId: this.currentLoadedSongId
     });
+
+    this.emitStateChanged();
+    this.emitQueueChanged();
   }
 
   private wireEngineListeners(): void {

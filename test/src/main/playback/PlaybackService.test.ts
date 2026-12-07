@@ -346,4 +346,44 @@ describe('PlaybackService', () => {
     expect(service.queue.currentSongId).toBe(10);
     expect(service.getStateSnapshot().isPlaying).toBe(false);
   });
+
+  it('waits for in-flight initialize() in whenReady() and broadcasts state/queue on completion', async () => {
+    const freshService = new PlaybackService();
+    const sentEvents: Array<{ channel: string; payload: unknown }> = [];
+    freshService.configure({
+      sendToRenderer: (channel, payload) => {
+        sentEvents.push({ channel, payload });
+      }
+    });
+
+    let resolveEqualizer!: (value: null) => void;
+    const { getUserEqualizerPreset } =
+      await import('../../../../src/main/db/queries/userPreferences');
+    vi.mocked(getUserEqualizerPreset).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveEqualizer = resolve;
+        })
+    );
+
+    const initPromise = freshService.initialize();
+    let readyResolved = false;
+    const readyPromise = (async () => {
+      await freshService.whenReady();
+      readyResolved = true;
+    })();
+
+    await flushMicrotasks();
+    expect(readyResolved).toBe(false);
+
+    resolveEqualizer(null);
+    await Promise.all([initPromise, readyPromise]);
+
+    expect(readyResolved).toBe(true);
+    expect(sentEvents.map((e) => e.channel)).toContain('playback/stateChanged');
+    expect(sentEvents.map((e) => e.channel)).toContain('playback/queueChanged');
+
+    // Subsequent whenReady() resolves immediately
+    await expect(freshService.whenReady()).resolves.toBeUndefined();
+  });
 });
