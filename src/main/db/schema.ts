@@ -1001,6 +1001,19 @@ export const playbackQueue = pgTable(
   ]
 );
 
+export const unparsableSongs = pgTable(
+  'unparsable_songs',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    path: text('path').notNull().unique(),
+    errorMessage: text('error_message').notNull(),
+    fileModifiedAt: timestamp('file_modified_at', { withTimezone: true }).notNull(),
+    isDismissed: boolean('is_dismissed').notNull().default(false),
+    ...timestamps()
+  },
+  (t) => [index('idx_unparsable_songs_is_dismissed').on(t.isDismissed)]
+);
+
 // ============================================================================
 // Relations
 // ============================================================================
@@ -1046,7 +1059,8 @@ export const relations = defineRelations(
     artistSimilarities,
     playbackPreferences,
     playbackSession,
-    playbackQueue
+    playbackQueue,
+    unparsableSongs
   },
   (r) => ({
     // User Preferences Relations

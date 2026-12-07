@@ -12,6 +12,10 @@ export const settingsQuery = createQueryKeys('settings', {
   listenBrainzSessionStatus: {
     queryKey: null,
     queryFn: async () => window.api.listenBrainz.getSessionStatus()
+  },
+  unparsableSongs: {
+    queryKey: null,
+    queryFn: async () => window.api.audioLibraryControls.getUnparsableSongs()
   }
 });
 

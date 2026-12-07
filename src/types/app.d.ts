@@ -1339,6 +1339,16 @@ declare global {
 
   type PromiseFunctionReturn = Promise<{ success: boolean; message?: string }>;
 
+  interface UnparsableSong {
+    id: number;
+    path: string;
+    errorMessage: string;
+    fileModifiedAt: string | Date;
+    isDismissed: boolean;
+    createdAt: string | Date;
+    updatedAt: string | Date;
+  }
+
   // ? Data updated event related types
 
   type DataUpdateEventTypes =
@@ -1355,6 +1365,7 @@ declare global {
     | 'songs/listeningData/inNoOfPlaylists'
     | 'songs/likes'
     | 'songs/lyrics'
+    | 'songs/unparsableSongs'
     | 'artists'
     | 'artists/likes'
     | 'artists/newArtist'

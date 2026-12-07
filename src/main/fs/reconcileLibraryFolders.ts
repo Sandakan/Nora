@@ -6,10 +6,16 @@ import {
   type MusicFolderRow,
   upsertFoldersBatch
 } from '@main/db/queries/folders';
+import {
+  getUnparsableSongs,
+  removeUnparsableSongByPath,
+  type UnparsableSongRecord
+} from '@main/db/queries/unparsableSongs';
 import { songs } from '@main/db/schema';
 
 import removeMusicFolder from '../core/removeMusicFolder';
 import logger from '../logger';
+import { dataUpdateEvent } from '../main';
 import { generatePalettes } from '../other/generatePalette';
 import { tryToParseSong } from '../parseSong/parseSong';
 import reParseSong from '../parseSong/reParseSong';
@@ -20,12 +26,28 @@ import { type AudioFileSnapshot, walkDirectoryAsync } from './walkDirectoryAsync
 
 const MTIME_TOLERANCE_MS = 1000;
 
+export interface ReconcileLibraryOptions {
+  abortSignal?: AbortSignal;
+  forceRetryUnparsable?: boolean;
+}
+
 /**
  * Reconciles all configured root music folders against the database on startup in a single O(N)
  * pass: removes missing roots, syncs `music_folders`, deletes removed tracks, re-parses externally
  * modified tracks, and parses new tracks.
  */
-export const reconcileLibraryFolders = async (abortSignal?: AbortSignal): Promise<void> => {
+export const reconcileLibraryFolders = async (
+  abortSignalOrOptions?: AbortSignal | ReconcileLibraryOptions
+): Promise<void> => {
+  const abortSignal =
+    abortSignalOrOptions && 'aborted' in abortSignalOrOptions
+      ? abortSignalOrOptions
+      : abortSignalOrOptions?.abortSignal;
+  const forceRetryUnparsable =
+    abortSignalOrOptions && !('aborted' in abortSignalOrOptions)
+      ? (abortSignalOrOptions.forceRetryUnparsable ?? false)
+      : false;
+
   const rootFolders = await getRootFolders();
   if (rootFolders.length === 0) {
     logger.debug('No root music folders configured; skipping startup reconciliation.');
@@ -48,6 +70,11 @@ export const reconcileLibraryFolders = async (abortSignal?: AbortSignal): Promis
 
   const songMap = new Map<string, (typeof existingSongs)[number]>(
     existingSongs.map((song) => [toPathKey(song.path), song])
+  );
+
+  const knownUnparsableSongs = await getUnparsableSongs({ includeDismissed: true });
+  const unparsableMap = new Map<string, UnparsableSongRecord>(
+    knownUnparsableSongs.map((entry) => [toPathKey(entry.path), entry])
   );
 
   let hasNewOrModifiedSongs = false;
@@ -111,7 +138,25 @@ export const reconcileLibraryFolders = async (abortSignal?: AbortSignal): Promis
 
     for (const [key, snapshot] of audioFiles) {
       if (!songMap.has(key)) {
+        const knownUnparsable = unparsableMap.get(key);
+        const isUnchangedUnparsable =
+          knownUnparsable !== undefined &&
+          Math.abs(snapshot.mtimeMs - knownUnparsable.fileModifiedAt.getTime()) <=
+            MTIME_TOLERANCE_MS;
+
+        if (!forceRetryUnparsable && isUnchangedUnparsable) {
+          continue;
+        }
         addedFiles.push(snapshot);
+      }
+    }
+
+    // Clean up unparsable entries whose files no longer exist on disk under this root
+    for (const entry of knownUnparsableSongs) {
+      if (!isPathInside(entry.path, root.path)) continue;
+      if (!audioFiles.has(toPathKey(entry.path))) {
+        const removed = await removeUnparsableSongByPath(entry.path);
+        if (removed) dataUpdateEvent('songs/unparsableSongs');
       }
     }
 

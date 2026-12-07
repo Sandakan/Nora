@@ -94,6 +94,18 @@ const audioLibraryControls = {
       chosenByUser
     ),
   resyncSongsLibrary: (): Promise<true> => ipcRenderer.invoke('app/resyncSongsLibrary'),
+  getUnparsableSongs: (): Promise<UnparsableSong[]> =>
+    ipcRenderer.invoke('app/getUnparsableSongs'),
+  retryUnparsableSong: (songPath: string): Promise<boolean> =>
+    ipcRenderer.invoke('app/retryUnparsableSong', songPath),
+  retryAllUnparsableSongs: (): Promise<{ succeeded: number; failed: number }> =>
+    ipcRenderer.invoke('app/retryAllUnparsableSongs'),
+  dismissUnparsableSong: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke('app/dismissUnparsableSong', id),
+  revealUnparsableSongInFileExplorer: (songPath: string): void =>
+    ipcRenderer.send('app/revealUnparsableSongInFileExplorer', songPath),
+  deleteUnparsableSongFromSystem: (songPath: string): PromiseFunctionReturn =>
+    ipcRenderer.invoke('app/deleteUnparsableSongFromSystem', songPath),
 
   getBlacklistData: (): Promise<Blacklist> => ipcRenderer.invoke('app/getBlacklistData'),
   blacklistSongs: (songIds: number[]): Promise<void> =>

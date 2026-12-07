@@ -13,7 +13,10 @@ const {
   mockRemoveSongsFromLibrary,
   mockRemoveMusicFolder,
   mockIsMetadataUpdatesPending,
-  mockSendMessageToRenderer
+  mockSendMessageToRenderer,
+  mockDataUpdateEvent,
+  mockIsSongWithPathAvailable,
+  mockRemoveUnparsableSongByPath
 } = vi.hoisted(() => {
   const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
   const watcher = {
@@ -42,7 +45,10 @@ const {
     mockRemoveSongsFromLibrary: vi.fn(),
     mockRemoveMusicFolder: vi.fn(),
     mockIsMetadataUpdatesPending: vi.fn(),
-    mockSendMessageToRenderer: vi.fn()
+    mockSendMessageToRenderer: vi.fn(),
+    mockDataUpdateEvent: vi.fn(),
+    mockIsSongWithPathAvailable: vi.fn(),
+    mockRemoveUnparsableSongByPath: vi.fn()
   };
 });
 
@@ -56,11 +62,20 @@ vi.mock('@main/db/queries/folders', () => ({
   getRootFolders: mockGetRootFolders
 }));
 
+vi.mock('@main/db/queries/songs', () => ({
+  isSongWithPathAvailable: mockIsSongWithPathAvailable
+}));
+
+vi.mock('@main/db/queries/unparsableSongs', () => ({
+  removeUnparsableSongByPath: mockRemoveUnparsableSongByPath
+}));
+
 vi.mock('../../../../src/main/logger', () => ({
   default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }));
 
 vi.mock('../../../../src/main/main', () => ({
+  dataUpdateEvent: mockDataUpdateEvent,
   sendMessageToRenderer: mockSendMessageToRenderer
 }));
 
@@ -95,6 +110,8 @@ describe('folderWatcherManager', () => {
     vi.clearAllMocks();
     mockWatcher.removeAllListeners();
     mockIsMetadataUpdatesPending.mockReturnValue(false);
+    mockIsSongWithPathAvailable.mockResolvedValue(true);
+    mockRemoveUnparsableSongByPath.mockResolvedValue(false);
     mockEnsureFolderHierarchy.mockResolvedValue({ id: 42, path: path.resolve('/Music/Artist') });
   });
 
@@ -121,7 +138,8 @@ describe('folderWatcherManager', () => {
       false,
       true,
       false,
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
+      { retryIncompleteFile: true }
     );
 
     // change suppressed during Nora tag write
@@ -150,5 +168,26 @@ describe('folderWatcherManager', () => {
     mockWatcher.emit('unlinkDir', subDir);
     await vi.advanceTimersByTimeAsync(300);
     expect(mockRemoveMusicFolder).toHaveBeenCalledWith(subDir);
+  });
+
+  test('falls back to tryToParseSong on change when song is not yet in the DB', async () => {
+    const root = path.resolve('/Music');
+    const songPath = path.join(root, 'Artist', 'downloading.mp3');
+
+    startWatchingRoot(root);
+    mockIsSongWithPathAvailable.mockResolvedValueOnce(false);
+    mockWatcher.emit('change', songPath);
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(mockReParseSong).not.toHaveBeenCalled();
+    expect(mockTryToParseSong).toHaveBeenCalledWith(
+      songPath,
+      42,
+      false,
+      true,
+      false,
+      expect.any(AbortSignal),
+      { retryIncompleteFile: true }
+    );
   });
 });

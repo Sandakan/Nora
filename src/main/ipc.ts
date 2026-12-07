@@ -1,4 +1,12 @@
+import path from 'path';
+
 import getBlacklistData from '@main/core/getBlacklistData';
+import { ensureFolderHierarchy, getRootFolders } from '@main/db/queries/folders';
+import {
+  dismissUnparsableSong,
+  getUnparsableSongs,
+  removeUnparsableSongByPath
+} from '@main/db/queries/unparsableSongs';
 import { app, BrowserWindow, ipcMain, powerMonitor, shell } from 'electron';
 
 import addArtworkToAPlaylist from './core/addArtworkToAPlaylist';
@@ -75,6 +83,7 @@ import logger, { logFilePath } from './logger';
 import {
   allowScreenSleeping,
   changePlayerType,
+  dataUpdateEvent,
   getFolderLocation,
   getImagefileLocation,
   getRendererLogs,
@@ -102,6 +111,8 @@ import {
   getAlbumOnlineInfoFromListenBrainz,
   getSimilarTracksFromListenBrainz
 } from './other/listenBrainz/getOnlineInfo';
+import { isPathInside } from './fs/folderPathUtils';
+import { tryToParseSong } from './parseSong/parseSong';
 import reParseSong from './parseSong/reParseSong';
 import { playbackService } from './playback';
 import {
@@ -541,6 +552,63 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/resyncSongsLibrary', async () => {
       await checkForNewSongs();
       sendMessageToRenderer({ messageCode: 'RESYNC_SUCCESSFUL' });
+    });
+
+    const retrySingleUnparsableSong = async (songPath: string): Promise<boolean> => {
+      try {
+        const roots = await getRootFolders();
+        const matchingRoot = roots.find((root) => isPathInside(songPath, root.path));
+        const folder = matchingRoot
+          ? await ensureFolderHierarchy(path.dirname(songPath), matchingRoot.path)
+          : undefined;
+        await tryToParseSong(songPath, folder?.id, false, true, false);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    ipcMain.handle('app/getUnparsableSongs', () => getUnparsableSongs());
+
+    ipcMain.handle('app/retryUnparsableSong', (_, songPath: string) =>
+      retrySingleUnparsableSong(songPath)
+    );
+
+    ipcMain.handle('app/retryAllUnparsableSongs', async () => {
+      const songsToRetry = await getUnparsableSongs();
+      let succeeded = 0;
+      let failed = 0;
+      for (const song of songsToRetry) {
+        const ok = await retrySingleUnparsableSong(song.path);
+        if (ok) succeeded += 1;
+        else failed += 1;
+      }
+      return { succeeded, failed };
+    });
+
+    ipcMain.handle('app/dismissUnparsableSong', async (_, id: number) => {
+      const updated = await dismissUnparsableSong(id);
+      if (updated) dataUpdateEvent('songs/unparsableSongs');
+      return updated;
+    });
+
+    ipcMain.on('app/revealUnparsableSongInFileExplorer', (_, songPath: string) => {
+      shell.showItemInFolder(songPath);
+    });
+
+    ipcMain.handle('app/deleteUnparsableSongFromSystem', async (_, songPath: string) => {
+      try {
+        await shell.trashItem(songPath);
+        await removeUnparsableSongByPath(songPath);
+        dataUpdateEvent('songs/unparsableSongs');
+        return { success: true };
+      } catch (error) {
+        logger.error('Failed to delete unparsable song from system.', { error, songPath });
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'Failed to delete file'
+        };
+      }
     });
 
     ipcMain.handle('app/getBlacklistData', getBlacklistData);

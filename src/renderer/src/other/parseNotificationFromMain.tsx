@@ -1,5 +1,6 @@
 import { getCachedUiPreferences } from '@renderer/hooks/useSettings';
 
+import { router } from '..';
 import i18n from '../i18n';
 import openReleaseNotesPrompt from './openReleaseNotesPrompt';
 
@@ -150,14 +151,29 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
   {
     trigger: ['PARSE_FAILED'],
     duration: 15000,
-    buttons: [
-      {
-        label: i18n.t('settingsPage.resyncLibrary'),
-        iconName: 'sync',
-        className: defaultButtonStyles,
-        clickHandler: () => window.api.audioLibraryControls.resyncSongsLibrary()
-      }
-    ]
+    update({ data }) {
+      const songPath = typeof data?.path === 'string' ? data.path : undefined;
+      this.buttons = [
+        {
+          label: i18n.t('settingsPage.viewInSettings'),
+          iconName: 'settings',
+          className: defaultButtonStyles,
+          clickHandler: () => {
+            void router.navigate({
+              to: '/main-player/settings',
+              search: { section: 'unparsable-songs', highlightPath: songPath }
+            });
+          }
+        },
+        {
+          label: i18n.t('settingsPage.resyncLibrary'),
+          iconName: 'sync',
+          className: defaultButtonStyles,
+          clickHandler: () => window.api.audioLibraryControls.resyncSongsLibrary()
+        }
+      ];
+      return this;
+    }
   },
   {
     trigger: ['PLAYBACK_FROM_UNKNOWN_SOURCE'],

@@ -65,6 +65,13 @@ export function useDataSync(): void {
           queryClient.invalidateQueries({ queryKey: homeQuery._def });
         }
 
+        if (
+          dataEvent.dataType === 'songs/unparsableSongs' ||
+          dataEvent.dataType === 'songs/newSong'
+        ) {
+          queryClient.invalidateQueries({ queryKey: settingsQuery.unparsableSongs.queryKey });
+        }
+
         // History / Recently played events
         const historyEvents: DataUpdateEventTypes[] = [
           'userData/recentlyPlayedSongs',
