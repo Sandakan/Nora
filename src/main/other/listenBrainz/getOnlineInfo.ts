@@ -52,7 +52,10 @@ function mapTags(items?: ListenBrainzTagItem[]): Tag[] {
   return [...seen.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0)).slice(0, 12);
 }
 
-async function resolveArtistMbid(artistId: number, existingMbid?: string | null): Promise<string | undefined> {
+async function resolveArtistMbid(
+  artistId: number,
+  existingMbid?: string | null
+): Promise<string | undefined> {
   if (existingMbid) return existingMbid;
 
   const artistSongs = await db.query.artistsSongs.findMany({
@@ -91,13 +94,16 @@ const inFlightAlbumOnlineInfo = new Map<number, Promise<OnlineAlbumInfo | undefi
 const inFlightSimilarTracks = new Map<number, Promise<SimilarTracksOutput | undefined>>();
 const labsFailedMbids = new Set<string>();
 
-export function getArtistOnlineInfoFromListenBrainz(artistId: number): Promise<{
-  similarArtists?: SimilarArtistInfo;
-  tags?: Tag[];
-  stats?: ListenBrainzStats;
-  listenBrainzUrl?: string;
-  musicBrainzUrl?: string;
-} | undefined> {
+export function getArtistOnlineInfoFromListenBrainz(artistId: number): Promise<
+  | {
+      similarArtists?: SimilarArtistInfo;
+      tags?: Tag[];
+      stats?: ListenBrainzStats;
+      listenBrainzUrl?: string;
+      musicBrainzUrl?: string;
+    }
+  | undefined
+> {
   const existing = inFlightArtistOnlineInfo.get(artistId);
   if (existing) return existing;
 
@@ -108,13 +114,16 @@ export function getArtistOnlineInfoFromListenBrainz(artistId: number): Promise<{
   return promise;
 }
 
-async function getArtistOnlineInfoFromListenBrainzInternal(artistId: number): Promise<{
-  similarArtists?: SimilarArtistInfo;
-  tags?: Tag[];
-  stats?: ListenBrainzStats;
-  listenBrainzUrl?: string;
-  musicBrainzUrl?: string;
-} | undefined> {
+async function getArtistOnlineInfoFromListenBrainzInternal(artistId: number): Promise<
+  | {
+      similarArtists?: SimilarArtistInfo;
+      tags?: Tag[];
+      stats?: ListenBrainzStats;
+      listenBrainzUrl?: string;
+      musicBrainzUrl?: string;
+    }
+  | undefined
+> {
   if (!checkIfConnectedToInternet()) return undefined;
 
   const auth = await getListenBrainzAuthData();

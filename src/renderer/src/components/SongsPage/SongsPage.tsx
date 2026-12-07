@@ -7,11 +7,7 @@ import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPa
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
-import {
-  useFilteringState,
-  useSortingState,
-  useUiPreferences
-} from '@renderer/hooks/useSettings';
+import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';

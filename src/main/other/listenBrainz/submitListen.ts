@@ -6,9 +6,15 @@ import logger from '@main/logger';
 import type { SubmitListensRequest } from '../../../types/listenbrainz_api';
 import { getListenBrainzAuthData } from './authData';
 import { isOnline, ListenBrainzApiError, listenBrainzFetch } from './client';
-import { buildListenTrackMetadata, extractArtistNameFromAudioPlayerData, type ListenMetadataInput } from './payloadBuilder';
+import {
+  buildListenTrackMetadata,
+  extractArtistNameFromAudioPlayerData,
+  type ListenMetadataInput
+} from './payloadBuilder';
 
-async function resolveMetadataInput(songData: AudioPlayerData): Promise<ListenMetadataInput | null> {
+async function resolveMetadataInput(
+  songData: AudioPlayerData
+): Promise<ListenMetadataInput | null> {
   if (songData.isKnownSource && songData.songId > 0) {
     const dbSong = await getSongById(songData.songId);
     if (dbSong) {

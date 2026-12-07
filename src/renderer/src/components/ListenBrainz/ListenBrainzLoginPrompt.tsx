@@ -120,7 +120,9 @@ const ListenBrainzLoginPrompt = ({ initialServerUrl = '' }: ListenBrainzLoginPro
         />
       )}
 
-      {errorMessage && <p className="mb-4 max-w-md text-center text-sm text-red-500">{errorMessage}</p>}
+      {errorMessage && (
+        <p className="mb-4 max-w-md text-center text-sm text-red-500">{errorMessage}</p>
+      )}
 
       <div className="mt-2 flex items-center justify-center gap-2">
         <Button

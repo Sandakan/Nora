@@ -421,7 +421,9 @@ export const getPersonalizedRecommendations = async (
       // Final Composite Score:
       // Local-only: Acoustic (0.55) + Local Genre Overlap (0.25) + Novelty (0.20)
       // With ListenBrainz enrichment: Acoustic (0.45) + Genre/LB Tags (0.25) + LB Similarity (0.15) + Novelty (0.15)
-      const combinedTagScore = hasLbSignal ? Math.max(genreScore, 0.5 * genreScore + 0.5 * lbTagScore) : genreScore;
+      const combinedTagScore = hasLbSignal
+        ? Math.max(genreScore, 0.5 * genreScore + 0.5 * lbTagScore)
+        : genreScore;
       const totalScore = hasLbSignal
         ? 0.45 * acousticScore + 0.25 * combinedTagScore + 0.15 * lbSimScore + 0.15 * noveltyScore
         : 0.55 * acousticScore + 0.25 * genreScore + 0.2 * noveltyScore;

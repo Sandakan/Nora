@@ -94,8 +94,7 @@ const audioLibraryControls = {
       chosenByUser
     ),
   resyncSongsLibrary: (): Promise<true> => ipcRenderer.invoke('app/resyncSongsLibrary'),
-  getUnparsableSongs: (): Promise<UnparsableSong[]> =>
-    ipcRenderer.invoke('app/getUnparsableSongs'),
+  getUnparsableSongs: (): Promise<UnparsableSong[]> => ipcRenderer.invoke('app/getUnparsableSongs'),
   retryUnparsableSong: (songPath: string): Promise<boolean> =>
     ipcRenderer.invoke('app/retryUnparsableSong', songPath),
   retryAllUnparsableSongs: (): Promise<{ succeeded: number; failed: number }> =>

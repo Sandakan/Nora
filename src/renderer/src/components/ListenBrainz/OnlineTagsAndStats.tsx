@@ -89,7 +89,9 @@ const OnlineTagsAndStats = ({
             <Hyperlink
               key={tag.name}
               label={`#${tag.name}`}
-              link={tag.url ?? `https://listenbrainz.org/explore/tag/${encodeURIComponent(tag.name)}`}
+              link={
+                tag.url ?? `https://listenbrainz.org/explore/tag/${encodeURIComponent(tag.name)}`
+              }
               linkTitle={t('listenBrainz.goToTag', 'Explore #{{name}} on ListenBrainz', {
                 name: tag.name
               })}

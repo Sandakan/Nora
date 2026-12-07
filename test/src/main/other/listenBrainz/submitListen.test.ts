@@ -24,9 +24,8 @@ vi.mock('../../../../../src/main/other/listenBrainz/authData', () => ({
   getListenBrainzAuthData: vi.fn()
 }));
 vi.mock('../../../../../src/main/other/listenBrainz/client', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('../../../../../src/main/other/listenBrainz/client')
-  >();
+  const actual =
+    await importOriginal<typeof import('../../../../../src/main/other/listenBrainz/client')>();
   return {
     ...actual,
     isOnline: vi.fn().mockReturnValue(true),

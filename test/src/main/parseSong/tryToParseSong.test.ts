@@ -389,9 +389,8 @@ describe('tryToParseSong', () => {
       vi.useFakeTimers();
       const songPath = '/test/downloading-song.mp3';
       const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
-      const { upsertUnparsableSong } = await import(
-        '../../../../src/main/db/queries/unparsableSongs'
-      );
+      const { upsertUnparsableSong } =
+        await import('../../../../src/main/db/queries/unparsableSongs');
       const { sendMessageToRenderer } = await import('../../../../src/main/main');
 
       vi.mocked(isSongWithPathAvailable).mockRejectedValue(
@@ -425,9 +424,8 @@ describe('tryToParseSong', () => {
       vi.useFakeTimers();
       const songPath = '/test/recovered-song.mp3';
       const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
-      const { removeUnparsableSongByPath } = await import(
-        '../../../../src/main/db/queries/unparsableSongs'
-      );
+      const { removeUnparsableSongByPath } =
+        await import('../../../../src/main/db/queries/unparsableSongs');
       const { dataUpdateEvent } = await import('../../../../src/main/main');
 
       vi.mocked(removeUnparsableSongByPath).mockResolvedValueOnce(true);

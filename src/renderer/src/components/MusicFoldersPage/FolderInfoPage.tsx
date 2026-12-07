@@ -6,11 +6,7 @@ import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPa
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
-import {
-  useFilteringState,
-  useSortingState,
-  useUiPreferences
-} from '@renderer/hooks/useSettings';
+import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';

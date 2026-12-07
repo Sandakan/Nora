@@ -32,7 +32,9 @@ export function buildListenTrackMetadata(input: ListenMetadataInput): ListenTrac
 
   const durationMs =
     input.durationMs ??
-    (input.durationSecs && input.durationSecs > 0 ? Math.round(input.durationSecs * 1000) : undefined);
+    (input.durationSecs && input.durationSecs > 0
+      ? Math.round(input.durationSecs * 1000)
+      : undefined);
   if (durationMs && durationMs > 0) {
     additionalInfo.duration_ms = durationMs;
   }

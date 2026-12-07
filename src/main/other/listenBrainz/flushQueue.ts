@@ -9,7 +9,10 @@ import {
 import logger from '@main/logger';
 import { checkIfConnectedToInternet } from '@main/main';
 
-import type { RecordingFeedbackRequest, SubmitListensRequest } from '../../../types/listenbrainz_api';
+import type {
+  RecordingFeedbackRequest,
+  SubmitListensRequest
+} from '../../../types/listenbrainz_api';
 import { getListenBrainzAuthData } from './auth';
 import { ListenBrainzApiError, listenBrainzFetch } from './client';
 import { IMPORT_BATCH_SIZE } from './constants';

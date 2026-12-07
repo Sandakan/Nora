@@ -95,7 +95,9 @@ const UnparsableSongsPrompt = ({ highlightPath }: UnparsableSongsPromptProps) =>
       <div className="mt-6">
         {unparsableSongs.length > 0 ? (
           <>
-            <p className="mb-4 text-sm opacity-80">{t('settingsPage.unparsableSongsDescription')}</p>
+            <p className="mb-4 text-sm opacity-80">
+              {t('settingsPage.unparsableSongsDescription')}
+            </p>
             <div className="max-h-[50vh] overflow-y-auto pr-1">
               {unparsableSongs.map((song) => {
                 const isHighlighted = activeHighlightPath === song.path;

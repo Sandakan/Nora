@@ -44,11 +44,7 @@ const UnparsableSongsSection = () => {
             label={`${t('settingsPage.manageUnparsableSongs')} (${unparsableSongs.length})`}
             iconName="broken_image"
             clickHandler={() =>
-              changePromptMenuData(
-                true,
-                <UnparsableSongsPrompt />,
-                'unparsable-songs-prompt'
-              )
+              changePromptMenuData(true, <UnparsableSongsPrompt />, 'unparsable-songs-prompt')
             }
           />
         </div>

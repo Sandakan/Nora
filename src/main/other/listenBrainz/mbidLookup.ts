@@ -61,7 +61,10 @@ async function resolveSongMbidsInternal(songId: number): Promise<ResolvedSongMbi
   const auth = await getListenBrainzAuthData();
   if (!auth || !auth.isOfficialServer) return {};
 
-  const artistName = song.artists.map((a) => a.artist.name).join(', ').trim();
+  const artistName = song.artists
+    .map((a) => a.artist.name)
+    .join(', ')
+    .trim();
   const trackName = song.title.trim();
   const releaseName = song.albums[0]?.album.title?.trim();
 

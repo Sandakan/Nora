@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "dc6fd884-500f-4e73-84b9-b84650789549",
-  "prevIds": [
-    "128ccc9b-084f-40fe-898e-499f8228198f"
-  ],
+  "prevIds": ["128ccc9b-084f-40fe-898e-499f8228198f"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "unparsable_songs"
-      ],
+      "statementTarget": ["table", "public", "unparsable_songs"],
       "writes": [
         "s|tbl|public.unparsable_songs",
         "n|tbl|public.unparsable_songs",
@@ -23,9 +17,7 @@
         "n|rel|public.unparsable_songs_pkey",
         "n|rel|public.unparsable_songs_path_key"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_index",
@@ -208,9 +200,7 @@
         "schema": "public",
         "table": "unparsable_songs",
         "name": "unparsable_songs_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -222,9 +212,7 @@
         "table": "unparsable_songs",
         "name": "unparsable_songs_path_key",
         "nameExplicit": false,
-        "columns": [
-          "path"
-        ],
+        "columns": ["path"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }

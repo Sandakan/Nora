@@ -3,39 +3,22 @@
   "version": "10",
   "dialect": "postgres",
   "id": "128ccc9b-084f-40fe-898e-499f8228198f",
-  "prevIds": [
-    "b9fe1b05-2cd3-4e18-a847-cc6edd465650"
-  ],
+  "prevIds": ["b9fe1b05-2cd3-4e18-a847-cc6edd465650"],
   "footprints": [
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "user_settings",
-        "filtering_states"
-      ],
+      "statementTarget": ["column", "public", "user_settings", "filtering_states"],
       "writes": [
         "s|col|public.user_settings.filtering_states",
         "n|col|public.user_settings.filtering_states",
         "e|col|public.user_settings.filtering_states"
       ],
-      "reads": [
-        "n|tbl|public.user_settings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
     },
     {
       "statementType": "alter_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "user_settings",
-        "sorting_states"
-      ],
-      "writes": [
-        "s|colprop|public.user_settings.sorting_states.default"
-      ],
+      "statementTarget": ["column", "public", "user_settings", "sorting_states"],
+      "writes": ["s|colprop|public.user_settings.sorting_states.default"],
       "reads": [
         "n|tbl|public.user_settings",
         "n|sch|public",

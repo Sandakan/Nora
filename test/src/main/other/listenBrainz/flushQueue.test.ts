@@ -35,9 +35,8 @@ vi.mock('../../../../../src/main/other/listenBrainz/mbidLookup', () => ({
   resolveSongMbids: vi.fn()
 }));
 vi.mock('../../../../../src/main/other/listenBrainz/client', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('../../../../../src/main/other/listenBrainz/client')
-  >();
+  const actual =
+    await importOriginal<typeof import('../../../../../src/main/other/listenBrainz/client')>();
   return {
     ...actual,
     listenBrainzFetch: vi.fn()

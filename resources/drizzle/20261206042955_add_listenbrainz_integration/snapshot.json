@@ -3,51 +3,33 @@
   "version": "10",
   "dialect": "postgres",
   "id": "b9fe1b05-2cd3-4e18-a847-cc6edd465650",
-  "prevIds": [
-    "1ab00e61-8cc9-4a52-b378-c21a05980b9b"
-  ],
+  "prevIds": ["1ab00e61-8cc9-4a52-b378-c21a05980b9b"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "listenbrainz_operation_type"
-      ],
+      "statementTarget": ["enum", "public", "listenbrainz_operation_type"],
       "writes": [
         "s|enum|public.listenbrainz_operation_type",
         "n|enum|public.listenbrainz_operation_type",
         "e|enum|public.listenbrainz_operation_type",
         "n|type|public.listenbrainz_operation_type"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "listenbrainz_queue_status"
-      ],
+      "statementTarget": ["enum", "public", "listenbrainz_queue_status"],
       "writes": [
         "s|enum|public.listenbrainz_queue_status",
         "n|enum|public.listenbrainz_queue_status",
         "e|enum|public.listenbrainz_queue_status",
         "n|type|public.listenbrainz_queue_status"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "albums_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "albums_listenbrainz_tags"],
       "writes": [
         "s|tbl|public.albums_listenbrainz_tags",
         "n|tbl|public.albums_listenbrainz_tags",
@@ -56,17 +38,11 @@
         "n|type|public.albums_listenbrainz_tags",
         "n|rel|public.albums_listenbrainz_tags_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "artist_similarities"
-      ],
+      "statementTarget": ["table", "public", "artist_similarities"],
       "writes": [
         "s|tbl|public.artist_similarities",
         "n|tbl|public.artist_similarities",
@@ -75,17 +51,11 @@
         "n|type|public.artist_similarities",
         "n|rel|public.artist_similarities_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "artists_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "artists_listenbrainz_tags"],
       "writes": [
         "s|tbl|public.artists_listenbrainz_tags",
         "n|tbl|public.artists_listenbrainz_tags",
@@ -94,17 +64,11 @@
         "n|type|public.artists_listenbrainz_tags",
         "n|rel|public.artists_listenbrainz_tags_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "listenbrainz_queue"
-      ],
+      "statementTarget": ["table", "public", "listenbrainz_queue"],
       "writes": [
         "s|tbl|public.listenbrainz_queue",
         "n|tbl|public.listenbrainz_queue",
@@ -121,11 +85,7 @@
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "listenbrainz_tags"],
       "writes": [
         "s|tbl|public.listenbrainz_tags",
         "n|tbl|public.listenbrainz_tags",
@@ -134,17 +94,11 @@
         "n|type|public.listenbrainz_tags",
         "n|rel|public.listenbrainz_tags_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "song_similarities"
-      ],
+      "statementTarget": ["table", "public", "song_similarities"],
       "writes": [
         "s|tbl|public.song_similarities",
         "n|tbl|public.song_similarities",
@@ -153,17 +107,11 @@
         "n|type|public.song_similarities",
         "n|rel|public.song_similarities_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "songs_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "songs_listenbrainz_tags"],
       "writes": [
         "s|tbl|public.songs_listenbrainz_tags",
         "n|tbl|public.songs_listenbrainz_tags",
@@ -172,63 +120,37 @@
         "n|type|public.songs_listenbrainz_tags",
         "n|rel|public.songs_listenbrainz_tags_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "song_audio_features",
-        "global_listeners"
-      ],
+      "statementTarget": ["column", "public", "song_audio_features", "global_listeners"],
       "writes": [
         "s|col|public.song_audio_features.global_listeners",
         "n|col|public.song_audio_features.global_listeners",
         "e|col|public.song_audio_features.global_listeners"
       ],
-      "reads": [
-        "n|tbl|public.song_audio_features",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.song_audio_features", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "song_audio_features",
-        "global_playcount"
-      ],
+      "statementTarget": ["column", "public", "song_audio_features", "global_playcount"],
       "writes": [
         "s|col|public.song_audio_features.global_playcount",
         "n|col|public.song_audio_features.global_playcount",
         "e|col|public.song_audio_features.global_playcount"
       ],
-      "reads": [
-        "n|tbl|public.song_audio_features",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.song_audio_features", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "song_audio_features",
-        "listenbrainz_synced_at"
-      ],
+      "statementTarget": ["column", "public", "song_audio_features", "listenbrainz_synced_at"],
       "writes": [
         "s|col|public.song_audio_features.listenbrainz_synced_at",
         "n|col|public.song_audio_features.listenbrainz_synced_at",
         "e|col|public.song_audio_features.listenbrainz_synced_at"
       ],
-      "reads": [
-        "n|tbl|public.song_audio_features",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.song_audio_features", "n|sch|public"]
     },
     {
       "statementType": "add_column",
@@ -243,10 +165,7 @@
         "n|col|public.user_settings.send_song_scrobbling_data_to_listenbrainz",
         "e|col|public.user_settings.send_song_scrobbling_data_to_listenbrainz"
       ],
-      "reads": [
-        "n|tbl|public.user_settings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
     },
     {
       "statementType": "add_column",
@@ -261,10 +180,7 @@
         "n|col|public.user_settings.send_now_playing_song_data_to_listenbrainz",
         "e|col|public.user_settings.send_now_playing_song_data_to_listenbrainz"
       ],
-      "reads": [
-        "n|tbl|public.user_settings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
     },
     {
       "statementType": "add_column",
@@ -279,64 +195,37 @@
         "n|col|public.user_settings.send_song_favorites_data_to_listenbrainz",
         "e|col|public.user_settings.send_song_favorites_data_to_listenbrainz"
       ],
-      "reads": [
-        "n|tbl|public.user_settings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "user_settings",
-        "listenbrainz_username"
-      ],
+      "statementTarget": ["column", "public", "user_settings", "listenbrainz_username"],
       "writes": [
         "s|col|public.user_settings.listenbrainz_username",
         "n|col|public.user_settings.listenbrainz_username",
         "e|col|public.user_settings.listenbrainz_username"
       ],
-      "reads": [
-        "n|tbl|public.user_settings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "user_settings",
-        "listenbrainz_token"
-      ],
+      "statementTarget": ["column", "public", "user_settings", "listenbrainz_token"],
       "writes": [
         "s|col|public.user_settings.listenbrainz_token",
         "n|col|public.user_settings.listenbrainz_token",
         "e|col|public.user_settings.listenbrainz_token"
       ],
-      "reads": [
-        "n|tbl|public.user_settings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "user_settings",
-        "listenbrainz_server_url"
-      ],
+      "statementTarget": ["column", "public", "user_settings", "listenbrainz_server_url"],
       "writes": [
         "s|col|public.user_settings.listenbrainz_server_url",
         "n|col|public.user_settings.listenbrainz_server_url",
         "e|col|public.user_settings.listenbrainz_server_url"
       ],
-      "reads": [
-        "n|tbl|public.user_settings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
     },
     {
       "statementType": "create_index",
@@ -422,12 +311,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "listenbrainz_tags",
-        "uq_listenbrainz_tags_name_ci"
-      ],
+      "statementTarget": ["index", "public", "listenbrainz_tags", "uq_listenbrainz_tags_name_ci"],
       "writes": [
         "s|idx|public.uq_listenbrainz_tags_name_ci",
         "n|idx|public.uq_listenbrainz_tags_name_ci",
@@ -503,11 +387,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "albums_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "albums_listenbrainz_tags"],
       "writes": [
         "s|fk|public.albums_listenbrainz_tags.albums_listenbrainz_tags_album_id_albums_id_fkey",
         "n|fk|public.albums_listenbrainz_tags.albums_listenbrainz_tags_album_id_albums_id_fkey",
@@ -526,11 +406,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "albums_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "albums_listenbrainz_tags"],
       "writes": [
         "s|fk|public.albums_listenbrainz_tags.albums_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
         "n|fk|public.albums_listenbrainz_tags.albums_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
@@ -549,11 +425,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "artist_similarities"
-      ],
+      "statementTarget": ["table", "public", "artist_similarities"],
       "writes": [
         "s|fk|public.artist_similarities.artist_similarities_artist_id_artists_id_fkey",
         "n|fk|public.artist_similarities.artist_similarities_artist_id_artists_id_fkey",
@@ -572,11 +444,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "artist_similarities"
-      ],
+      "statementTarget": ["table", "public", "artist_similarities"],
       "writes": [
         "s|fk|public.artist_similarities.artist_similarities_similar_artist_id_artists_id_fkey",
         "n|fk|public.artist_similarities.artist_similarities_similar_artist_id_artists_id_fkey",
@@ -595,11 +463,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "artists_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "artists_listenbrainz_tags"],
       "writes": [
         "s|fk|public.artists_listenbrainz_tags.artists_listenbrainz_tags_artist_id_artists_id_fkey",
         "n|fk|public.artists_listenbrainz_tags.artists_listenbrainz_tags_artist_id_artists_id_fkey",
@@ -618,11 +482,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "artists_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "artists_listenbrainz_tags"],
       "writes": [
         "s|fk|public.artists_listenbrainz_tags.artists_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
         "n|fk|public.artists_listenbrainz_tags.artists_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
@@ -641,11 +501,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "listenbrainz_queue"
-      ],
+      "statementTarget": ["table", "public", "listenbrainz_queue"],
       "writes": [
         "s|fk|public.listenbrainz_queue.listenbrainz_queue_song_id_songs_id_fkey",
         "n|fk|public.listenbrainz_queue.listenbrainz_queue_song_id_songs_id_fkey",
@@ -664,11 +520,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "song_similarities"
-      ],
+      "statementTarget": ["table", "public", "song_similarities"],
       "writes": [
         "s|fk|public.song_similarities.song_similarities_song_id_songs_id_fkey",
         "n|fk|public.song_similarities.song_similarities_song_id_songs_id_fkey",
@@ -687,11 +539,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "song_similarities"
-      ],
+      "statementTarget": ["table", "public", "song_similarities"],
       "writes": [
         "s|fk|public.song_similarities.song_similarities_similar_song_id_songs_id_fkey",
         "n|fk|public.song_similarities.song_similarities_similar_song_id_songs_id_fkey",
@@ -710,11 +558,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "songs_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "songs_listenbrainz_tags"],
       "writes": [
         "s|fk|public.songs_listenbrainz_tags.songs_listenbrainz_tags_song_id_songs_id_fkey",
         "n|fk|public.songs_listenbrainz_tags.songs_listenbrainz_tags_song_id_songs_id_fkey",
@@ -733,11 +577,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "songs_listenbrainz_tags"
-      ],
+      "statementTarget": ["table", "public", "songs_listenbrainz_tags"],
       "writes": [
         "s|fk|public.songs_listenbrainz_tags.songs_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
         "n|fk|public.songs_listenbrainz_tags.songs_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
@@ -824,11 +664,7 @@
       "row": {
         "schema": "public",
         "name": "listenbrainz_operation_type",
-        "values": [
-          "listen",
-          "feedback_love",
-          "feedback_unlove"
-        ],
+        "values": ["listen", "feedback_love", "feedback_unlove"],
         "entityType": "enums"
       }
     },
@@ -837,11 +673,7 @@
       "row": {
         "schema": "public",
         "name": "listenbrainz_queue_status",
-        "values": [
-          "pending",
-          "sending",
-          "failed"
-        ],
+        "values": ["pending", "sending", "failed"],
         "entityType": "enums"
       }
     },
@@ -2006,14 +1838,10 @@
         "table": "albums_listenbrainz_tags",
         "name": "albums_listenbrainz_tags_album_id_albums_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "album_id"
-        ],
+        "columns": ["album_id"],
         "schemaTo": "public",
         "tableTo": "albums",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2026,14 +1854,10 @@
         "table": "albums_listenbrainz_tags",
         "name": "albums_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "tag_id"
-        ],
+        "columns": ["tag_id"],
         "schemaTo": "public",
         "tableTo": "listenbrainz_tags",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2046,14 +1870,10 @@
         "table": "artist_similarities",
         "name": "artist_similarities_artist_id_artists_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "artist_id"
-        ],
+        "columns": ["artist_id"],
         "schemaTo": "public",
         "tableTo": "artists",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2066,14 +1886,10 @@
         "table": "artist_similarities",
         "name": "artist_similarities_similar_artist_id_artists_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "similar_artist_id"
-        ],
+        "columns": ["similar_artist_id"],
         "schemaTo": "public",
         "tableTo": "artists",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2086,14 +1902,10 @@
         "table": "artists_listenbrainz_tags",
         "name": "artists_listenbrainz_tags_artist_id_artists_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "artist_id"
-        ],
+        "columns": ["artist_id"],
         "schemaTo": "public",
         "tableTo": "artists",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2106,14 +1918,10 @@
         "table": "artists_listenbrainz_tags",
         "name": "artists_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "tag_id"
-        ],
+        "columns": ["tag_id"],
         "schemaTo": "public",
         "tableTo": "listenbrainz_tags",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2126,14 +1934,10 @@
         "table": "listenbrainz_queue",
         "name": "listenbrainz_queue_song_id_songs_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "song_id"
-        ],
+        "columns": ["song_id"],
         "schemaTo": "public",
         "tableTo": "songs",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "SET NULL",
         "entityType": "fks"
@@ -2146,14 +1950,10 @@
         "table": "song_similarities",
         "name": "song_similarities_song_id_songs_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "song_id"
-        ],
+        "columns": ["song_id"],
         "schemaTo": "public",
         "tableTo": "songs",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2166,14 +1966,10 @@
         "table": "song_similarities",
         "name": "song_similarities_similar_song_id_songs_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "similar_song_id"
-        ],
+        "columns": ["similar_song_id"],
         "schemaTo": "public",
         "tableTo": "songs",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2186,14 +1982,10 @@
         "table": "songs_listenbrainz_tags",
         "name": "songs_listenbrainz_tags_song_id_songs_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "song_id"
-        ],
+        "columns": ["song_id"],
         "schemaTo": "public",
         "tableTo": "songs",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2206,14 +1998,10 @@
         "table": "songs_listenbrainz_tags",
         "name": "songs_listenbrainz_tags_tag_id_listenbrainz_tags_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "tag_id"
-        ],
+        "columns": ["tag_id"],
         "schemaTo": "public",
         "tableTo": "listenbrainz_tags",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "CASCADE",
         "onDelete": "CASCADE",
         "entityType": "fks"
@@ -2225,10 +2013,7 @@
         "schema": "public",
         "table": "albums_listenbrainz_tags",
         "name": "albums_listenbrainz_tags_pkey",
-        "columns": [
-          "album_id",
-          "tag_id"
-        ],
+        "columns": ["album_id", "tag_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -2239,10 +2024,7 @@
         "schema": "public",
         "table": "artist_similarities",
         "name": "artist_similarities_pkey",
-        "columns": [
-          "artist_id",
-          "similar_artist_id"
-        ],
+        "columns": ["artist_id", "similar_artist_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -2253,10 +2035,7 @@
         "schema": "public",
         "table": "artists_listenbrainz_tags",
         "name": "artists_listenbrainz_tags_pkey",
-        "columns": [
-          "artist_id",
-          "tag_id"
-        ],
+        "columns": ["artist_id", "tag_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -2267,10 +2046,7 @@
         "schema": "public",
         "table": "song_similarities",
         "name": "song_similarities_pkey",
-        "columns": [
-          "song_id",
-          "similar_song_id"
-        ],
+        "columns": ["song_id", "similar_song_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -2281,10 +2057,7 @@
         "schema": "public",
         "table": "songs_listenbrainz_tags",
         "name": "songs_listenbrainz_tags_pkey",
-        "columns": [
-          "song_id",
-          "tag_id"
-        ],
+        "columns": ["song_id", "tag_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -2295,9 +2068,7 @@
         "schema": "public",
         "table": "listenbrainz_queue",
         "name": "listenbrainz_queue_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -2308,9 +2079,7 @@
         "schema": "public",
         "table": "listenbrainz_tags",
         "name": "listenbrainz_tags_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }

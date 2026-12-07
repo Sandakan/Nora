@@ -9,11 +9,7 @@ import {
   getListenBrainzSessionStatus
 } from '../../../../../src/main/other/listenBrainz/auth';
 import { listenBrainzFetch } from '../../../../../src/main/other/listenBrainz/client';
-import {
-  decrypt,
-  encrypt,
-  isEncryptionAvailable
-} from '../../../../../src/main/utils/safeStorage';
+import { decrypt, encrypt, isEncryptionAvailable } from '../../../../../src/main/utils/safeStorage';
 
 vi.mock('../../../../../src/main/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
@@ -32,9 +28,8 @@ vi.mock('../../../../../src/main/utils/safeStorage', () => ({
   decrypt: vi.fn().mockResolvedValue('raw-token')
 }));
 vi.mock('../../../../../src/main/other/listenBrainz/client', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('../../../../../src/main/other/listenBrainz/client')
-  >();
+  const actual =
+    await importOriginal<typeof import('../../../../../src/main/other/listenBrainz/client')>();
   return {
     ...actual,
     listenBrainzFetch: vi.fn()

@@ -78,6 +78,7 @@ import {
   getUserEqualizerPreset,
   saveUserEqualizerPreset
 } from './db/queries/userPreferences';
+import { isPathInside } from './fs/folderPathUtils';
 import { removeDefaultAppProtocolFromFilePath } from './fs/resolveFilePaths';
 import logger, { logFilePath } from './logger';
 import {
@@ -111,7 +112,6 @@ import {
   getAlbumOnlineInfoFromListenBrainz,
   getSimilarTracksFromListenBrainz
 } from './other/listenBrainz/getOnlineInfo';
-import { isPathInside } from './fs/folderPathUtils';
 import { tryToParseSong } from './parseSong/parseSong';
 import reParseSong from './parseSong/reParseSong';
 import { playbackService } from './playback';
