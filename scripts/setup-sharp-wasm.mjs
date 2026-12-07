@@ -98,8 +98,8 @@ function verifySetup() {
 
 function main() {
   const version = resolveSharpWasmVersion();
-  removeNativeLinuxSharpPackages();
   ensureSharpWasmInstalled(version);
+  removeNativeLinuxSharpPackages();
   verifySetup();
 }
 
