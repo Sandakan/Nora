@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0-alpha.10] - 2026-12-07
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
 ### Added
 
 - Added **ListenBrainz** integration in **Settings → Accounts**: connect your ListenBrainz account to scrobble listens and Now Playing updates, sync loved tracks, view community tags and listening stats on Song, Artist, and Album pages, and enrich Similar Tracks and Similar Artists recommendations.
@@ -31,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed playback state and queue restoration reliability during app startup.
 - Fixed an issue where Repeat All on a single-song queue failed to replay the song on track end or manual skip.
 - Fixed a Linux crash when importing music folders or processing album artwork caused by a native image-processing library conflict ([#552](https://github.com/Sandakan/Nora/issues/552)).
+- Fixed Windows taskbar thumbnail playback controls not appearing when the window starts hidden before playback initialization.
+- Fixed an error during app shutdown where playback session persistence could run after the database had already closed.
 
 ## [4.0.0-alpha.9] - 2026-12-03
 
@@ -1149,7 +1155,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a lyrics pane which shows lyrics according to the current song.
 - Instant identification of newly added songs.
 
-[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.9...HEAD
+[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.10...HEAD
+[4.0.0-alpha.10]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.9...v4.0.0-alpha.10
 [4.0.0-alpha.9]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.8...v4.0.0-alpha.9
 [4.0.0-alpha.8]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.7...v4.0.0-alpha.8
 [4.0.0-alpha.7]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.6...v4.0.0-alpha.7
