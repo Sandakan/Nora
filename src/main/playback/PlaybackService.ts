@@ -634,6 +634,7 @@ export class PlaybackService {
       clearTimeout(this.activeFadeTimeout);
       this.activeFadeTimeout = null;
     }
+    this.persistence.dispose();
     this.listening.stopCurrentSession(false).catch((err) => {
       logger.debug('Failed to stop listening session on destroy.', { error: err });
     });
