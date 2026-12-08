@@ -4,8 +4,10 @@ import LyricLine from '@renderer/components/LyricsPage/LyricLine';
 import LyricsMetadata from '@renderer/components/LyricsPage/LyricsMetadata';
 import NoLyrics from '@renderer/components/LyricsPage/NoLyrics';
 import MainContainer from '@renderer/components/MainContainer';
+import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useActiveLyricLine from '@renderer/hooks/useActiveLyricLine';
 import useNetworkConnectivity from '@renderer/hooks/useNetworkConnectivity';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import useSkipLyricsLines from '@renderer/hooks/useSkipLyricsLines';
 import { queryClient } from '@renderer/index';
 import { lyricsQuery } from '@renderer/queries/lyrics';
@@ -13,8 +15,8 @@ import { updateRouteState } from '@renderer/store/routeStateStore';
 import { store } from '@renderer/store/store';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useSelector } from '@tanstack/react-store';
+import { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { appPreferences } from '../../../../../package.json';
@@ -24,10 +26,11 @@ const { metadataEditingSupportedExtensions } = appPreferences;
 const routeApi = getRouteApi('/main-player/lyrics/');
 
 export default function LyricsPage() {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
 
   const { t } = useTranslation();
+  const { addNewNotifications } = useContext(AppUpdateContext);
   const { isAutoScrolling } = routeApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/lyrics/' });
   const { isOnline } = useNetworkConnectivity();
@@ -57,6 +60,23 @@ export default function LyricsPage() {
       window.api.lyrics.saveLyricsToSong(data.songPath, data.songLyrics),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: lyricsQuery.single._def });
+    }
+  });
+
+  const { mutate: saveLyricsToLrcFile } = useMutation({
+    mutationFn: (data: { songPath: string; songLyrics: SongLyrics }) =>
+      window.api.lyrics.saveLyricsToLrcFile(data.songPath, data.songLyrics),
+    onSuccess: (result) => {
+      if (result.saved) {
+        addNewNotifications([
+          {
+            id: 'lrcSaveSuccessful',
+            duration: 5000,
+            content: t('lyricsEditorSavePrompt.lrcSaveSuccess'),
+            iconName: 'check'
+          }
+        ]);
+      }
     }
   });
 
@@ -313,6 +333,16 @@ export default function LyricsPage() {
                     />
                     <Button
                       key={4}
+                      label={t('lyricsEditorSavePrompt.saveAsLrc')}
+                      className="save-lrc-btn text-sm md:text-lg md:[&>.button-label-text]:hidden md:[&>.icon]:mr-0"
+                      iconName="description"
+                      tooltipLabel={t('lyricsEditorSavePrompt.saveAsLrc')}
+                      clickHandler={() =>
+                        saveLyricsToLrcFile({ songPath: currentSongData.path, songLyrics: lyrics })
+                      }
+                    />
+                    <Button
+                      key={5}
                       label={t('lyricsEditingPage.saveLyrics')}
                       className="save-lyrics-btn text-sm md:text-lg md:[&>.button-label-text]:hidden md:[&>.icon]:mr-0"
                       iconName="save"

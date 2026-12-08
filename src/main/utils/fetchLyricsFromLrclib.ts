@@ -1,3 +1,5 @@
+import { net } from 'electron';
+
 import { version, repository } from '../../../package.json';
 import logger from '../logger';
 
@@ -91,13 +93,14 @@ const fetchLyricsFromLrclib = async (
   }
 
   try {
-    const res = await fetch(url, { headers, signal: abortSignal });
+    const res = await net.fetch(url.toString(), { headers, signal: abortSignal });
     if (res.ok) {
       const data = (await res.json()) as LrclibLyricsAPI;
       const lyrics = parseLrclibResponseData(data, lyricsType);
 
       return lyrics;
     }
+    await res.body?.cancel().catch(() => {});
     throw new Error(`Error occurred when fetching lyrics from Lrclib.`);
   } catch (error) {
     logger.error('Failed to fetch lyrics from Lrclib', { error });

@@ -545,6 +545,16 @@
     "openLogFile": "Open log file",
     "openDevtools": "Open dev-tools",
     "resyncLibrary": "Resync library",
+    "viewInSettings": "View in Settings",
+    "unparsableSongs": "Unparsable songs",
+    "manageUnparsableSongs": "Manage unparsable songs",
+    "unparsableSongsDescription": "These files could not be parsed into your library. You can retry parsing, reveal them in your file explorer, dismiss them, or move them to the trash.",
+    "noUnparsableSongs": "No unparsable songs remaining.",
+    "retryAll": "Retry all",
+    "retry": "Retry",
+    "revealInExplorer": "Reveal in explorer",
+    "dismiss": "Dismiss",
+    "moveToTrash": "Move to trash",
     "generatePalettes": "Generate palettes",
     "appShortcuts": "App shortcuts",
 
@@ -886,8 +896,10 @@
 
   "lyricsEditorSavePrompt": {
     "lyricsUpdateSuccess": "Lyrics successfully updated.",
+    "lrcSaveSuccess": "Lyrics saved as LRC file.",
     "saveEditedLyrics": "Save edited lyrics",
     "copyLyrics": "Copy lyrics",
+    "saveAsLrc": "Save as LRC",
     "saveLyricsToSong": "Save lyrics to song",
     "saveLyricsNotSupported": "Nora currently doesn't support saving lyrics to songs in '{{format}}' audio format.",
     "saveLyricsFormatInfo": "* Lyrics are saved in <Hyperlink>LRC format</Hyperlink>.",
@@ -1090,6 +1102,9 @@
     "METADATA_UPDATE_FAILED": "Metadata update failed. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "Lyrics cannot be saved because current song extension ({{ext}}) is not supported for modifying metadata.",
     "ENCRYPTION_UNAVAILABLE": "OS credential encryption is unavailable on this system.",
+    "LISTENBRAINZ_LOGIN_SUCCESS": "Successfully connected your ListenBrainz account.",
+    "LISTENBRAINZ_LOGIN_FAILED": "Failed to connect to ListenBrainz. Please check your User Token and server URL.",
+    "LISTENBRAINZ_DISCONNECTED": "Disconnected your ListenBrainz account.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{value}} completed out of {{total}} songs.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Generating palettes for {{value}} out of {{total}} songs.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "Generating palettes for {{value}} out of {{total}} genres.",
@@ -1150,7 +1165,8 @@
     "APP_UPDATE_AVAILABLE": "A new update (v{{version}}) is available.",
     "APP_UPDATE_PROGRESS": "Downloading update...",
     "APP_UPDATE_DOWNLOADED": "Update v{{version}} downloaded and ready to install.",
-    "APP_UPDATE_ERROR": "Failed to check or download app update."
+    "APP_UPDATE_ERROR": "Failed to check or download app update.",
+    "QUEUE_RESTARTED_FROM_TOP": "Queue ended — restarted from the top."
   },
 
   "audioFeatureExplainerPrompt": {

@@ -16,10 +16,11 @@ const DeleteSongsFromSystemConfrimPrompt = lazy(
 );
 
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
 import { useQueueOperations } from '../../hooks/useQueueOperations';
+import { useUiPreferences } from '../../hooks/useSettings';
 import { store } from '../../store/store';
 import NavLink from '../NavLink';
 
@@ -39,18 +40,17 @@ interface SongCardProp {
 }
 
 const SongCard = (props: SongCardProp) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
-  const doNotShowBlacklistSongConfirm = useStore(
-    store,
-    (state) => state.localStorage.preferences.doNotShowBlacklistSongConfirm
-  );
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const isMultipleSelectionEnabled = useStore(
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const queue = useSelector(store, (state) => state.queue);
+  const {
+    preferences: { doNotShowBlacklistSongConfirm }
+  } = useUiPreferences();
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const { addToNext, addToEnd } = useQueueOperations();
 

@@ -1,5 +1,7 @@
+import { getCachedUiPreferences } from '@renderer/hooks/useSettings';
+
+import { router } from '..';
 import i18n from '../i18n';
-import storage from '../utils/localStorage';
 import openReleaseNotesPrompt from './openReleaseNotesPrompt';
 
 interface AppNotificationConfig extends Partial<AppNotification> {
@@ -77,9 +79,15 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'PLAYLIST_CREATION_FAILED',
       'SONG_REPARSE_FAILED',
       'ENCRYPTION_UNAVAILABLE',
+      'LISTENBRAINZ_LOGIN_FAILED',
       'APP_UPDATE_ERROR'
     ],
     iconName: 'error',
+    iconClassName: 'material-icons-round-outlined'
+  },
+  {
+    trigger: ['LISTENBRAINZ_LOGIN_SUCCESS', 'LISTENBRAINZ_DISCONNECTED'],
+    iconName: 'podcasts',
     iconClassName: 'material-icons-round-outlined'
   },
   {
@@ -102,7 +110,8 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'NO_MORE_SONG_PALETTES',
       'PLAYLIST_IMPORT_TO_EXISTING_PLAYLIST',
       'PLAYLIST_NOT_FOUND',
-      'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE'
+      'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE',
+      'QUEUE_RESTARTED_FROM_TOP'
     ],
     iconName: 'info',
     iconClassName: 'material-icons-round-outlined'
@@ -142,14 +151,29 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
   {
     trigger: ['PARSE_FAILED'],
     duration: 15000,
-    buttons: [
-      {
-        label: i18n.t('settingsPage.resyncLibrary'),
-        iconName: 'sync',
-        className: defaultButtonStyles,
-        clickHandler: () => window.api.audioLibraryControls.resyncSongsLibrary()
-      }
-    ]
+    update({ data }) {
+      const songPath = typeof data?.path === 'string' ? data.path : undefined;
+      this.buttons = [
+        {
+          label: i18n.t('settingsPage.viewInSettings'),
+          iconName: 'settings',
+          className: defaultButtonStyles,
+          clickHandler: () => {
+            void router.navigate({
+              to: '/main-player/settings',
+              search: { section: 'unparsable-songs', highlightPath: songPath }
+            });
+          }
+        },
+        {
+          label: i18n.t('settingsPage.resyncLibrary'),
+          iconName: 'sync',
+          className: defaultButtonStyles,
+          clickHandler: () => window.api.audioLibraryControls.resyncSongsLibrary()
+        }
+      ];
+      return this;
+    }
   },
   {
     trigger: ['PLAYBACK_FROM_UNKNOWN_SOURCE'],
@@ -263,7 +287,7 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     iconName: 'system_update',
     iconClassName: 'material-icons-round-outlined',
     suppressIf({ data }) {
-      const ignoredVersion = storage.preferences.getPreferences('noUpdateNotificationForNewUpdate');
+      const ignoredVersion = getCachedUiPreferences().noUpdateNotificationForNewUpdate;
       return Boolean(data?.version && ignoredVersion === data.version);
     },
     buttons: [

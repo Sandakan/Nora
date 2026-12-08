@@ -53,6 +53,11 @@ vi.mock('../../../../src/main/db/queries/songs', () => ({
   saveSong: vi.fn()
 }));
 
+vi.mock('../../../../src/main/db/queries/unparsableSongs', () => ({
+  upsertUnparsableSong: vi.fn().mockResolvedValue(undefined),
+  removeUnparsableSongByPath: vi.fn().mockResolvedValue(false)
+}));
+
 vi.mock('../../../../src/main/db/queries/artworks', () => ({
   linkArtworksToSong: vi.fn()
 }));
@@ -378,6 +383,68 @@ describe('tryToParseSong', () => {
       expect(sendMessageToRenderer).not.toHaveBeenCalledWith(
         expect.objectContaining({ messageCode: 'PARSE_FAILED' })
       );
+    });
+
+    test('should retry incomplete-file errors 4 times when retryIncompleteFile is true', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/downloading-song.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const { upsertUnparsableSong } =
+        await import('../../../../src/main/db/queries/unparsableSongs');
+      const { sendMessageToRenderer } = await import('../../../../src/main/main');
+
+      vi.mocked(isSongWithPathAvailable).mockRejectedValue(
+        new Error('MPEG audio header not found')
+      );
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+      const caught = promise ? promise.catch((err) => err) : undefined;
+
+      for (const delayMs of [500, 1000, 2000, 4000]) {
+        await vi.advanceTimersByTimeAsync(delayMs);
+      }
+
+      const result = await caught;
+      expect(result).toBeInstanceOf(Error);
+      expect(isSongWithPathAvailable).toHaveBeenCalledTimes(5);
+      expect(upsertUnparsableSong).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: songPath,
+          errorMessage: 'MPEG audio header not found'
+        })
+      );
+      expectMessageSentToRenderer(sendMessageToRenderer, 'PARSE_FAILED', 'downloading-song.mp3');
+
+      vi.useRealTimers();
+    });
+
+    test('should clear unparsable song record when parsing succeeds on retry', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/recovered-song.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const { removeUnparsableSongByPath } =
+        await import('../../../../src/main/db/queries/unparsableSongs');
+      const { dataUpdateEvent } = await import('../../../../src/main/main');
+
+      vi.mocked(removeUnparsableSongByPath).mockResolvedValueOnce(true);
+      vi.mocked(isSongWithPathAvailable)
+        .mockRejectedValueOnce(new Error('MPEG audio header not found'))
+        .mockResolvedValue(false);
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+
+      await vi.advanceTimersByTimeAsync(500);
+      await promise;
+
+      expect(removeUnparsableSongByPath).toHaveBeenCalledWith(songPath);
+      expect(dataUpdateEvent).toHaveBeenCalledWith('songs/unparsableSongs');
+      expect(dataUpdateEvent).toHaveBeenCalledWith('songs/newSong');
+
+      vi.useRealTimers();
     });
 
     test('should cancel pending retries and release queue when aborted', async () => {

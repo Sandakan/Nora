@@ -300,14 +300,14 @@ export const getSongById = async (songId: number, trx: DB | DBTransaction = db) 
       artists: {
         with: {
           artist: {
-            columns: { id: true, name: true }
+            columns: { id: true, name: true, mbid: true }
           }
         }
       },
       albums: {
         with: {
           album: {
-            columns: { id: true, title: true },
+            columns: { id: true, title: true, mbid: true },
             with: {
               artists: {
                 with: {

@@ -1,18 +1,18 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex */
 
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { settingsMutation, settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { type KeyboardEvent, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import HomeImgDark from '../../../assets/images/webp/home-skeleton-dark.webp';
 import HomeImgLightDark from '../../../assets/images/webp/home-skeleton-light-dark.webp';
 import HomeImgLight from '../../../assets/images/webp/home-skeleton-light.webp';
-import storage from '../../../utils/localStorage';
 import Checkbox from '../../Checkbox';
 import Img from '../../Img';
 import DynamicThemeSettings from './DynamicThemeSettings';
@@ -49,11 +49,9 @@ const ThemeSettings = () => {
     onSettled: () => queryClient.invalidateQueries(settingsQuery.all)
   });
 
-  const currentSongPaletteData = useStore(store, (state) => state.currentSongData?.paletteData);
-  const enableImageBasedDynamicThemes = useStore(
-    store,
-    (state) => state.localStorage.preferences?.enableImageBasedDynamicThemes
-  );
+  const currentSongPaletteData = useSelector(store, (state) => state.currentSongData?.paletteData);
+  const { preferences, setPreference } = useUiPreferences();
+  const enableImageBasedDynamicThemes = preferences.enableImageBasedDynamicThemes;
 
   const { t } = useTranslation();
 
@@ -161,7 +159,7 @@ const ThemeSettings = () => {
             id="toggleEnableImageBasedDynamicThemes"
             isChecked={enableImageBasedDynamicThemes}
             checkedStateUpdateFunction={(state) =>
-              storage.preferences.setPreferences('enableImageBasedDynamicThemes', state)
+              setPreference('enableImageBasedDynamicThemes', state)
             }
             labelContent={t('settingsPage.enableImageBasedDynamicThemes')}
           />

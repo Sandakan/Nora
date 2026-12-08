@@ -4,6 +4,7 @@ import path from 'path';
 import { db } from '@main/db/db';
 import { linkArtworksToSong } from '@main/db/queries/artworks';
 import { isSongWithPathAvailable, saveSong } from '@main/db/queries/songs';
+import { removeUnparsableSongByPath, upsertUnparsableSong } from '@main/db/queries/unparsableSongs';
 import type { songs } from '@main/db/schema';
 import { File } from 'node-taglib-sharp';
 
@@ -31,6 +32,17 @@ export const isTransientParseError = (error: unknown): boolean => {
   return /\b(ebusy|eagain|eacces|eperm|resource busy|locked)\b/i.test(error.message);
 };
 
+export const isIncompleteFileParseError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  return /mpeg audio header not found|end of stream|unexpected eof|corrupt|invalid.*header/i.test(
+    error.message
+  );
+};
+
+export interface TryToParseSongOptions {
+  retryIncompleteFile?: boolean;
+}
+
 const delay = (ms: number, abortSignal?: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
     if (abortSignal?.aborted) {
@@ -57,10 +69,12 @@ export const tryToParseSong = (
   reparseToSync = false,
   generatePalettesAfterParsing = false,
   noRendererMessages = false,
-  abortSignal?: AbortSignal
+  abortSignal?: AbortSignal,
+  options?: TryToParseSongOptions
 ) => {
   const songFileName = path.basename(songPath);
   const isSongInPathsQueue = pathsQueue.has(songPath);
+  const retryIncompleteFile = options?.retryIncompleteFile ?? false;
 
   // Here paths queue is used to prevent parsing the same song multiple times due to the event being fired multiple times for the same song even before they are parsed. So if the same is going to start the parsing process, it will stop the process if the song path is in the songPaths queue.
   if (!isSongInPathsQueue) {
@@ -76,23 +90,52 @@ export const tryToParseSong = (
           try {
             await parseSong(songPath, folderId, reparseToSync, noRendererMessages);
             logger.debug(`song added to the library.`, { songPath });
+            const removedUnparsable = await removeUnparsableSongByPath(songPath).catch((err) => {
+              logger.debug('Failed to clear unparsable song record after parse success.', {
+                err,
+                songPath
+              });
+              return false;
+            });
+            if (removedUnparsable) {
+              dataUpdateEvent('songs/unparsableSongs');
+            }
             if (generatePalettesAfterParsing) setTimeout(generatePalettes, 1500);
 
             dataUpdateEvent('songs/newSong');
             return;
           } catch (error) {
-            const canRetry = isTransientParseError(error) && attempt < RETRY_DELAYS_MS.length;
+            const isRetryable =
+              isTransientParseError(error) ||
+              (retryIncompleteFile && isIncompleteFileParseError(error));
+            const canRetry = isRetryable && attempt < RETRY_DELAYS_MS.length;
             if (!canRetry) {
               logger.debug(
-                isTransientParseError(error)
+                isRetryable
                   ? `Failed to parse a newly added song while the app is open. Failed ${RETRY_DELAYS_MS.length} of ${RETRY_DELAYS_MS.length} retry efforts.`
                   : 'Failed to parse song due to a non-retryable error.',
                 { error, songPath }
               );
+
+              const stats = await fs.stat(songPath).catch(() => undefined);
+              if (stats) {
+                await upsertUnparsableSong({
+                  path: songPath,
+                  errorMessage: error instanceof Error ? error.message : String(error),
+                  fileModifiedAt: stats.mtime
+                })
+                  .then(() => {
+                    dataUpdateEvent('songs/unparsableSongs');
+                  })
+                  .catch((dbError) => {
+                    logger.debug('Failed to record unparsable song.', { dbError, songPath });
+                  });
+              }
+
               if (!noRendererMessages) {
                 sendMessageToRenderer({
                   messageCode: 'PARSE_FAILED',
-                  data: { name: songFileName }
+                  data: { name: songFileName, path: songPath }
                 });
               }
               throw error;

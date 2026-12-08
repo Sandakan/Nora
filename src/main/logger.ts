@@ -4,7 +4,7 @@ import { app } from 'electron';
 import winston from 'winston';
 // import { sendMessageToRenderer } from './main';
 
-const IS_DEVELOPMENT = app?.isPackaged || process.env.NODE_ENV === 'development';
+const IS_DEVELOPMENT = !app?.isPackaged || process.env.NODE_ENV === 'development';
 
 export interface LogOptions {
   preventLoggingToConsole?: boolean;

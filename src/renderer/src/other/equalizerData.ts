@@ -1,4 +1,4 @@
-import { LOCAL_STORAGE_DEFAULT_TEMPLATE } from './appReducer';
+import { DEFAULT_EQUALIZER_PRESET } from '@common/userSettingsDefaults';
 
 export const equalizerBandHertzData: Record<EqualizerBandFilters, number> = {
   thirtyTwoHertzFilter: 32,
@@ -16,7 +16,7 @@ export const equalizerBandHertzData: Record<EqualizerBandFilters, number> = {
 export const equalizerPresetsData: EqualizerPresetsData = [
   {
     title: 'flat',
-    preset: LOCAL_STORAGE_DEFAULT_TEMPLATE.equalizerPreset
+    preset: DEFAULT_EQUALIZER_PRESET
   },
   {
     title: 'acoustic',

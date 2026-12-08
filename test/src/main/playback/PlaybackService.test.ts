@@ -125,6 +125,7 @@ vi.mock('../../../../src/main/core/updateSongListeningData', () => ({
 }));
 
 vi.mock('../../../../src/main/other/discordRPC', () => ({
+  clearDiscordRpcActivity: vi.fn(),
   setDiscordRpcActivity: vi.fn()
 }));
 
@@ -138,19 +139,31 @@ vi.mock('../../../../src/main/logger', () => ({
 }));
 
 import audioEngine from '../../../../src/main/core/audioEngine';
+import sendAudioData from '../../../../src/main/core/sendAudioData';
+import { getUserSettings } from '../../../../src/main/db/queries/settings';
 import { PlaybackService } from '../../../../src/main/playback/PlaybackService';
+import { getSongRadioQueue } from '../../../../src/main/recommendations/recommendationEngine';
+
+const flushMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 15));
 
 describe('PlaybackService', () => {
   let service: PlaybackService;
   let sentEvents: Array<{ channel: string; payload: unknown }>;
+  let sentNotifications: Array<{ messageCode: string; data?: Record<string, unknown> }>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.mocked(getUserSettings).mockResolvedValue({ enableSmartAutoPlay: false } as never);
+    vi.mocked(getSongRadioQueue).mockResolvedValue([]);
     sentEvents = [];
+    sentNotifications = [];
     service = new PlaybackService();
     service.configure({
       sendToRenderer: (channel, payload) => {
         sentEvents.push({ channel, payload });
+      },
+      sendNotification: (messageCode, data) => {
+        sentNotifications.push({ messageCode, data });
       }
     });
     await service.initialize();
@@ -201,5 +214,177 @@ describe('PlaybackService', () => {
     expect(service.getStateSnapshot().isPlaying).toBe(true);
     expect(audioEngine.load).not.toHaveBeenCalled();
     expect(audioEngine.preload).toHaveBeenCalled();
+  });
+
+  it('rewinds queue to track 1 paused without recording history and notifies when last song ends', async () => {
+    await service.playSong(30, true);
+    await flushMicrotasks();
+    vi.clearAllMocks();
+
+    await engineCallbacks.ended?.();
+    await flushMicrotasks();
+
+    expect(service.queue.position).toBe(0);
+    expect(service.queue.currentSongId).toBe(10);
+    expect(service.getStateSnapshot().isPlaying).toBe(false);
+    expect(sendAudioData).toHaveBeenCalledWith(10, false);
+    expect(audioEngine.load).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ autoPlay: false })
+    );
+    expect(sentNotifications).toContainEqual({
+      messageCode: 'QUEUE_RESTARTED_FROM_TOP',
+      data: undefined
+    });
+  });
+
+  it('rewinds queue to track 1 paused and notifies on manual skipForward at last song', async () => {
+    await service.playSong(30, true);
+    await flushMicrotasks();
+    vi.clearAllMocks();
+
+    await service.skipForward('USER_SKIP');
+    await flushMicrotasks();
+
+    expect(service.queue.position).toBe(0);
+    expect(service.queue.currentSongId).toBe(10);
+    expect(service.getStateSnapshot().isPlaying).toBe(false);
+    expect(sendAudioData).toHaveBeenCalledWith(10, false);
+    expect(sentNotifications).toContainEqual({
+      messageCode: 'QUEUE_RESTARTED_FROM_TOP',
+      data: undefined
+    });
+  });
+
+  it('handles 1-song queue with repeat-all and repeat-off on natural end and manual skip', async () => {
+    service.queue.replaceQueue([42], 0);
+    await service.playSong(42, true);
+    await flushMicrotasks();
+
+    // Repeat All enabled on 1-song queue -> seeks to 0 and keeps playing
+    service.setRepeatMode('repeat');
+    await flushMicrotasks();
+    vi.clearAllMocks();
+
+    await engineCallbacks.ended?.();
+    await flushMicrotasks();
+    expect(audioEngine.seek).toHaveBeenCalledWith(0);
+    expect(audioEngine.resume).toHaveBeenCalled();
+    expect(service.getStateSnapshot().isPlaying).toBe(true);
+
+    // Repeat Off on 1-song queue -> pauses at 0:00 and notifies
+    service.setRepeatMode('false');
+    await flushMicrotasks();
+    vi.clearAllMocks();
+
+    await service.skipForward('USER_SKIP');
+    await flushMicrotasks();
+    expect(audioEngine.pause).toHaveBeenCalled();
+    expect(audioEngine.seek).toHaveBeenCalledWith(0);
+    expect(service.getStateSnapshot().isPlaying).toBe(false);
+    expect(sentNotifications).toContainEqual({
+      messageCode: 'QUEUE_RESTARTED_FROM_TOP',
+      data: undefined
+    });
+  });
+
+  it('eagerly preloads Smart Auto-Play without mutating queue until gapless transition', async () => {
+    vi.mocked(getUserSettings).mockResolvedValue({ enableSmartAutoPlay: true } as never);
+    vi.mocked(getSongRadioQueue).mockResolvedValue([101, 102, 103]);
+
+    await service.playSong(30, true);
+    await flushMicrotasks();
+
+    expect(getSongRadioQueue).toHaveBeenCalledWith(30, 10);
+    expect(service.queue.songIds).toEqual([10, 20, 30]);
+    expect(service.getStateSnapshot().upNextSong?.songId).toBe(101);
+    expect(audioEngine.preload).toHaveBeenCalledWith('C:/music/101.mp3', 180);
+
+    await engineCallbacks.transitioned?.('C:/music/101.mp3');
+    await flushMicrotasks();
+
+    expect(service.queue.songIds).toEqual([10, 20, 30, 101, 102, 103]);
+    expect(service.queue.currentSongId).toBe(101);
+    expect(service.getStateSnapshot().isPlaying).toBe(true);
+  });
+
+  it('commits buffered Smart Auto-Play tracks on manual skipForward from last song', async () => {
+    vi.mocked(getUserSettings).mockResolvedValue({ enableSmartAutoPlay: true } as never);
+    vi.mocked(getSongRadioQueue).mockResolvedValue([201, 202]);
+
+    await service.playSong(30, true);
+    await flushMicrotasks();
+    expect(service.queue.songIds).toEqual([10, 20, 30]);
+
+    vi.clearAllMocks();
+    await service.skipForward('USER_SKIP');
+    await flushMicrotasks();
+
+    expect(getSongRadioQueue).not.toHaveBeenCalled();
+    expect(service.queue.songIds).toEqual([10, 20, 30, 201, 202]);
+    expect(service.queue.currentSongId).toBe(201);
+    expect(service.getStateSnapshot().isPlaying).toBe(true);
+  });
+
+  it('clears buffered Smart Auto-Play preload when refreshNextTrackPreload is called after disabling', async () => {
+    vi.mocked(getUserSettings).mockResolvedValue({ enableSmartAutoPlay: true } as never);
+    vi.mocked(getSongRadioQueue).mockResolvedValue([301, 302]);
+
+    await service.playSong(30, true);
+    await flushMicrotasks();
+    expect(service.getStateSnapshot().upNextSong?.songId).toBe(301);
+
+    vi.mocked(getUserSettings).mockResolvedValue({ enableSmartAutoPlay: false } as never);
+    await service.refreshNextTrackPreload();
+    await flushMicrotasks();
+
+    expect(service.getStateSnapshot().upNextSong).toBeNull();
+
+    // Even if engine fires transitioned from stale standby slot, it rewinds instead of playing 301
+    await engineCallbacks.transitioned?.('C:/music/301.mp3');
+    await flushMicrotasks();
+    expect(service.queue.position).toBe(0);
+    expect(service.queue.currentSongId).toBe(10);
+    expect(service.getStateSnapshot().isPlaying).toBe(false);
+  });
+
+  it('waits for in-flight initialize() in whenReady() and broadcasts state/queue on completion', async () => {
+    const freshService = new PlaybackService();
+    const sentEvents: Array<{ channel: string; payload: unknown }> = [];
+    freshService.configure({
+      sendToRenderer: (channel, payload) => {
+        sentEvents.push({ channel, payload });
+      }
+    });
+
+    let resolveEqualizer!: (value: null) => void;
+    const { getUserEqualizerPreset } =
+      await import('../../../../src/main/db/queries/userPreferences');
+    vi.mocked(getUserEqualizerPreset).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveEqualizer = resolve;
+        })
+    );
+
+    const initPromise = freshService.initialize();
+    let readyResolved = false;
+    const readyPromise = (async () => {
+      await freshService.whenReady();
+      readyResolved = true;
+    })();
+
+    await flushMicrotasks();
+    expect(readyResolved).toBe(false);
+
+    resolveEqualizer(null);
+    await Promise.all([initPromise, readyPromise]);
+
+    expect(readyResolved).toBe(true);
+    expect(sentEvents.map((e) => e.channel)).toContain('playback/stateChanged');
+    expect(sentEvents.map((e) => e.channel)).toContain('playback/queueChanged');
+
+    // Subsequent whenReady() resolves immediately
+    await expect(freshService.whenReady()).resolves.toBeUndefined();
   });
 });

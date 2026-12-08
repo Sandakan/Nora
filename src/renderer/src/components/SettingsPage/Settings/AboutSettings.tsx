@@ -1,7 +1,7 @@
 import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useContext, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -16,7 +16,6 @@ import AppIcon from '../../../assets/images/webp/logo_light_mode.webp';
 import SLFlag from '../../../assets/images/webp/sl-flag.webp';
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
 import calculateElapsedTime from '../../../utils/calculateElapsedTime';
-import storage from '../../../utils/localStorage';
 import Button from '../../Button';
 import Hyperlink from '../../Hyperlink';
 import Img from '../../Img';
@@ -36,7 +35,7 @@ const AboutSettings = () => {
     ...settingsQuery.all,
     select: (data) => ({ isDarkMode: data.isDarkMode })
   });
-  const appUpdateInfo = useStore(store, (state) => state.appUpdateInfo);
+  const appUpdateInfo = useSelector(store, (state) => state.appUpdateInfo);
   const { changePromptMenuData, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -365,7 +364,7 @@ const AboutSettings = () => {
               setIsPending(true);
 
               return window.api.settingsHelpers
-                .exportAppData(JSON.stringify(storage.getAllItems()))
+                .exportAppData()
                 .finally(() => {
                   setIsDisabled(false);
                   setIsPending(false);
@@ -384,10 +383,6 @@ const AboutSettings = () => {
 
               return window.api.settingsHelpers
                 .importAppData()
-                .then((res) => {
-                  if (res) storage.setAllItems(res);
-                  return undefined;
-                })
                 .finally(() => {
                   setIsDisabled(false);
                   setIsPending(false);

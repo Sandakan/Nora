@@ -1,5 +1,5 @@
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,7 +9,7 @@ import Button from '../../Button';
 const ReleaseNotesPrompt = lazy(() => import('../../ReleaseNotesPrompt/ReleaseNotesPrompt'));
 
 const NewUpdateIndicator = () => {
-  const appUpdateInfo = useStore(store, (state) => state.appUpdateInfo);
+  const appUpdateInfo = useSelector(store, (state) => state.appUpdateInfo);
   const { state: appUpdatesState, downloadProgress } = appUpdateInfo;
 
   const { changePromptMenuData } = useContext(AppUpdateContext);

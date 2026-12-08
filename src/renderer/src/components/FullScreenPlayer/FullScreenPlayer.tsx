@@ -1,5 +1,6 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
@@ -16,9 +17,9 @@ const isArtistBackgroundsEnabled = false;
 
 const FullScreenPlayer = () => {
   // (props: Props)
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
 
   const [isLyricsVisible, setIsLyricsVisible] = useState(false);
   const [isLyricsAvailable, setIsLyricsAvailable] = useState(false);

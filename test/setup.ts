@@ -18,6 +18,9 @@ vi.mock('electron', () => ({
   ipcMain: {
     handle: vi.fn(),
     on: vi.fn()
+  },
+  net: {
+    fetch: vi.fn((...args: Parameters<typeof fetch>) => globalThis.fetch(...args))
   }
 }));
 

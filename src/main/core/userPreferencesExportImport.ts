@@ -8,7 +8,7 @@ import {
 } from '../db/schema';
 
 export interface ExportedUserPreferences {
-  keyboardShortcuts: Record<string, string>;
+  keyboardShortcuts: ShortcutOverrides;
   equalizerPreset: {
     presetName: string;
     frequencyBands: number[];

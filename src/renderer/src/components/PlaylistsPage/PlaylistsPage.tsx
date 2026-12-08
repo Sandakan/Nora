@@ -10,13 +10,13 @@ import SecondaryContainer from '@renderer/components/SecondaryContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { playlistQuery } from '@renderer/queries/playlists';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -52,13 +52,13 @@ const SpecialPlaylistsHeader = () => (
 );
 
 export default function PlaylistsPage() {
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const playlistsPageSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates.playlistsPage
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const [playlistsPageSortingState, setPlaylistsPageSortingState] = useSortingState(
+    'playlistsPage',
+    'aToZ'
   );
   const { sortingOrder = playlistsPageSortingState || 'aToZ' } = routeApi.useSearch();
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
@@ -73,8 +73,10 @@ export default function PlaylistsPage() {
   } = useSuspenseQuery(playlistQuery.all({ sortType: sortingOrder }));
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('playlistsPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== playlistsPageSortingState) {
+      setPlaylistsPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, playlistsPageSortingState, setPlaylistsPageSortingState]);
 
   const selectAllHandler = useSelectAllHandler(playlists, 'playlist', 'playlistId');
 

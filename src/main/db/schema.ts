@@ -16,6 +16,13 @@ import {
   varchar
 } from 'drizzle-orm/pg-core';
 
+import {
+  DEFAULT_FILTERING_STATES,
+  DEFAULT_LYRICS_EDITOR_SETTINGS,
+  DEFAULT_SORTING_STATES,
+  DEFAULT_UI_PREFERENCES
+} from '../../common/userSettingsDefaults';
+
 // ============================================================================
 // Shared Column Helpers
 // ============================================================================
@@ -82,6 +89,16 @@ export const swatchTypeEnum = pgEnum('swatch_type', [
 ]);
 export const repeatModeEnum = pgEnum('repeat_mode', ['false', 'repeat', 'repeat-1']);
 export const windowStateEnum = pgEnum('window_state', ['normal', 'maximized', 'minimized']);
+export const listenbrainzOperationTypeEnum = pgEnum('listenbrainz_operation_type', [
+  'listen',
+  'feedback_love',
+  'feedback_unlove'
+]);
+export const listenbrainzQueueStatusEnum = pgEnum('listenbrainz_queue_status', [
+  'pending',
+  'sending',
+  'failed'
+]);
 
 // ============================================================================
 // Tables
@@ -414,6 +431,20 @@ export const userSettings = pgTable(
     saveVerboseLogs: boolean('save_verbose_logs').notNull().default(false),
     enableSmartAutoPlay: boolean('enable_smart_auto_play').notNull().default(false),
 
+    // ListenBrainz integration
+    sendSongScrobblingDataToListenBrainz: boolean('send_song_scrobbling_data_to_listenbrainz')
+      .notNull()
+      .default(false),
+    sendNowPlayingSongDataToListenBrainz: boolean('send_now_playing_song_data_to_listenbrainz')
+      .notNull()
+      .default(false),
+    sendSongFavoritesDataToListenBrainz: boolean('send_song_favorites_data_to_listenbrainz')
+      .notNull()
+      .default(false),
+    listenBrainzUsername: varchar('listenbrainz_username', { length: 255 }),
+    listenBrainzToken: text('listenbrainz_token'),
+    listenBrainzServerUrl: text('listenbrainz_server_url'),
+
     // Window positions
     mainWindowX: integer('main_window_x'),
     mainWindowY: integer('main_window_y'),
@@ -436,6 +467,24 @@ export const userSettings = pgTable(
     // Optional settings
     customLrcFilesSaveLocation: text('custom_lrc_files_save_location'),
 
+    // UI Preferences, Sorting States & Lyrics Editor Settings (Migrated from localStorage)
+    uiPreferences: jsonb('ui_preferences')
+      .$type<Preferences>()
+      .notNull()
+      .default(DEFAULT_UI_PREFERENCES),
+    sortingStates: jsonb('sorting_states')
+      .$type<SortingStates>()
+      .notNull()
+      .default(DEFAULT_SORTING_STATES),
+    filteringStates: jsonb('filtering_states')
+      .$type<FilteringStates>()
+      .notNull()
+      .default(DEFAULT_FILTERING_STATES),
+    lyricsEditorSettings: jsonb('lyrics_editor_settings')
+      .$type<LyricsEditorSettings>()
+      .notNull()
+      .default(DEFAULT_LYRICS_EDITOR_SETTINGS),
+
     ...timestamps()
   },
   (t) => [
@@ -451,7 +500,7 @@ export const userKeyboardShortcuts = pgTable(
   'user_keyboard_shortcuts',
   {
     id: integer('id').primaryKey().default(1),
-    shortcuts: jsonb('shortcuts').$type<Record<string, string>>().notNull().default({}),
+    shortcuts: jsonb('shortcuts').$type<ShortcutOverrides>().notNull().default({}),
     ...timestamps()
   },
   (t) => [check('chk_user_keyboard_shortcuts_singleton', sql`${t.id} = 1`)]
@@ -747,9 +796,153 @@ export const songAudioFeatures = pgTable(
     pulseClarity: doublePrecision('pulse_clarity'),
     featureVector: cube('feature_vector'),
     featureVersion: integer('feature_version').notNull().default(1),
+    globalListeners: integer('global_listeners'),
+    globalPlaycount: integer('global_playcount'),
+    listenBrainzSyncedAt: timestamp('listenbrainz_synced_at', { withTimezone: true }),
     ...timestamps()
   },
-  (t) => [index('idx_song_audio_features_vector').using('gist', t.featureVector)]
+  (t) => [
+    index('idx_song_audio_features_vector').using('gist', t.featureVector),
+    index('idx_song_audio_features_lb_synced')
+      .on(t.listenBrainzSyncedAt)
+      .where(sql`${t.listenBrainzSyncedAt} IS NULL`)
+  ]
+);
+
+// ============================================================================
+// ListenBrainz Integration Tables
+// ============================================================================
+
+export const listenBrainzQueue = pgTable(
+  'listenbrainz_queue',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    operationType: listenbrainzOperationTypeEnum('operation_type').notNull(),
+    status: listenbrainzQueueStatusEnum('status').notNull().default('pending'),
+    songId: integer('song_id').references(() => songs.id, {
+      onDelete: 'set null',
+      onUpdate: 'cascade'
+    }),
+    listenedAt: integer('listened_at'),
+    trackName: varchar('track_name', { length: 4096 }),
+    artistName: text('artist_name'),
+    releaseName: varchar('release_name', { length: 1024 }),
+    recordingMbid: varchar('recording_mbid', { length: 64 }),
+    artistMbids: jsonb('artist_mbids').$type<string[] | null>().default(null),
+    releaseMbid: varchar('release_mbid', { length: 64 }),
+    isrc: varchar('isrc', { length: 64 }),
+    durationMs: integer('duration_ms'),
+    trackNumber: integer('track_number'),
+    discNumber: integer('disc_number'),
+    retryCount: integer('retry_count').notNull().default(0),
+    lastError: text('last_error'),
+    ...timestamps()
+  },
+  (t) => [
+    check('chk_listenbrainz_queue_retry_count_non_negative', sql`${t.retryCount} >= 0`),
+    index('idx_listenbrainz_queue_status_created_at').on(t.status, t.createdAt)
+  ]
+);
+
+export const listenBrainzTags = pgTable(
+  'listenbrainz_tags',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    name: varchar('name', { length: 255 }).notNull(),
+    nameCI: citext('name_ci').generatedAlwaysAs((): SQL => sql`${listenBrainzTags.name}::citext`),
+    ...timestamps()
+  },
+  (t) => [uniqueIndex('uq_listenbrainz_tags_name_ci').on(t.nameCI)]
+);
+
+export const songsListenBrainzTags = pgTable(
+  'songs_listenbrainz_tags',
+  {
+    songId: integer('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => listenBrainzTags.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    weight: integer('weight').notNull().default(1),
+    ...timestamps()
+  },
+  (t) => [
+    primaryKey({ columns: [t.songId, t.tagId] }),
+    index('idx_songs_listenbrainz_tags_tag_id').on(t.tagId)
+  ]
+);
+
+export const artistsListenBrainzTags = pgTable(
+  'artists_listenbrainz_tags',
+  {
+    artistId: integer('artist_id')
+      .notNull()
+      .references(() => artists.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => listenBrainzTags.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    weight: integer('weight').notNull().default(1),
+    ...timestamps()
+  },
+  (t) => [
+    primaryKey({ columns: [t.artistId, t.tagId] }),
+    index('idx_artists_listenbrainz_tags_tag_id').on(t.tagId)
+  ]
+);
+
+export const albumsListenBrainzTags = pgTable(
+  'albums_listenbrainz_tags',
+  {
+    albumId: integer('album_id')
+      .notNull()
+      .references(() => albums.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => listenBrainzTags.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    weight: integer('weight').notNull().default(1),
+    ...timestamps()
+  },
+  (t) => [
+    primaryKey({ columns: [t.albumId, t.tagId] }),
+    index('idx_albums_listenbrainz_tags_tag_id').on(t.tagId)
+  ]
+);
+
+export const songSimilarities = pgTable(
+  'song_similarities',
+  {
+    songId: integer('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    similarSongId: integer('similar_song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    matchScore: doublePrecision('match_score').notNull(),
+    ...timestamps()
+  },
+  (t) => [
+    primaryKey({ columns: [t.songId, t.similarSongId] }),
+    index('idx_song_similarities_song_score').on(t.songId, t.matchScore.desc())
+  ]
+);
+
+export const artistSimilarities = pgTable(
+  'artist_similarities',
+  {
+    artistId: integer('artist_id')
+      .notNull()
+      .references(() => artists.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    similarArtistId: integer('similar_artist_id')
+      .notNull()
+      .references(() => artists.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    matchScore: doublePrecision('match_score').notNull(),
+    ...timestamps()
+  },
+  (t) => [
+    primaryKey({ columns: [t.artistId, t.similarArtistId] }),
+    index('idx_artist_similarities_artist_score').on(t.artistId, t.matchScore.desc())
+  ]
 );
 
 // ============================================================================
@@ -808,6 +1001,19 @@ export const playbackQueue = pgTable(
   ]
 );
 
+export const unparsableSongs = pgTable(
+  'unparsable_songs',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    path: text('path').notNull().unique(),
+    errorMessage: text('error_message').notNull(),
+    fileModifiedAt: timestamp('file_modified_at', { withTimezone: true }).notNull(),
+    isDismissed: boolean('is_dismissed').notNull().default(false),
+    ...timestamps()
+  },
+  (t) => [index('idx_unparsable_songs_is_dismissed').on(t.isDismissed)]
+);
+
 // ============================================================================
 // Relations
 // ============================================================================
@@ -844,9 +1050,17 @@ export const relations = defineRelations(
     artworksPlaylists,
     albumsArtists,
     songAudioFeatures,
+    listenBrainzQueue,
+    listenBrainzTags,
+    songsListenBrainzTags,
+    artistsListenBrainzTags,
+    albumsListenBrainzTags,
+    songSimilarities,
+    artistSimilarities,
     playbackPreferences,
     playbackSession,
-    playbackQueue
+    playbackQueue,
+    unparsableSongs
   },
   (r) => ({
     // User Preferences Relations
@@ -1124,6 +1338,84 @@ export const relations = defineRelations(
       song: r.one.songs({
         from: r.songAudioFeatures.songId,
         to: r.songs.id,
+        optional: false
+      })
+    },
+
+    listenBrainzQueue: {
+      song: r.one.songs({
+        from: r.listenBrainzQueue.songId,
+        to: r.songs.id
+      })
+    },
+
+    listenBrainzTags: {
+      songs: r.many.songsListenBrainzTags(),
+      artists: r.many.artistsListenBrainzTags(),
+      albums: r.many.albumsListenBrainzTags()
+    },
+
+    songsListenBrainzTags: {
+      song: r.one.songs({
+        from: r.songsListenBrainzTags.songId,
+        to: r.songs.id,
+        optional: false
+      }),
+      tag: r.one.listenBrainzTags({
+        from: r.songsListenBrainzTags.tagId,
+        to: r.listenBrainzTags.id,
+        optional: false
+      })
+    },
+
+    artistsListenBrainzTags: {
+      artist: r.one.artists({
+        from: r.artistsListenBrainzTags.artistId,
+        to: r.artists.id,
+        optional: false
+      }),
+      tag: r.one.listenBrainzTags({
+        from: r.artistsListenBrainzTags.tagId,
+        to: r.listenBrainzTags.id,
+        optional: false
+      })
+    },
+
+    albumsListenBrainzTags: {
+      album: r.one.albums({
+        from: r.albumsListenBrainzTags.albumId,
+        to: r.albums.id,
+        optional: false
+      }),
+      tag: r.one.listenBrainzTags({
+        from: r.albumsListenBrainzTags.tagId,
+        to: r.listenBrainzTags.id,
+        optional: false
+      })
+    },
+
+    songSimilarities: {
+      song: r.one.songs({
+        from: r.songSimilarities.songId,
+        to: r.songs.id,
+        optional: false
+      }),
+      similarSong: r.one.songs({
+        from: r.songSimilarities.similarSongId,
+        to: r.songs.id,
+        optional: false
+      })
+    },
+
+    artistSimilarities: {
+      artist: r.one.artists({
+        from: r.artistSimilarities.artistId,
+        to: r.artists.id,
+        optional: false
+      }),
+      similarArtist: r.one.artists({
+        from: r.artistSimilarities.similarArtistId,
+        to: r.artists.id,
         optional: false
       })
     }

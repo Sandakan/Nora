@@ -1,8 +1,10 @@
 import { Album } from '@renderer/components/AlbumsPage/Album';
 import DuplicateArtistsSuggestion from '@renderer/components/ArtistInfoPage/DuplicateArtistsSuggestion';
 import SeparateArtistsSuggestion from '@renderer/components/ArtistInfoPage/SeparateArtistsSuggestion';
+import SimilarArtistsContainer from '@renderer/components/ArtistInfoPage/SimilarArtistsContainer';
 import Button from '@renderer/components/Button';
 import Img from '@renderer/components/Img';
+import OnlineTagsAndStats from '@renderer/components/ListenBrainz/OnlineTagsAndStats';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
 import { songSortOptions } from '@renderer/components/SongsPage/SongOptions';
@@ -10,16 +12,16 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useResizeObserver from '@renderer/hooks/useResizeObserver';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { albumQuery } from '@renderer/queries/albums';
 import { artistQuery } from '@renderer/queries/aritsts';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
 import calculateTimeFromSeconds from '@renderer/utils/calculateTimeFromSeconds';
-import storage from '@renderer/utils/localStorage';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -30,13 +32,13 @@ export function ArtistInfoPage() {
     select: (params) => ({ artistId: Number(params.artistId) })
   });
 
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  const isMultipleSelectionEnabled = useStore(
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const { preferences } = useUiPreferences();
 
   const { createQueue, updateContextMenuData, toggleMultipleSelections, playSong } =
     useContext(AppUpdateContext);
@@ -48,16 +50,19 @@ export function ArtistInfoPage() {
   });
   const [isAllAlbumsVisible, setIsAllAlbumsVisible] = useState(false);
   const [isAllSongsVisible, setIsAllSongsVisible] = useState(false);
-  const artistDetailSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates?.artistDetailPage || 'aToZ'
+  const [artistDetailSortingState, setArtistDetailSortingState] = useSortingState(
+    'artistDetailPage',
+    'aToZ',
+    `artist:${artistId}`
   );
   const { sortingOrder = artistDetailSortingState } = artistInfoRouteApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/artists/$artistId' });
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('artistDetailPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== artistDetailSortingState) {
+      setArtistDetailSortingState(sortingOrder);
+    }
+  }, [sortingOrder, artistDetailSortingState, setArtistDetailSortingState]);
 
   const songsContainerRef = useRef(null);
   const { width } = useResizeObserver(songsContainerRef);
@@ -67,7 +72,13 @@ export function ArtistInfoPage() {
 
   const noOfVisibleAlbums = useMemo(() => Math.floor(relevantWidth / 250) || 4, [relevantWidth]);
 
-  useQuery(artistQuery.fetchOnlineInfo({ artistId }));
+  const { data: onlineArtistInfo, isFetching: isFetchingOnlineArtistInfo } = useQuery({
+    ...artistQuery.fetchOnlineInfo({ artistId }),
+    staleTime: 30 * 60 * 1000
+  });
+
+  const isSearchingArtistArtwork =
+    isFetchingOnlineArtistInfo && !artistData?.onlineArtworkPaths?.picture_medium;
 
   const { data: songs = [] } = useQuery({
     ...songQuery.allSongInfo({
@@ -181,7 +192,7 @@ export function ArtistInfoPage() {
             fallbackSrc={artistData?.artworkPaths?.artworkPath}
             className="aspect-square! h-60 w-60 rounded-full object-cover"
             loading="eager"
-            alt="Album Cover"
+            alt="Artist Cover Image"
             onContextMenu={(e) =>
               (artistData?.onlineArtworkPaths?.picture_xl ||
                 artistData?.onlineArtworkPaths?.picture_medium) &&
@@ -208,6 +219,14 @@ export function ArtistInfoPage() {
               )
             }
           />
+          {isSearchingArtistArtwork && (
+            <div
+              className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-black/35 backdrop-blur-[1px]"
+              aria-label={t('artistInfoPage.searchingArtwork', 'Searching for artist artwork')}
+            >
+              <span className="animate-spin-ease h-7 w-7 rounded-full border-3 border-white/25 border-t-white/90" />
+            </div>
+          )}
           <Button
             className="bg-background-color-1 text-font-color-highlight hover:bg-background-color-1 dark:bg-dark-background-color-2 dark:hover:bg-dark-background-color-2 absolute -bottom-5 m-0! flex rounded-full border-0! p-3! shadow-xl -outline-offset-[6px] focus-visible:outline!"
             tooltipLabel={t(
@@ -427,6 +446,22 @@ export function ArtistInfoPage() {
             <div className="songs-container">{songComponenets}</div>
           </>
         </MainContainer>
+      )}
+
+      {onlineArtistInfo?.similarArtists && (
+        <SimilarArtistsContainer similarArtists={onlineArtistInfo.similarArtists} />
+      )}
+
+      {(onlineArtistInfo?.tags ||
+        onlineArtistInfo?.stats ||
+        onlineArtistInfo?.listenBrainzUrl ||
+        onlineArtistInfo?.musicBrainzUrl) && (
+        <OnlineTagsAndStats
+          tags={onlineArtistInfo.tags}
+          stats={onlineArtistInfo.stats}
+          listenBrainzUrl={onlineArtistInfo.listenBrainzUrl}
+          musicBrainzUrl={onlineArtistInfo.musicBrainzUrl}
+        />
       )}
     </MainContainer>
   );

@@ -1,6 +1,5 @@
-import { Client, type SetActivity } from '@xhayper/discord-rpc';
-
 import { getUserSettings } from '@main/db/queries/settings';
+import { Client, type SetActivity } from '@xhayper/discord-rpc';
 
 import logger from '../logger';
 
@@ -36,7 +35,10 @@ function Initialize() {
   discord.on('ready', async () => {
     try {
       const userSettings = await getUserSettings();
-      if (!userSettings?.enableDiscordRPC) return;
+      if (!userSettings?.enableDiscordRPC) {
+        lastActivity = undefined;
+        return;
+      }
 
       await discord?.user?.setActivity(lastActivity ?? defaultActivity);
     } catch (error) {
@@ -81,4 +83,15 @@ function setDiscordRPC(data: DiscordActivity | null) {
   });
 }
 
-export { Initialize, setDiscordRPC };
+/** Clears the cached Discord activity and removes any active Rich Presence from the client. */
+function clearDiscordRPC() {
+  lastActivity = undefined;
+
+  if (!discord?.user) return;
+
+  discord.user.clearActivity().catch((error: unknown) => {
+    logger.error('Failed to clear Discord activity', { error });
+  });
+}
+
+export { Initialize, clearDiscordRPC, setDiscordRPC };

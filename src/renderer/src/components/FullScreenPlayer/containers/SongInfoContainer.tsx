@@ -1,5 +1,6 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,11 +21,11 @@ type Props = {
 };
 
 const SongInfoContainer = (props: Props) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const isMuted = useStore(store, (state) => state.player.volume.isMuted);
-  const volume = useStore(store, (state) => state.player.volume.value);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const isMuted = useSelector(store, (state) => state.player.volume.isMuted);
+  const volume = useSelector(store, (state) => state.player.volume.value);
+  const { preferences } = useUiPreferences();
 
   const {
     toggleIsFavorite,

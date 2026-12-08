@@ -42,6 +42,7 @@ import { initializeIPC } from './ipc';
 import logger from './logger';
 import { clearTempArtworkFolder } from './other/artworks';
 import { clearDiscordRpcActivity } from './other/discordRPC';
+import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
 import { playbackService } from './playback';
 import {
   startBackgroundFeatureIndexer,
@@ -56,6 +57,14 @@ import logMemoryCheckpoint from './utils/memoryProfiler';
 sharp.cache({ memory: 25, files: 10, items: 50 });
 sharp.concurrency(1);
 logMemoryCheckpoint('main-module-init');
+
+process.on('uncaughtException', (error) => {
+  logger.error('Uncaught exception in main process:', { error }, error);
+});
+
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled promise rejection in main process:', { reason });
+});
 
 // / / / / / / / CONSTANTS / / / / / / / / /
 const DEFAULT_APP_PROTOCOL = 'nora';
@@ -150,7 +159,13 @@ function launchExtensionBackgroundWorkers(session = electronSession.defaultSessi
     session.extensions.getAllExtensions().map(async (extension) => {
       const manifest = extension.manifest;
       if (manifest.manifest_version === 3 && manifest?.background?.service_worker) {
-        await session.serviceWorkers.startWorkerForScope(extension.url);
+        try {
+          await session.serviceWorkers.startWorkerForScope(extension.url);
+        } catch (err) {
+          logger.debug(`Skipped starting service worker for extension ${extension.name}`, {
+            error: err instanceof Error ? err.message : String(err)
+          });
+        }
       }
     })
   );
@@ -160,14 +175,30 @@ const installExtensions = async () => {
   try {
     const forceDownload = !!process.env.UPGRADE_EXTENSIONS;
 
-    const { default: installExtension, REACT_DEVELOPER_TOOLS } =
-      await import('electron-devtools-installer');
+    const devtoolsInstaller = await import('electron-devtools-installer');
+    const cjsDefault = devtoolsInstaller.default as unknown as {
+      default?: typeof devtoolsInstaller.installExtension;
+      installExtension?: typeof devtoolsInstaller.installExtension;
+      REACT_DEVELOPER_TOOLS?: typeof devtoolsInstaller.REACT_DEVELOPER_TOOLS;
+    };
+    const installExtension =
+      typeof devtoolsInstaller.installExtension === 'function'
+        ? devtoolsInstaller.installExtension
+        : typeof devtoolsInstaller.default === 'function'
+          ? devtoolsInstaller.default
+          : (cjsDefault?.installExtension ?? cjsDefault?.default);
+    const reactDevTools =
+      devtoolsInstaller.REACT_DEVELOPER_TOOLS ?? cjsDefault?.REACT_DEVELOPER_TOOLS;
 
-    const ext = await installExtension(REACT_DEVELOPER_TOOLS, {
+    if (typeof installExtension !== 'function' || !reactDevTools) {
+      throw new Error('electron-devtools-installer did not expose installExtension');
+    }
+
+    const ext = await installExtension(reactDevTools, {
       loadExtensionOptions: { allowFileAccess: true },
       forceDownload
     });
-    logger.debug(`Added Extension: ${ext}`);
+    logger.debug(`Added Extension: ${ext.name}`);
     await launchExtensionBackgroundWorkers();
   } catch (error) {
     logger.error(`Failed to install extensions to devtools`, { error });
@@ -237,6 +268,14 @@ const restoreWindowZoomOnFocus = () => {
   applyWindowZoomFactor(currentWindowZoomFactor, 'window-focus');
 };
 
+const loadMainWindow = () => {
+  if (IS_DEVELOPMENT && process.env['ELECTRON_RENDERER_URL']) {
+    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+  } else {
+    void mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+  }
+};
+
 const createWindow = async () => {
   if (IS_DEVELOPMENT) await installExtensions();
 
@@ -259,16 +298,39 @@ const createWindow = async () => {
     show: false
   });
 
-  if (IS_DEVELOPMENT && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
-  } else {
-    mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'));
-  }
+  mainWindow.webContents.on(
+    'did-fail-load',
+    (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      logger.error('Renderer failed to load.', {
+        errorCode,
+        errorDescription,
+        validatedURL,
+        isMainFrame
+      });
+    }
+  );
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    logger.error('Renderer process gone.', {
+      reason: details.reason,
+      exitCode: details.exitCode
+    });
+  });
+
+  mainWindow.webContents.on('console-message', (event) => {
+    if (event.level === 'error') {
+      logger.error('Renderer console error.', {
+        message: event.message,
+        sourceId: event.sourceId,
+        lineNumber: event.lineNumber
+      });
+    }
+  });
+
   mainWindow.once('ready-to-show', () => {
     logMemoryCheckpoint('ready-to-show');
     if (app.hasSingleInstanceLock()) {
       logger.info('Started checking for new songs during the application start.');
-      void clearSmtcCoversFolder();
       void reconcileLibraryFolders()
         .then(() => startWatchingAllRoots())
         .catch((error) => {
@@ -358,6 +420,9 @@ app
     hideWindowOnClose = userHideWindowOnClose;
     currentWindowZoomFactor = normalizeZoomFactor(zoomFactor);
 
+    // protocol.registerFileProtocol('nora', registerFileProtocol);
+    protocol.handle('nora', handleFileProtocol);
+
     if (BrowserWindow.getAllWindows().length === 0) await createWindow();
 
     if (windowState === 'maximized') mainWindow.maximize();
@@ -371,9 +436,6 @@ app
       if (res) logger.info('Default protocol registered successfully.');
       else logger.warn('Default protocol registration failed.');
     }
-
-    // protocol.registerFileProtocol('nora', registerFileProtocol);
-    protocol.handle('nora', handleFileProtocol);
 
     tray = new Tray(appIcon);
     trayContextMenu = Menu.buildFromTemplate([
@@ -478,11 +540,32 @@ app
         },
         onPlaybackStateSideEffects: (isPlaying) => {
           toggleAudioPlayingState(isPlaying);
+        },
+        sendNotification: (messageCode, data) => {
+          sendMessageToRenderer({ messageCode, data });
         }
       });
-      await playbackService.initialize();
 
       initializeIPC(mainWindow, abortController.signal);
+      loadMainWindow();
+
+      void (async () => {
+        try {
+          await clearSmtcCoversFolder();
+        } catch (error) {
+          logger.warn('Failed to clear SMTC covers folder before playback initialization.', {
+            error
+          });
+        }
+
+        try {
+          await playbackService.initialize();
+        } catch (error) {
+          logger.error('Failed to initialize playback service.', { error });
+        }
+      })();
+
+      void flushListenBrainzQueue();
       checkForUpdates();
       //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
       // globalShortcut.register('F5', () => {
@@ -562,7 +645,7 @@ function handleBeforeQuit(event: Electron.Event) {
   void (async () => {
     try {
       try {
-        await clearDiscordRpcActivity();
+        await clearDiscordRpcActivity(true);
       } catch (error) {
         logger.error('Optional cleanup functions failed when quiting the app.', { error });
       }

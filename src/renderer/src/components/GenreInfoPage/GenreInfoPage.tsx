@@ -6,24 +6,33 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { genreQuery } from '@renderer/queries/genres';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const genreInfoRouteApi = getRouteApi('/main-player/genres/$genreId');
 
 export function GenreInfoPage() {
-  const queue = useStore(store, (state) => state.localStorage.queue);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-  const genreDetailSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates?.genreDetailPage || 'aToZ'
+  const queue = useSelector(store, (state) => state.queue);
+  const { preferences } = useUiPreferences();
+  const { genreId } = genreInfoRouteApi.useParams({
+    select: (params) => ({ genreId: Number(params.genreId) })
+  });
+  const [genreDetailSortingState, setGenreDetailSortingState] = useSortingState(
+    'genreDetailPage',
+    'aToZ',
+    `genre:${genreId}`
+  );
+  const [genreDetailFilteringState, setGenreDetailFilteringState] = useFilteringState(
+    'genreDetailPage',
+    'notSelected',
+    `genre:${genreId}`
   );
 
   const { createQueue, updateQueueData, addNewNotifications, playSong } =
@@ -31,18 +40,23 @@ export function GenreInfoPage() {
 
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/main-player/genres/$genreId' });
-  const { genreId } = genreInfoRouteApi.useParams({
-    select: (params) => ({ genreId: Number(params.genreId) })
-  });
   const {
     scrollTopOffset,
     sortingOrder = genreDetailSortingState,
-    filteringOrder = 'notSelected'
+    filteringOrder = genreDetailFilteringState
   } = genreInfoRouteApi.useSearch();
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('genreDetailPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== genreDetailSortingState) {
+      setGenreDetailSortingState(sortingOrder);
+    }
+  }, [sortingOrder, genreDetailSortingState, setGenreDetailSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== genreDetailFilteringState) {
+      setGenreDetailFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, genreDetailFilteringState, setGenreDetailFilteringState]);
 
   const { data: genreData } = useSuspenseQuery({
     ...genreQuery.single({ genreId }),

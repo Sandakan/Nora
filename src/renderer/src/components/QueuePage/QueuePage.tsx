@@ -7,6 +7,7 @@ import Song from '@renderer/components/SongsPage/Song';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { queueQuery } from '@renderer/queries/queue';
 import { songQuery } from '@renderer/queries/songs';
@@ -14,7 +15,7 @@ import { store } from '@renderer/store/store';
 import calculateTimeFromSeconds from '@renderer/utils/calculateTimeFromSeconds';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import {
   useCallback,
   useContext,
@@ -40,15 +41,15 @@ const routeApi = getRouteApi('/main-player/queue/');
  * @returns The rendered main-player queue page UI as a React element
  */
 export default function QueuePage() {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const isMultipleSelectionEnabled = useStore(
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
-  const currentQueue = useStore(store, (state) => state.localStorage.queue.songIds);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const queue = useSelector(store, (state) => state.queue);
+  const currentQueue = useSelector(store, (state) => state.queue.songIds);
+  const { preferences } = useUiPreferences();
 
   const { updateQueueData, addNewNotifications, updateContextMenuData, toggleMultipleSelections } =
     useContext(AppUpdateContext);

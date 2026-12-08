@@ -7,12 +7,12 @@ import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState } from '@renderer/hooks/useSettings';
 import { genreQuery } from '@renderer/queries/genres';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -22,18 +22,15 @@ const MIN_ITEM_WIDTH = 320;
 const MIN_ITEM_HEIGHT = 180;
 
 export function GenresPage() {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const { toggleMultipleSelections } = useContext(AppUpdateContext);
   const { t } = useTranslation();
-  const genresPageSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates.genresPage
-  );
+  const [genresPageSortingState, setGenresPageSortingState] = useSortingState('genresPage', 'aToZ');
   const { sortingOrder = genresPageSortingState || 'aToZ' } = genresRouteApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/genres/' });
 
@@ -41,10 +38,11 @@ export function GenresPage() {
     data: { data: genresData }
   } = useSuspenseQuery(genreQuery.all({ sortType: sortingOrder }));
 
-  useEffect(
-    () => storage.sortingStates.setSortingStates('genresPage', sortingOrder),
-    [sortingOrder]
-  );
+  useEffect(() => {
+    if (sortingOrder !== genresPageSortingState) {
+      setGenresPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, genresPageSortingState, setGenresPageSortingState]);
 
   const selectAllHandler = useSelectAllHandler(genresData as Genre[], 'genre', 'genreId');
 

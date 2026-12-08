@@ -1,5 +1,6 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,11 +19,11 @@ type MiniPlayerProps = {
 };
 
 export default function MiniPlayer(props: MiniPlayerProps) {
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const isAFavorite = useStore(store, (state) => state.currentSongData.isAFavorite);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const isMuted = useStore(store, (state) => state.player.volume.isMuted);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const isAFavorite = useSelector(store, (state) => state.currentSongData.isAFavorite);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const isMuted = useSelector(store, (state) => state.player.volume.isMuted);
+  const { preferences } = useUiPreferences();
 
   const {
     toggleSongPlayback,

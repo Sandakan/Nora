@@ -6,33 +6,54 @@ import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPa
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const routeApi = getRouteApi('/main-player/folders/$folderPath');
 
 export default function MusicFolderInfoPage() {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const { preferences } = useUiPreferences();
   const { createQueue, toggleMultipleSelections, updateContextMenuData, playSong } =
     useContext(AppUpdateContext);
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/main-player/folders/$folderPath' });
   const { folderPath } = routeApi.useParams();
+  const [folderSortingState, setFolderSortingState] = useSortingState(
+    'folderDetailPage',
+    'aToZ',
+    `folder:${folderPath}`
+  );
+  const [folderFilteringState, setFolderFilteringState] = useFilteringState(
+    'folderDetailPage',
+    'notSelected',
+    `folder:${folderPath}`
+  );
   const {
     scrollTopOffset,
-    filteringOrder = 'notSelected',
-    sortingOrder = 'aToZ'
+    filteringOrder = folderFilteringState,
+    sortingOrder = folderSortingState
   } = routeApi.useSearch();
+
+  useEffect(() => {
+    if (sortingOrder !== folderSortingState) {
+      setFolderSortingState(sortingOrder);
+    }
+  }, [sortingOrder, folderSortingState, setFolderSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== folderFilteringState) {
+      setFolderFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, folderFilteringState, setFolderFilteringState]);
 
   const [folderInfo, setFolderInfo] = useState<MusicFolder>();
   const [folderSongs, setFolderSongs] = useState<SongData[]>([]);
@@ -102,10 +123,6 @@ export default function MusicFolderInfoPage() {
       document.removeEventListener('app/dataUpdates', manageSongUpdatesInMusicFolderInfoPage);
     };
   }, [fetchFolderSongs]);
-
-  useEffect(() => {
-    storage.sortingStates.setSortingStates('songsPage', sortingOrder);
-  }, [sortingOrder]);
 
   const selectAllHandler = useSelectAllHandler(folderSongs, 'songs', 'songId');
 

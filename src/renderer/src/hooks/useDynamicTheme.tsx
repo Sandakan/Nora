@@ -1,10 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useEffect } from 'react';
 
 import { settingsQuery } from '../queries/settings';
 import { dispatch, store } from '../store/store';
-import storage from '../utils/localStorage';
+import { getCachedUiPreferences, useUiPreferences } from './useSettings';
 
 const manageBrightness = (
   values: [number, number, number],
@@ -175,9 +175,7 @@ export function useDynamicTheme(): UseDynamicThemeReturn {
 
   const updateBodyBackgroundImage = useCallback((isVisible: boolean, src?: string) => {
     let image: string | undefined;
-    const disableBackgroundArtworks = storage.preferences.getPreferences(
-      'disableBackgroundArtworks'
-    );
+    const { disableBackgroundArtworks } = getCachedUiPreferences();
 
     if (!disableBackgroundArtworks && isVisible && src) image = src;
 
@@ -188,12 +186,10 @@ export function useDynamicTheme(): UseDynamicThemeReturn {
   }, []);
 
   // Monitor preference and song data changes to apply/remove dynamic themes
-  const isImageBasedDynamicThemesEnabled = useStore(
-    store,
-    (state) => state.localStorage.preferences.enableImageBasedDynamicThemes
-  );
+  const { preferences } = useUiPreferences();
+  const isImageBasedDynamicThemesEnabled = preferences.enableImageBasedDynamicThemes;
 
-  const currentSongPaletteData = useStore(store, (state) => state.currentSongData.paletteData);
+  const currentSongPaletteData = useSelector(store, (state) => state.currentSongData.paletteData);
 
   useEffect(() => {
     // Reset styles first

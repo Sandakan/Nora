@@ -1,7 +1,7 @@
 import { getUserSettings } from '@main/db/queries/settings';
 
 import logger from '../logger';
-import { Initialize, setDiscordRPC } from './discord';
+import { Initialize, clearDiscordRPC, setDiscordRPC } from './discord';
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let latestData: DiscordActivity | null = null;
@@ -39,17 +39,18 @@ export const setDiscordRpcActivity = async (data: DiscordActivity) => {
   }
 };
 
-export const clearDiscordRpcActivity = async () => {
+export const clearDiscordRpcActivity = async (clearCompletely = false) => {
   if (debounceTimer) {
     clearTimeout(debounceTimer);
     debounceTimer = null;
   }
 
-  // Flush any pending data from the queue before clearing
-  if (latestData) {
-    setDiscordRPC(latestData);
+  latestData = null;
+
+  if (clearCompletely) {
+    clearDiscordRPC();
+    return;
   }
 
-  latestData = null;
   setDiscordRPC(null);
 };

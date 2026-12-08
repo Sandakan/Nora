@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0-alpha.10] - 2026-12-07
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Added
+
+- Added **ListenBrainz** integration in **Settings → Accounts**: connect your ListenBrainz account to scrobble listens and Now Playing updates, sync loved tracks, view community tags and listening stats on Song, Artist, and Album pages, and enrich Similar Tracks and Similar Artists recommendations.
+- Added an **Unparsable songs** management dialog in **Settings → Storage** (and a **View in Settings** action on parse-failure notifications) to inspect failed audio files and retry parsing, reveal them in your file explorer, dismiss them, or move them to the trash.
+- Added persistence for library filter selections across Songs, Artists, Folders, Genres, and Playlists so your active filters are remembered across sessions.
+- Added a **Save as LRC** button in both the Lyrics page and the Lyrics Editor save dialog, allowing you to export lyrics as an `.lrc` file to any folder (defaulting to your configured LRC save location or the song's folder) without modifying the audio file's tags.
+- Added metadata editing support for `.flac`, `.wav`, `.ogg`, `.aac`, `.m4a`, and `.opus` files in addition to `.mp3`, covering song details, lyrics, and cover art ([#431](https://github.com/Sandakan/Nora/issues/431)).
+
+### Changed
+
+- Improved artist and online metadata fetching with rate-limited MusicBrainz lookups, enhanced Deezer artist image fetching, response caching, and unified network request handling.
+- Improved startup library reconciliation to skip unchanged files already marked as unparsable for faster launches, while still retrying them when modified or during a manual library resync.
+- Unified end-of-queue playback behavior when Repeat and Smart Auto-Play are off: finishing the last song or pressing Next now rewinds the queue to the first track, pauses at `0:00`, and displays a notification.
+- Improved Smart Auto-Play to pre-fetch and preload the next recommended track before the last song finishes for gapless transitions, and allowed pressing Next on the last song to advance into Smart Auto-Play.
+
+### Fixed
+
+- Fixed an issue where songs still being downloaded into a watched folder could fail to parse prematurely and miss being added when the download completed.
+- Fixed playback state and queue restoration reliability during app startup.
+- Fixed an issue where Repeat All on a single-song queue failed to replay the song on track end or manual skip.
+- Fixed a Linux crash when importing music folders or processing album artwork caused by a native image-processing library conflict ([#552](https://github.com/Sandakan/Nora/issues/552)).
+- Fixed Windows taskbar thumbnail playback controls not appearing when the window starts hidden before playback initialization.
+- Fixed an error during app shutdown where playback session persistence could run after the database had already closed.
+
 ## [4.0.0-alpha.9] - 2026-12-03
 
 <!-- release-flags: prerelease, incomplete-major, linux-untested -->
@@ -1127,7 +1155,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a lyrics pane which shows lyrics according to the current song.
 - Instant identification of newly added songs.
 
-[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.9...HEAD
+[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.10...HEAD
+[4.0.0-alpha.10]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.9...v4.0.0-alpha.10
 [4.0.0-alpha.9]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.8...v4.0.0-alpha.9
 [4.0.0-alpha.8]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.7...v4.0.0-alpha.8
 [4.0.0-alpha.7]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.6...v4.0.0-alpha.7

@@ -7,13 +7,13 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { playlistQuery } from '@renderer/queries/playlists';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -39,22 +39,36 @@ export default function PlaylistInfoPage() {
   });
   const { scrollTopOffset } = routeApi.useSearch();
 
-  const queue = useStore(store, (state) => state.localStorage.queue);
-  const playlistSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates?.playlistDetailPage || 'addedOrder'
+  const queue = useSelector(store, (state) => state.queue);
+  const [playlistSortingState, setPlaylistSortingState] = useSortingState(
+    'playlistDetailPage',
+    'addedOrder',
+    `playlist:${playlistId}`
   );
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const [playlistFilteringState, setPlaylistFilteringState] = useFilteringState(
+    'playlistDetailPage',
+    'notSelected',
+    `playlist:${playlistId}`
+  );
+  const { preferences } = useUiPreferences();
   const { updateQueueData, changePromptMenuData, addNewNotifications, createQueue, playSong } =
     useContext(AppUpdateContext);
   const { t } = useTranslation();
-  const { sortingOrder = playlistSortingState, filteringOrder = 'notSelected' } =
+  const { sortingOrder = playlistSortingState, filteringOrder = playlistFilteringState } =
     routeApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/playlists/$playlistId' });
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('playlistDetailPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== playlistSortingState) {
+      setPlaylistSortingState(sortingOrder);
+    }
+  }, [sortingOrder, playlistSortingState, setPlaylistSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== playlistFilteringState) {
+      setPlaylistFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, playlistFilteringState, setPlaylistFilteringState]);
 
   const { data: playlistData } = useSuspenseQuery({
     ...playlistQuery.single({ playlistId: playlistId }),

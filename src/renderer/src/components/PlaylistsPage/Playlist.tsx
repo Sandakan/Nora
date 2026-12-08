@@ -1,7 +1,8 @@
 import { SpecialPlaylists } from '@common/playlists.enum';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -22,13 +23,13 @@ interface PlaylistProp extends Playlist {
 }
 
 export const Playlist = (props: PlaylistProp) => {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const { preferences } = useUiPreferences();
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const queue = useSelector(store, (state) => state.queue);
 
   const {
     updateQueueData,

@@ -25,6 +25,7 @@ const MAX_CONSECUTIVE_LOAD_FAILURES = 3;
 export interface PlaybackServiceDeps {
   sendToRenderer: (channel: string, ...args: unknown[]) => void;
   onPlaybackStateSideEffects?: (isPlaying: boolean) => void;
+  sendNotification?: (messageCode: MessageCodes, data?: Record<string, unknown>) => void;
 }
 
 /**
@@ -37,6 +38,7 @@ export class PlaybackService {
   private readonly persistence = new PlaybackPersistence();
 
   private initialized = false;
+  private initializePromise: Promise<void> | null = null;
   private isRendererVisible = true;
   private isPlaying = false;
   private isStalled = false;
@@ -44,11 +46,15 @@ export class PlaybackService {
   private isTransitioningTracks = false;
   private isHandlingGaplessTransition = false;
   private pendingAutoPlay = false;
+  private pendingRecordHistory = true;
 
   private currentSong: AudioPlayerData | null = null;
   private preloadedSong: AudioPlayerData | null = null;
   private currentLoadedSongId: number | null = null;
   private currentLoadSequenceId = 0;
+  private preloadSequenceId = 0;
+  private pendingAutoPlaySongIds: number[] = [];
+  private pendingAutoPlaySeedSongId: number | null = null;
   private consecutiveLoadFailures = 0;
 
   private position = 0;
@@ -68,8 +74,19 @@ export class PlaybackService {
     this.deps = deps;
   }
 
+  whenReady(): Promise<void> {
+    return this.initializePromise ?? Promise.resolve();
+  }
+
   async initialize(): Promise<void> {
+    if (this.initializePromise) return this.initializePromise;
     if (this.initialized) return;
+
+    this.initializePromise = this.performInitialize();
+    return this.initializePromise;
+  }
+
+  private async performInitialize(): Promise<void> {
     this.initialized = true;
 
     const [{ preferences, session, queue }, eqPreset] = await Promise.all([
@@ -148,6 +165,9 @@ export class PlaybackService {
       queueLength: this.queue.length,
       currentSongId: this.currentLoadedSongId
     });
+
+    this.emitStateChanged();
+    this.emitQueueChanged();
   }
 
   private wireEngineListeners(): void {
@@ -204,14 +224,19 @@ export class PlaybackService {
       this.saveQueueSnapshot();
       const songId = this.queue.currentSongId;
       const willAutoPlay = this.pendingAutoPlay;
+      const shouldRecordHistory = this.pendingRecordHistory;
       this.pendingAutoPlay = false;
+      this.pendingRecordHistory = true;
 
       if (songId !== null) {
         if (this.isHandlingGaplessTransition || songId === this.currentLoadedSongId) {
           this.emitQueueChanged();
           return;
         }
-        void this.loadSongById(songId, { autoPlay: willAutoPlay }).catch((err) => {
+        void this.loadSongById(songId, {
+          autoPlay: willAutoPlay,
+          recordHistory: shouldRecordHistory
+        }).catch((err) => {
           this.handleLoadFailure(songId, err, willAutoPlay);
         });
       } else {
@@ -394,10 +419,24 @@ export class PlaybackService {
     if (this.queue.hasNext) {
       this.pendingAutoPlay = true;
       this.queue.moveToNext();
-    } else if (this.repeatMode === 'repeat' && this.queue.length > 0) {
-      this.pendingAutoPlay = true;
-      this.queue.moveToStart();
+      return;
     }
+
+    if (this.repeatMode === 'repeat' && this.queue.length > 0) {
+      await this.restartFromQueueStartAndPlay();
+      return;
+    }
+
+    if (
+      this.currentSong?.songId &&
+      (await this.commitPendingOrFetchAutoPlay(this.currentSong.songId))
+    ) {
+      this.pendingAutoPlay = true;
+      this.queue.moveToNext();
+      return;
+    }
+
+    await this.rewindQueueToStartPaused();
   }
 
   skipBackward(): void {
@@ -595,6 +634,7 @@ export class PlaybackService {
       clearTimeout(this.activeFadeTimeout);
       this.activeFadeTimeout = null;
     }
+    this.persistence.dispose();
     this.listening.stopCurrentSession(false).catch((err) => {
       logger.debug('Failed to stop listening session on destroy.', { error: err });
     });
@@ -680,23 +720,60 @@ export class PlaybackService {
     void this.preloadNextTrack();
   }
 
+  async refreshNextTrackPreload(): Promise<void> {
+    this.pendingAutoPlaySongIds = [];
+    this.pendingAutoPlaySeedSongId = null;
+    await this.preloadNextTrack();
+  }
+
   private async preloadNextTrack(): Promise<void> {
+    const sequenceId = ++this.preloadSequenceId;
     const prevPreloadedId = this.preloadedSong?.songId ?? null;
     try {
       if (this.repeatMode === 'repeat-1' && this.currentSong) {
+        this.pendingAutoPlaySongIds = [];
+        this.pendingAutoPlaySeedSongId = null;
         const rawPath = removeDefaultAppProtocolFromFilePath(this.currentSong.path);
         this.preloadedSong = this.currentSong;
         audioEngine.preload(rawPath, this.currentSong.duration);
       } else {
         let nextId: number | null = null;
         if (this.queue.hasNext) {
+          this.pendingAutoPlaySongIds = [];
+          this.pendingAutoPlaySeedSongId = null;
           nextId = this.queue.nextSongId;
         } else if (this.repeatMode === 'repeat' && this.queue.length > 0) {
+          this.pendingAutoPlaySongIds = [];
+          this.pendingAutoPlaySeedSongId = null;
           nextId = this.queue.songIds[0];
+        } else if (this.currentSong?.songId) {
+          const settings = await getUserSettings();
+          if (sequenceId !== this.preloadSequenceId) return;
+
+          if (settings.enableSmartAutoPlay) {
+            let radioIds =
+              this.pendingAutoPlaySeedSongId === this.currentSong.songId
+                ? this.pendingAutoPlaySongIds
+                : [];
+            if (radioIds.length === 0) {
+              radioIds = await getSongRadioQueue(this.currentSong.songId, 10);
+              if (sequenceId !== this.preloadSequenceId) return;
+            }
+            this.pendingAutoPlaySongIds = radioIds;
+            this.pendingAutoPlaySeedSongId = this.currentSong.songId;
+            nextId = radioIds[0] ?? null;
+          } else {
+            this.pendingAutoPlaySongIds = [];
+            this.pendingAutoPlaySeedSongId = null;
+          }
+        } else {
+          this.pendingAutoPlaySongIds = [];
+          this.pendingAutoPlaySeedSongId = null;
         }
 
         if (nextId !== null) {
           const nextSong = await sendAudioData(nextId, false);
+          if (sequenceId !== this.preloadSequenceId) return;
           this.preloadedSong = nextSong;
           const rawPath = removeDefaultAppProtocolFromFilePath(nextSong.path);
           audioEngine.preload(rawPath, nextSong.duration);
@@ -726,13 +803,29 @@ export class PlaybackService {
       return;
     }
 
+    const isUsingPendingAutoPlay = !this.queue.hasNext && this.repeatMode !== 'repeat';
+    if (isUsingPendingAutoPlay) {
+      const settings = await getUserSettings().catch(() => null);
+      if (
+        !settings?.enableSmartAutoPlay ||
+        this.pendingAutoPlaySongIds.length === 0 ||
+        this.pendingAutoPlaySeedSongId !== this.currentSong?.songId
+      ) {
+        await this.rewindQueueToStartPaused();
+        return;
+      }
+    }
+
     let nextSong = this.preloadedSong;
     if (
       !nextSong ||
       (newPath && !removeDefaultAppProtocolFromFilePath(nextSong.path).includes(newPath))
     ) {
       const nextId =
-        this.queue.nextSongId ?? (this.repeatMode === 'repeat' ? this.queue.songIds[0] : null);
+        this.queue.nextSongId ??
+        (this.repeatMode === 'repeat'
+          ? this.queue.songIds[0]
+          : (this.pendingAutoPlaySongIds[0] ?? null));
       if (nextId !== null) {
         nextSong = await sendAudioData(nextId, false).catch(() => null);
       }
@@ -756,6 +849,14 @@ export class PlaybackService {
         this.queue.moveToNext();
       } else if (this.repeatMode === 'repeat') {
         this.queue.moveToStart();
+      } else if (this.pendingAutoPlaySongIds.length > 0) {
+        const radioIds = this.pendingAutoPlaySongIds;
+        this.pendingAutoPlaySongIds = [];
+        this.pendingAutoPlaySeedSongId = null;
+        this.queue.addSongIdsToEnd(radioIds);
+        if (this.queue.hasNext) {
+          this.queue.moveToNext();
+        }
       }
     } finally {
       this.isHandlingGaplessTransition = false;
@@ -798,33 +899,124 @@ export class PlaybackService {
     }
 
     if (this.repeatMode === 'repeat' && this.queue.length > 0) {
-      this.pendingAutoPlay = true;
-      this.queue.moveToStart();
+      await this.restartFromQueueStartAndPlay();
       return;
     }
 
+    if (
+      this.currentSong?.songId &&
+      (await this.commitPendingOrFetchAutoPlay(this.currentSong.songId))
+    ) {
+      this.pendingAutoPlay = true;
+      this.queue.moveToNext();
+      return;
+    }
+
+    await this.rewindQueueToStartPaused();
+  }
+
+  private async restartFromQueueStartAndPlay(): Promise<void> {
+    if (this.queue.length === 0) return;
+
+    if (
+      (this.queue.position === 0 || this.queue.songIds[0] === this.currentLoadedSongId) &&
+      this.currentSong
+    ) {
+      if (this.queue.position > 0) {
+        this.isHandlingGaplessTransition = true;
+        try {
+          this.queue.moveToStart();
+        } finally {
+          this.isHandlingGaplessTransition = false;
+        }
+      }
+      this.isTransitioningTracks = false;
+      this.seek(0);
+      await this.play();
+      this.listening.startSession(this.currentSong, {
+        isPlaying: true,
+        playbackRate: this.playbackRate
+      });
+      void this.preloadNextTrack();
+      return;
+    }
+
+    this.pendingAutoPlay = true;
+    this.pendingRecordHistory = true;
+    this.queue.moveToStart();
+  }
+
+  private async commitPendingOrFetchAutoPlay(seedSongId: number): Promise<boolean> {
     try {
       const settings = await getUserSettings();
-      if (settings.enableSmartAutoPlay && this.currentSong?.songId) {
-        const radioIds = await getSongRadioQueue(this.currentSong.songId, 10);
-        if (radioIds.length > 0) {
-          this.queue.addSongIdsToEnd(radioIds);
-          if (this.queue.hasNext) {
-            this.pendingAutoPlay = true;
-            this.queue.moveToNext();
-            return;
-          }
-        }
+      if (!settings.enableSmartAutoPlay) {
+        this.pendingAutoPlaySongIds = [];
+        this.pendingAutoPlaySeedSongId = null;
+        return false;
+      }
+
+      let radioIds =
+        this.pendingAutoPlaySeedSongId === seedSongId ? this.pendingAutoPlaySongIds : [];
+      if (radioIds.length === 0) {
+        radioIds = await getSongRadioQueue(seedSongId, 10);
+      }
+
+      this.pendingAutoPlaySongIds = [];
+      this.pendingAutoPlaySeedSongId = null;
+
+      if (radioIds.length > 0) {
+        this.queue.addSongIdsToEnd(radioIds);
+        return this.queue.hasNext;
       }
     } catch (err) {
       logger.error('Smart Auto-Play error', { error: String(err) });
     }
+    return false;
+  }
 
+  private async rewindQueueToStartPaused(): Promise<void> {
+    await this.listening.stopCurrentSession(true);
+    this.pendingAutoPlaySongIds = [];
+    this.pendingAutoPlaySeedSongId = null;
     this.isTransitioningTracks = false;
+
+    if (this.queue.length > 0 && this.queue.position > 0) {
+      const firstSongId = this.queue.songIds[0];
+      if (firstSongId !== this.currentLoadedSongId) {
+        this.pendingAutoPlay = false;
+        this.pendingRecordHistory = false;
+        this.queue.moveToStart();
+        this.deps?.sendNotification?.('QUEUE_RESTARTED_FROM_TOP');
+        return;
+      }
+      this.isHandlingGaplessTransition = true;
+      try {
+        this.queue.moveToStart();
+      } finally {
+        this.isHandlingGaplessTransition = false;
+      }
+    }
+
+    audioEngine.pause();
+    audioEngine.seek(0);
+    this.isPlaying = false;
+    this.position = 0;
     audioEngine.setPlaybackStatus('paused', 0);
-    this.persistence.saveSession({ stoppedPosition: 0 }, 0);
+    if (this.currentSong?.isKnownSource) {
+      this.persistence.saveSession(
+        { currentSongId: this.currentSong.songId, stoppedPosition: 0 },
+        0
+      );
+    } else {
+      this.persistence.saveSession({ stoppedPosition: 0 }, 0);
+    }
     this.deps?.onPlaybackStateSideEffects?.(false);
     this.emitStateChanged();
+    void this.preloadNextTrack();
+
+    if (this.queue.length > 0) {
+      this.deps?.sendNotification?.('QUEUE_RESTARTED_FROM_TOP');
+    }
   }
 
   private handleLoadFailure(songId: number, error: unknown, willAutoPlay: boolean): void {

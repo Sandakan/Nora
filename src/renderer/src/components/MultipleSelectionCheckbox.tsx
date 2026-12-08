@@ -1,5 +1,5 @@
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useMemo } from 'react';
 
 import { AppUpdateContext } from '../contexts/AppUpdateContext';
@@ -13,7 +13,7 @@ type Props = {
 
 const MultipleSelectionCheckbox = (props: Props) => {
   const { id, selectionType, className = '' } = props;
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const { updateMultipleSelections } = useContext(AppUpdateContext);
 

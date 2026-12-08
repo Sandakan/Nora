@@ -65,6 +65,13 @@ export function useDataSync(): void {
           queryClient.invalidateQueries({ queryKey: homeQuery._def });
         }
 
+        if (
+          dataEvent.dataType === 'songs/unparsableSongs' ||
+          dataEvent.dataType === 'songs/newSong'
+        ) {
+          queryClient.invalidateQueries({ queryKey: settingsQuery.unparsableSongs.queryKey });
+        }
+
         // History / Recently played events
         const historyEvents: DataUpdateEventTypes[] = [
           'userData/recentlyPlayedSongs',
@@ -80,13 +87,17 @@ export function useDataSync(): void {
         // Artist events
         const artistEvents: DataUpdateEventTypes[] = [
           'artists',
-          'artists/artworks',
           'artists/likes',
           'artists/updatedArtist',
           'artists/deletedArtist',
           'artists/newArtist'
         ];
-        if (artistEvents.includes(dataEvent.dataType)) {
+        if (dataEvent.dataType === 'artists/artworks') {
+          queryClient.invalidateQueries({ queryKey: artistQuery.all._def });
+          queryClient.invalidateQueries({ queryKey: artistQuery.single._def });
+          queryClient.invalidateQueries({ queryKey: searchQuery.query._def });
+          queryClient.invalidateQueries({ queryKey: homeQuery._def });
+        } else if (artistEvents.includes(dataEvent.dataType)) {
           queryClient.invalidateQueries({ queryKey: artistQuery._def });
           queryClient.invalidateQueries({ queryKey: searchQuery.query._def });
           queryClient.invalidateQueries({ queryKey: homeQuery._def });

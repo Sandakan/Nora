@@ -94,6 +94,17 @@ const audioLibraryControls = {
       chosenByUser
     ),
   resyncSongsLibrary: (): Promise<true> => ipcRenderer.invoke('app/resyncSongsLibrary'),
+  getUnparsableSongs: (): Promise<UnparsableSong[]> => ipcRenderer.invoke('app/getUnparsableSongs'),
+  retryUnparsableSong: (songPath: string): Promise<boolean> =>
+    ipcRenderer.invoke('app/retryUnparsableSong', songPath),
+  retryAllUnparsableSongs: (): Promise<{ succeeded: number; failed: number }> =>
+    ipcRenderer.invoke('app/retryAllUnparsableSongs'),
+  dismissUnparsableSong: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke('app/dismissUnparsableSong', id),
+  revealUnparsableSongInFileExplorer: (songPath: string): void =>
+    ipcRenderer.send('app/revealUnparsableSongInFileExplorer', songPath),
+  deleteUnparsableSongFromSystem: (songPath: string): PromiseFunctionReturn =>
+    ipcRenderer.invoke('app/deleteUnparsableSongFromSystem', songPath),
 
   getBlacklistData: (): Promise<Blacklist> => ipcRenderer.invoke('app/getBlacklistData'),
   blacklistSongs: (songIds: number[]): Promise<void> =>
@@ -217,7 +228,13 @@ const lyrics = {
   resetLyrics: (): Promise<SongLyrics> => ipcRenderer.invoke('app/resetLyrics'),
 
   saveLyricsToSong: (songPath: string, text: SongLyrics): Promise<void> =>
-    ipcRenderer.invoke('app/saveLyricsToSong', songPath, text)
+    ipcRenderer.invoke('app/saveLyricsToSong', songPath, text),
+
+  saveLyricsToLrcFile: (
+    songPath: string,
+    text: SongLyrics
+  ): Promise<{ saved: boolean; filePath?: string }> =>
+    ipcRenderer.invoke('app/saveLyricsToLrcFile', songPath, text)
 };
 
 // $ APP MESSAGES
@@ -291,7 +308,7 @@ const storageData = {
 //  $ USER SETTINGS
 const settings = {
   getUserSettings: (): Promise<UserSettings> => ipcRenderer.invoke('app/getUserSettings'),
-  saveUserSettings: (settings: Partial<UserSettings>): Promise<void> =>
+  saveUserSettings: (settings: UserSettingsUpdate): Promise<void> =>
     ipcRenderer.invoke('app/saveUserSettings', settings),
 
   updateDiscordRpcState: (enableDiscordRpc: boolean): Promise<void> =>
@@ -479,15 +496,14 @@ const settingsHelpers = {
   openDevtools: () => ipcRenderer.send('app/openDevTools'),
   networkStatusChange: (isConnected: boolean): void =>
     ipcRenderer.send('app/networkStatusChange', isConnected),
-  exportAppData: (localStorageData: string): Promise<void> =>
-    ipcRenderer.invoke('app/exportAppData', localStorageData),
-  importAppData: (): Promise<void | LocalStorage> => ipcRenderer.invoke('app/importAppData'),
+  exportAppData: (): Promise<void> => ipcRenderer.invoke('app/exportAppData'),
+  importAppData: (): Promise<void> => ipcRenderer.invoke('app/importAppData'),
   getFolderLocation: (): Promise<string> => ipcRenderer.invoke('app/getFolderLocation'),
 
   // User Keyboard Shortcuts
-  getUserKeyboardShortcuts: (): Promise<Record<string, string>> =>
+  getUserKeyboardShortcuts: (): Promise<ShortcutOverrides> =>
     ipcRenderer.invoke('app/getUserKeyboardShortcuts'),
-  saveUserKeyboardShortcuts: (shortcuts: Record<string, string>): Promise<void> =>
+  saveUserKeyboardShortcuts: (shortcuts: ShortcutOverrides): Promise<void> =>
     ipcRenderer.invoke('app/saveUserKeyboardShortcuts', shortcuts),
 
   // User Equalizer Preset
@@ -720,6 +736,23 @@ const playback = {
   }
 };
 
+// $ LISTENBRAINZ
+const listenBrainz = {
+  connect: (
+    token: string,
+    serverUrl?: string | null
+  ): Promise<{ success: boolean; username?: string; error?: string }> =>
+    ipcRenderer.invoke('app/listenBrainz/connect', token, serverUrl),
+  disconnect: (): Promise<void> => ipcRenderer.invoke('app/listenBrainz/disconnect'),
+  getSessionStatus: (): Promise<ListenBrainzSessionStatus> =>
+    ipcRenderer.invoke('app/listenBrainz/getSessionStatus'),
+  flushQueue: (): Promise<void> => ipcRenderer.invoke('app/listenBrainz/flushQueue'),
+  getOnlineAlbumInfo: (albumId: number): Promise<OnlineAlbumInfo | undefined> =>
+    ipcRenderer.invoke('app/listenBrainz/getOnlineAlbumInfo', albumId),
+  getSimilarTracks: (songId: number): Promise<SimilarTracksOutput | undefined> =>
+    ipcRenderer.invoke('app/listenBrainz/getSimilarTracks', songId)
+};
+
 export const api = {
   appUpdates,
   playback,
@@ -753,7 +786,8 @@ export const api = {
   settingsHelpers,
   appControls,
   utils,
-  queue
+  queue,
+  listenBrainz
 };
 
 contextBridge.exposeInMainWorld('api', api);

@@ -32,8 +32,6 @@ export interface AppStateContextType {
   isRepeating: RepeatTypes;
   isShuffling: boolean;
   equalizerOptions: Equalizer;
-  // LOCAL STORAGE
-  localStorageData: LocalStorage;
   // QUEUE
   queue: Queue;
   // MULTIPLE SELECTIONS DATA

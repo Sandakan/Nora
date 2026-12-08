@@ -7,6 +7,7 @@ import {
 } from '@main/fs/resolveFilePaths';
 import logger from '@main/logger';
 import { and, eq, sql } from 'drizzle-orm';
+import { BrowserWindow } from 'electron';
 
 export const CURRENT_FEATURE_VERSION = 1;
 
@@ -15,6 +16,7 @@ export interface VectorMetaInputs {
   replayGainTrackGain?: number | null;
   durationSecs: number;
   year?: number | null;
+  globalListeners?: number | null;
 }
 
 /**
@@ -45,8 +47,9 @@ export const build14DVector = (dsp: JsAudioFeatures, meta: VectorMetaInputs): st
   const dim12_duration = clamp(meta.durationSecs / 600.0);
   const dim13_year = meta.year && meta.year > 0 ? clamp((meta.year - 1950.0) / 75.0) : 0.5;
 
-  // Reserved 14th dimension (previously Last.fm popularity) kept at 0 for 14D vector compatibility
-  const dim14_popularity = 0;
+  const listeners = meta.globalListeners ?? 0;
+  const dim14_popularity =
+    listeners > 0 ? clamp(Math.log10(listeners + 1) / Math.log10(100_000 + 1)) : 0;
 
   const dims = [
     dim1_rms,
@@ -256,13 +259,16 @@ let currentSongInfo: {
 
 export const broadcastIndexingStatus = async (customStatus?: FeatureIndexingStatus) => {
   try {
-    const { mainWindow } = await import('@main/main');
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+    const win =
+      typeof BrowserWindow?.getAllWindows === 'function'
+        ? BrowserWindow.getAllWindows()[0]
+        : undefined;
+    if (win && !win.isDestroyed() && win.webContents) {
       const status = customStatus ?? (await getFeatureIndexingStatus());
-      mainWindow.webContents.send('app/recommendations/indexingProgress', status);
+      win.webContents.send('app/recommendations/indexingProgress', status);
     }
   } catch {
-    // Ignore error in environments without mainWindow
+    // Ignore error in environments without BrowserWindow
   }
 };
 
@@ -473,6 +479,8 @@ export const getSongAudioFeatures = async (
       estimatedBpm: row.estimatedBpm,
       pulseClarity: row.pulseClarity,
       featureVersion: row.featureVersion,
+      globalListeners: row.globalListeners,
+      globalPlaycount: row.globalPlaycount,
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null
     };
   } catch (error) {

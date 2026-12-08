@@ -1,4 +1,4 @@
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext } from 'react';
 
 import { AppUpdateContext } from '../contexts/AppUpdateContext';
@@ -17,7 +17,7 @@ const useSelectAllHandler = <Obj extends Record<string, any>>(
   selectionType: QueueTypes,
   idProperty: keyof Obj
 ) => {
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const { toggleMultipleSelections } = useContext(AppUpdateContext);
 

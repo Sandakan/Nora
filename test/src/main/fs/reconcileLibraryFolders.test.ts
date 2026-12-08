@@ -14,7 +14,10 @@ const {
   mockReParseSong,
   mockRemoveSongsFromLibrary,
   mockRemoveMusicFolder,
-  mockGeneratePalettes
+  mockGeneratePalettes,
+  mockGetUnparsableSongs,
+  mockRemoveUnparsableSongByPath,
+  mockDataUpdateEvent
 } = vi.hoisted(() => ({
   mockGetRootFolders: vi.fn(),
   mockGetAllFolders: vi.fn(),
@@ -25,7 +28,10 @@ const {
   mockReParseSong: vi.fn(),
   mockRemoveSongsFromLibrary: vi.fn(),
   mockRemoveMusicFolder: vi.fn(),
-  mockGeneratePalettes: vi.fn()
+  mockGeneratePalettes: vi.fn(),
+  mockGetUnparsableSongs: vi.fn(),
+  mockRemoveUnparsableSongByPath: vi.fn(),
+  mockDataUpdateEvent: vi.fn()
 }));
 
 vi.mock('@main/db/db', () => ({
@@ -39,6 +45,15 @@ vi.mock('@main/db/queries/folders', () => ({
   getAllFolders: mockGetAllFolders,
   upsertFoldersBatch: mockUpsertFoldersBatch,
   deleteFoldersByIds: mockDeleteFoldersByIds
+}));
+
+vi.mock('@main/db/queries/unparsableSongs', () => ({
+  getUnparsableSongs: mockGetUnparsableSongs,
+  removeUnparsableSongByPath: mockRemoveUnparsableSongByPath
+}));
+
+vi.mock('../../../../src/main/main', () => ({
+  dataUpdateEvent: mockDataUpdateEvent
 }));
 
 vi.mock('@main/db/schema', () => ({
@@ -81,6 +96,8 @@ describe('reconcileLibraryFolders', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetUnparsableSongs.mockResolvedValue([]);
+    mockRemoveUnparsableSongByPath.mockResolvedValue(false);
     mockUpsertFoldersBatch.mockImplementation(
       async (folders: Array<{ path: string; isRoot?: boolean }>) =>
         folders.map((f, idx) => ({
@@ -151,5 +168,39 @@ describe('reconcileLibraryFolders', () => {
     await reconcileLibraryFolders();
 
     expect(mockRemoveMusicFolder).toHaveBeenCalledWith(missingRoot);
+  });
+
+  test('skips unchanged unparsable songs on startup unless forceRetryUnparsable is true', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'nora-reconcile-unparsable-'));
+    tempDirs.push(root);
+
+    const brokenSong = path.join(root, 'broken.mp3');
+    await fs.writeFile(brokenSong, 'corrupt');
+    const brokenStat = await fs.stat(brokenSong);
+
+    mockGetRootFolders.mockResolvedValue([
+      { id: 1, path: root, name: path.basename(root), isRoot: true }
+    ]);
+    mockGetAllFolders.mockResolvedValue([
+      { id: 1, path: root, name: path.basename(root), isRoot: true }
+    ]);
+    mockDbFrom.mockResolvedValue([]);
+    mockGetUnparsableSongs.mockResolvedValue([
+      {
+        id: 1,
+        path: brokenSong,
+        errorMessage: 'MPEG audio header not found',
+        fileModifiedAt: brokenStat.mtime,
+        isDismissed: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+    ]);
+
+    await reconcileLibraryFolders();
+    expect(mockTryToParseSong).not.toHaveBeenCalled();
+
+    await reconcileLibraryFolders({ forceRetryUnparsable: true });
+    expect(mockTryToParseSong).toHaveBeenCalledWith(brokenSong, 1, false, false, true, undefined);
   });
 });

@@ -206,7 +206,7 @@ export default function App() {
     changePromptMenuData
   });
 
-  // Initialize app lifecycle (startup, localStorage sync, queue initialization, event listeners)
+  // Initialize app lifecycle (startup, playback/queue initialization, event listeners)
   // Must be called after all dependencies are defined
   // This hook now manages all player event listeners, IPC controls, and lifecycle events
   useAppLifecycle({

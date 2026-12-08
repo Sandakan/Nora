@@ -1,5 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { memo } from 'react';
 
 import { version } from '../../../../../package.json';
@@ -18,7 +18,7 @@ import WindowControlsContainer from './WindowControlsContainer';
 const appReleasePhase = getVersionInfoFromString(version)?.releasePhase || 'stable';
 
 const TitleBar = memo(() => {
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
   const location = useLocation();
 
   const isFullScreenPlayer = location.href.includes('/fullscreen-player');

@@ -294,6 +294,59 @@ export const getPersonalizedRecommendations = async (
       candidateGenresBySong.get(cg.songId)!.add(cg.genreId);
     }
 
+    // ListenBrainz tag & similarity data (optional; gracefully empty when offline/unconnected)
+    const [userLbTagRows, candLbTagRows, lbSimilarityRows] = await Promise.all([
+      userRelevantSongIds.length > 0 && db.query.songsListenBrainzTags
+        ? db.query.songsListenBrainzTags
+            .findMany({
+              where: { songId: { in: userRelevantSongIds } },
+              columns: { tagId: true, weight: true }
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      candidateSongIds.length > 0 && db.query.songsListenBrainzTags
+        ? db.query.songsListenBrainzTags
+            .findMany({
+              where: { songId: { in: candidateSongIds } },
+              columns: { songId: true, tagId: true, weight: true }
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      userRelevantSongIds.length > 0 && candidateSongIds.length > 0 && db.query.songSimilarities
+        ? db.query.songSimilarities
+            .findMany({
+              where: {
+                songId: { in: userRelevantSongIds },
+                similarSongId: { in: candidateSongIds }
+              },
+              columns: { similarSongId: true, matchScore: true }
+            })
+            .catch(() => [])
+        : Promise.resolve([])
+    ]);
+
+    const userLbTagWeightMap = new Map<number, number>();
+    let totalUserLbTagWeight = 0;
+    for (const row of userLbTagRows) {
+      const w = row.weight ?? 1;
+      userLbTagWeightMap.set(row.tagId, (userLbTagWeightMap.get(row.tagId) ?? 0) + w);
+      totalUserLbTagWeight += w;
+    }
+
+    const candLbTagsBySong = new Map<number, Set<number>>();
+    for (const row of candLbTagRows) {
+      if (!candLbTagsBySong.has(row.songId)) candLbTagsBySong.set(row.songId, new Set());
+      candLbTagsBySong.get(row.songId)!.add(row.tagId);
+    }
+
+    const lbSimilarityBySong = new Map<number, number>();
+    for (const row of lbSimilarityRows) {
+      const existing = lbSimilarityBySong.get(row.similarSongId) ?? 0;
+      if (row.matchScore > existing) {
+        lbSimilarityBySong.set(row.similarSongId, Math.min(1, Math.max(0, row.matchScore)));
+      }
+    }
+
     // Play counts / play dates for novelty
     const candidatePlays = await db.query.playEvents.findMany({
       where: { songId: { in: candidateSongIds } },
@@ -352,9 +405,28 @@ export const getPersonalizedRecommendations = async (
         else noveltyScore = 0.95;
       }
 
+      // ListenBrainz tag overlap & collaborative similarity boost (0.0 to 1.0)
+      let lbTagScore = 0;
+      const candLbTags = candLbTagsBySong.get(cand.songId);
+      if (candLbTags && totalUserLbTagWeight > 0) {
+        let matchedWeight = 0;
+        for (const tagId of candLbTags) {
+          matchedWeight += userLbTagWeightMap.get(tagId) ?? 0;
+        }
+        lbTagScore = Math.min(1.0, (matchedWeight / totalUserLbTagWeight) * 2);
+      }
+      const lbSimScore = lbSimilarityBySong.get(cand.songId) ?? 0;
+      const hasLbSignal = lbTagScore > 0 || lbSimScore > 0;
+
       // Final Composite Score:
-      // Acoustic (0.55) + Local Genre Overlap (0.25) + Novelty (0.20)
-      const totalScore = 0.55 * acousticScore + 0.25 * genreScore + 0.2 * noveltyScore;
+      // Local-only: Acoustic (0.55) + Local Genre Overlap (0.25) + Novelty (0.20)
+      // With ListenBrainz enrichment: Acoustic (0.45) + Genre/LB Tags (0.25) + LB Similarity (0.15) + Novelty (0.15)
+      const combinedTagScore = hasLbSignal
+        ? Math.max(genreScore, 0.5 * genreScore + 0.5 * lbTagScore)
+        : genreScore;
+      const totalScore = hasLbSignal
+        ? 0.45 * acousticScore + 0.25 * combinedTagScore + 0.15 * lbSimScore + 0.15 * noveltyScore
+        : 0.55 * acousticScore + 0.25 * genreScore + 0.2 * noveltyScore;
 
       // Determine human-readable reason & matchType
       let reason = 'Matches your acoustic taste';
@@ -488,7 +560,7 @@ export const getSimilarSongsForTrack = async (
     const candidates = allFeatures.filter((f) => f.songId !== songId);
     const candidateIds = candidates.map((c) => c.songId);
 
-    const [candGenreRows, candArtistRows] =
+    const [candGenreRows, candArtistRows, lbSimRows] =
       candidateIds.length > 0
         ? await Promise.all([
             db.query.genresSongs.findMany({
@@ -498,9 +570,22 @@ export const getSimilarSongsForTrack = async (
             db.query.artistsSongs.findMany({
               where: { songId: { in: candidateIds } },
               columns: { songId: true, artistId: true }
-            })
+            }),
+            db.query.songSimilarities
+              ? db.query.songSimilarities
+                  .findMany({
+                    where: { songId, similarSongId: { in: candidateIds } },
+                    columns: { similarSongId: true, matchScore: true }
+                  })
+                  .catch(() => [])
+              : Promise.resolve([])
           ])
-        : [[], []];
+        : [[], [], []];
+
+    const lbSimBySongId = new Map<number, number>();
+    for (const row of lbSimRows) {
+      lbSimBySongId.set(row.similarSongId, Math.min(1, Math.max(0, row.matchScore)));
+    }
 
     const candGenresBySong = new Map<number, Set<number>>();
     for (const row of candGenreRows) {
@@ -558,7 +643,11 @@ export const getSimilarSongsForTrack = async (
           ? Math.min(1.0, 0.7 * genreOverlap + 0.3 * artistOverlap)
           : artistOverlap * 0.5;
 
-      const hybridScore = 0.75 * acousticScore + 0.25 * metadataOverlapScore;
+      const lbSim = lbSimBySongId.get(cand.songId) ?? 0;
+      const hybridScore =
+        lbSim > 0
+          ? 0.55 * acousticScore + 0.2 * metadataOverlapScore + 0.25 * lbSim
+          : 0.75 * acousticScore + 0.25 * metadataOverlapScore;
 
       let reason = 'Acoustically similar';
       let matchType: RecommendationMatchType = 'acoustic';

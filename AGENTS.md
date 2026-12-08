@@ -8,3 +8,9 @@
   - Release build: `npm run build:engine` (produces `audio-engine/dist/audio-engine.<platform>.node`)
   - Debug build: `npm run build:engine:debug`
   - Unit/integration tests: `cd audio-engine && cargo test`
+
+## Drizzle Migration File Discipline
+
+- **Descriptive Migration Names**: Always pass `--name=<descriptive_snake_case>` when running `drizzle-kit generate` (e.g., `npx drizzle-kit generate --name=add_unparsable_songs_table`). Never leave Drizzle's default random two-word names (such as `little_klaw`) in `resources/drizzle/`.
+- **Naming Convention**: Use clear action-oriented `snake_case` names matching existing migrations (e.g., `add_<table>`, `add_<column>_to_<table>`, `remove_<feature>`).
+- **Never Edit Applied Migrations**: Do not modify or delete previously released migration folders under `resources/drizzle/`; always generate a new forward migration for schema changes.

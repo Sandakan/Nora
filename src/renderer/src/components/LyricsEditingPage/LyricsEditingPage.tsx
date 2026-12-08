@@ -6,10 +6,11 @@ import LyricsEditingPageDurationCounter from '@renderer/components/LyricsEditing
 import MainContainer from '@renderer/components/MainContainer';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import { getPlayer } from '@renderer/hooks/useAudioPlayer';
+import { useLyricsEditorSettings, useUiPreferences } from '@renderer/hooks/useSettings';
 import { routeStateStore } from '@renderer/store/routeStateStore';
 import { store } from '@renderer/store/store';
 import { getRouteApi } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import {
   lazy,
   useCallback,
@@ -52,10 +53,12 @@ const PageFocusPrompt = lazy(
  * @returns The React element representing the lyrics editing route/page.
  */
 export default function LyricsEditingPage() {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const offset = useStore(store, (state) => state.localStorage.lyricsEditorSettings.offset || 0);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-  const playback = useStore(store, (state) => state.localStorage.playback);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const {
+    lyricsEditorSettings: { offset = 0 }
+  } = useLyricsEditorSettings();
+  const { preferences } = useUiPreferences();
+  const playbackRate = useSelector(store, (state) => state.player.playbackRate);
 
   const { changePromptMenuData, playSong, updateContextMenuData } = useContext(AppUpdateContext);
   const { t } = useTranslation();
@@ -64,7 +67,7 @@ export default function LyricsEditingPage() {
   });
   const { songTitle, isEditingEnhancedSyncedLyrics } = routeApi.useSearch();
 
-  const lyrics = useStore(routeStateStore, (state) => {
+  const lyrics = useSelector(routeStateStore, (state) => {
     const data = state['lyrics-editor'];
 
     if (data?.songId === songId) return data.lyrics || [];
@@ -335,7 +338,7 @@ export default function LyricsEditingPage() {
           {t('lyricsEditingPage.lyricsEditor')}{' '}
           <div className="other-stats-container text-font-color-black dark:text-font-color-white truncate text-xs">
             <span>
-              {t('lyricsEditingPage.playbackSpeed')} : {playback.playbackRate}x
+              {t('lyricsEditingPage.playbackSpeed')} : {playbackRate}x
             </span>
             <span className="mx-2">&bull;</span>
             <LyricsEditingPageDurationCounter offset={offset} />

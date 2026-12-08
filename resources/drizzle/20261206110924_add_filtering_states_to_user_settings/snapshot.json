@@ -1,0 +1,55 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "128ccc9b-084f-40fe-898e-499f8228198f",
+  "prevIds": ["b9fe1b05-2cd3-4e18-a847-cc6edd465650"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "user_settings", "filtering_states"],
+      "writes": [
+        "s|col|public.user_settings.filtering_states",
+        "n|col|public.user_settings.filtering_states",
+        "e|col|public.user_settings.filtering_states"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "user_settings", "sorting_states"],
+      "writes": ["s|colprop|public.user_settings.sorting_states.default"],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public",
+        "n|col|public.user_settings.sorting_states"
+      ],
+      "sqlHash": "cff5c234005d1748"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "filtering_states",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{\"songsPage\":\"notSelected\",\"artistsPage\":\"notSelected\",\"playlistDetailPage\":\"notSelected\",\"genreDetailPage\":\"notSelected\",\"folderDetailPage\":\"notSelected\"}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"sorting_states\"]",
+      "set": {
+        "default": "'{\"albumsPage\":\"aToZ\",\"artistsPage\":\"aToZ\",\"genresPage\":\"aToZ\",\"playlistsPage\":\"aToZ\",\"songsPage\":\"aToZ\",\"musicFoldersPage\":\"aToZ\",\"playlistDetailPage\":\"addedOrder\",\"albumDetailPage\":\"trackNoDescending\",\"genreDetailPage\":\"aToZ\",\"artistDetailPage\":\"aToZ\",\"folderDetailPage\":\"aToZ\"}'"
+      }
+    }
+  ]
+}
