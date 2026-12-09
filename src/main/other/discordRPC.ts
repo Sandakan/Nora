@@ -1,14 +1,18 @@
 import { getUserSettings } from '@main/db/queries/settings';
 
 import logger from '../logger';
-import { Initialize, setDiscordRPC } from './discord';
+import { Initialize, clearDiscordRPC, setDiscordRPC } from './discord';
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let latestData: DiscordActivity | null = null;
+let activityGeneration = 0;
 
 export const setDiscordRpcActivity = async (data: DiscordActivity) => {
+  const generation = activityGeneration;
   try {
     const userSettings = await getUserSettings();
+    if (generation !== activityGeneration) return;
+
     const { enableDiscordRPC } = userSettings ?? {};
 
     if (!enableDiscordRPC)
@@ -39,17 +43,34 @@ export const setDiscordRpcActivity = async (data: DiscordActivity) => {
   }
 };
 
-export const clearDiscordRpcActivity = async () => {
+export const clearDiscordRpcActivity = async (clearCompletely = false) => {
+  activityGeneration += 1;
+  const generation = activityGeneration;
+
   if (debounceTimer) {
     clearTimeout(debounceTimer);
     debounceTimer = null;
   }
 
-  // Flush any pending data from the queue before clearing
-  if (latestData) {
-    setDiscordRPC(latestData);
+  latestData = null;
+
+  if (clearCompletely) {
+    clearDiscordRPC();
+    return;
   }
 
-  latestData = null;
-  setDiscordRPC(null);
+  try {
+    const userSettings = await getUserSettings();
+    if (generation !== activityGeneration) return;
+
+    if (!userSettings?.enableDiscordRPC) {
+      clearDiscordRPC();
+      return;
+    }
+
+    setDiscordRPC(null);
+  } catch (error) {
+    logger.error('Failed to clear discord rich presence activity.', { error });
+    clearDiscordRPC();
+  }
 };

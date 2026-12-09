@@ -645,7 +645,7 @@ function handleBeforeQuit(event: Electron.Event) {
   void (async () => {
     try {
       try {
-        await clearDiscordRpcActivity();
+        await clearDiscordRpcActivity(true);
       } catch (error) {
         logger.error('Optional cleanup functions failed when quiting the app.', { error });
       }

@@ -1,6 +1,6 @@
 import updateSongListeningData from '../core/updateSongListeningData';
 import logger from '../logger';
-import { setDiscordRpcActivity } from '../other/discordRPC';
+import { clearDiscordRpcActivity, setDiscordRpcActivity } from '../other/discordRPC';
 import {
   NOW_PLAYING_DEBOUNCE_MS,
   SCROBBLE_MAX_THRESHOLD_SECS,
@@ -133,6 +133,10 @@ export class ListeningSessionManager {
       session.scrobbleTimer = undefined;
     }
 
+    Promise.resolve(clearDiscordRpcActivity()).catch((error) => {
+      logger.debug('Failed to clear Discord RPC activity.', { error });
+    });
+
     this.commitElapsedTimeFor(session);
     this.evaluateThresholds(session);
 
@@ -251,6 +255,9 @@ export class ListeningSessionManager {
       128
     );
 
+    const albumName = songData.album?.name;
+    const albumInfo = albumName && songData.year ? `${albumName} (${songData.year})` : albumName;
+
     const firstArtistWithArtwork = songData.artists?.find(
       (artist) => artist.onlineArtworkPaths?.picture_small
     );
@@ -261,12 +268,12 @@ export class ListeningSessionManager {
 
     const activity: DiscordActivity = {
       details: title,
-      state: artists,
-      assets: {
-        large_image: artworkLink ?? 'nora_logo',
-        small_image: artworkLink ?? 'song_artwork',
-        small_text: firstArtistWithArtwork ? firstArtistWithArtwork.name : 'Playing a song'
-      },
+      state: truncateText(albumInfo ? `${artists} • ${albumInfo}` : artists, 128),
+      statusDisplayType: 1,
+      largeImageKey: artworkLink ?? 'nora_logo',
+      largeImageText: albumInfo ? truncateText(albumInfo, 128) : undefined,
+      smallImageKey: artworkLink ?? 'song_artwork',
+      smallImageText: firstArtistWithArtwork ? firstArtistWithArtwork.name : 'Playing a song',
       buttons: [
         {
           label: 'Nora on GitHub',
@@ -277,10 +284,8 @@ export class ListeningSessionManager {
 
     if (!isPaused && Number.isFinite(positionSecs) && session.duration > 0) {
       const now = Date.now();
-      activity.timestamps = {
-        start: now - positionSecs * 1000,
-        end: now + Math.max(0, session.duration - positionSecs) * 1000
-      };
+      activity.startTimestamp = now - positionSecs * 1000;
+      activity.endTimestamp = now + Math.max(0, session.duration - positionSecs) * 1000;
     }
 
     Promise.resolve(setDiscordRpcActivity(activity)).catch((error) => {

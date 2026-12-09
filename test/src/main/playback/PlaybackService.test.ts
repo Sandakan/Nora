@@ -125,6 +125,7 @@ vi.mock('../../../../src/main/core/updateSongListeningData', () => ({
 }));
 
 vi.mock('../../../../src/main/other/discordRPC', () => ({
+  clearDiscordRpcActivity: vi.fn(),
   setDiscordRpcActivity: vi.fn()
 }));
 

@@ -115,6 +115,7 @@ const sendAudioData = async (songId: number, recordHistory = true): Promise<Audi
         songId: song.id,
         isAFavorite,
         album,
+        year: song.year ?? albumObj?.year ?? undefined,
         paletteData: parsePaletteFromArtworks(artworks),
         isKnownSource: true, // this is always true here because the song is from the library
         isBlacklisted

@@ -101,6 +101,7 @@ import {
   updateHideWindowOnClose,
   updateTraySingleClickBehavior
 } from './main';
+import { clearDiscordRpcActivity } from './other/discordRPC';
 import { generatePalettes } from './other/generatePalette';
 import {
   connectListenBrainz,
@@ -253,6 +254,9 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/saveUserSettings', (_, settings: UserSettingsUpdate) => {
       if (typeof settings.hideWindowOnClose === 'boolean') {
         updateHideWindowOnClose(settings.hideWindowOnClose);
+      }
+      if (settings.enableDiscordRPC === false) {
+        void clearDiscordRpcActivity(true);
       }
       return saveUserSettings(settings);
     });

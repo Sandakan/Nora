@@ -198,25 +198,26 @@ declare global {
     paletteId: string;
   }
 
+  // Mirrors SetActivity from @xhayper/discord-rpc; timestamps are in milliseconds.
   interface DiscordActivity {
     details?: string;
+    detailsUrl?: string;
     state?: string;
-    timestamps?: {
-      start?: number;
-      end?: number;
-    };
-    assets?: {
-      large_image?: string;
-      large_text?: string;
-      small_image?: string;
-      small_text?: string;
-    };
+    stateUrl?: string;
+    startTimestamp?: number;
+    endTimestamp?: number;
+    largeImageKey?: string;
+    largeImageText?: string;
+    largeImageUrl?: string;
+    smallImageKey?: string;
+    smallImageText?: string;
+    smallImageUrl?: string;
     buttons?: Array<{
       label: string;
       url: string;
     }>;
-    instance?: boolean;
-    type?: number;
+    // 0 = app name, 1 = state (artist), 2 = details (title)
+    statusDisplayType?: 0 | 1 | 2;
   }
 
   interface NodeVibrantPalette {
@@ -251,6 +252,7 @@ declare global {
     path: string;
     isAFavorite: boolean;
     album?: { albumId: number; name: string };
+    year?: number;
     paletteData?: PaletteData;
     isKnownSource: boolean;
     isBlacklisted: boolean;

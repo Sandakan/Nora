@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import updateSongListeningData from '../../../../src/main/core/updateSongListeningData';
-import { setDiscordRpcActivity } from '../../../../src/main/other/discordRPC';
+import {
+  clearDiscordRpcActivity,
+  setDiscordRpcActivity
+} from '../../../../src/main/other/discordRPC';
 import { sendNowPlayingToListenBrainz } from '../../../../src/main/other/listenBrainz/sendNowPlaying';
 import { submitListen } from '../../../../src/main/other/listenBrainz/submitListen';
 import { ListeningSessionManager } from '../../../../src/main/playback/ListeningSessionManager';
@@ -10,6 +13,7 @@ vi.mock('../../../../src/main/core/updateSongListeningData', () => ({
   default: vi.fn().mockResolvedValue(undefined)
 }));
 vi.mock('../../../../src/main/other/discordRPC', () => ({
+  clearDiscordRpcActivity: vi.fn(),
   setDiscordRpcActivity: vi.fn()
 }));
 vi.mock('../../../../src/main/other/listenBrainz/sendNowPlaying', () => ({
@@ -83,6 +87,36 @@ describe('ListeningSessionManager', () => {
 
     manager.stopCurrentSession(false);
     expect(updateSongListeningData).toHaveBeenCalledWith(42, 'SKIP', 1);
+    expect(clearDiscordRpcActivity).toHaveBeenCalled();
+  });
+
+  it('sends album, year and artist status to Discord', () => {
+    const manager = new ListeningSessionManager();
+    manager.startSession(
+      makeSong({ album: { albumId: 7, name: 'Test Album' }, year: 1987, duration: 100 }),
+      { isPlaying: true }
+    );
+
+    expect(setDiscordRpcActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: 'Test Track',
+        state: 'Test Artist • Test Album (1987)',
+        largeImageText: 'Test Album (1987)',
+        statusDisplayType: 1,
+        startTimestamp: expect.any(Number),
+        endTimestamp: expect.any(Number)
+      })
+    );
+  });
+
+  it('omits album info and timestamps when unavailable or paused', () => {
+    const manager = new ListeningSessionManager();
+    manager.startSession(makeSong(), { isPlaying: false });
+
+    const activity = vi.mocked(setDiscordRpcActivity).mock.calls[0][0];
+    expect(activity.state).toBe('Test Artist');
+    expect(activity.largeImageText).toBeUndefined();
+    expect(activity.startTimestamp).toBeUndefined();
   });
 
   it('dispatches ListenBrainz Now Playing after 2.5s and submits listen at 50% (or 4m max)', () => {

@@ -585,7 +585,7 @@ export const getPlayableSongById = async (songId: number, trx: DB | DBTransactio
       albums: {
         with: {
           album: {
-            columns: { id: true, title: true }
+            columns: { id: true, title: true, year: true }
           }
         }
       },
