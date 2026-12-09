@@ -71,13 +71,6 @@
     "iconClassName",
     "titleClassName"
   ],
-  "json.schemas": [
-    {
-      "fileMatch": ["../release-notes.json"],
-      "url": "../release-notes-schema.json"
-    }
-  ],
-  "typescript.tsdk": "node_modules\\typescript\\lib",
   "files.readonlyInclude": {
     "**/routeTree.gen.ts": true
   },

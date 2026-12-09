@@ -330,7 +330,7 @@ const createWindow = async () => {
   mainWindow.once('ready-to-show', () => {
     logMemoryCheckpoint('ready-to-show');
     if (app.hasSingleInstanceLock()) {
-``      scheduleStartupLibraryTasks(abortController.signal);
+      scheduleStartupLibraryTasks(abortController.signal);
     }
   });
   mainWindow.webContents.setWindowOpenHandler((data: { url: string }) => {
