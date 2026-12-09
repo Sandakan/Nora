@@ -330,15 +330,7 @@ const createWindow = async () => {
   mainWindow.once('ready-to-show', () => {
     logMemoryCheckpoint('ready-to-show');
     if (app.hasSingleInstanceLock()) {
-      logger.info('Started checking for new songs during the application start.');
-      void reconcileLibraryFolders()
-        .then(() => startWatchingAllRoots())
-        .catch((error) => {
-          logger.error('Failed to reconcile or watch library folders on startup.', { error });
-        });
-      startBackgroundFeatureIndexer().catch((error) => {
-        logger.error('Failed to start background feature indexer.', { error });
-      });
+``      scheduleStartupLibraryTasks(abortController.signal);
     }
   });
   mainWindow.webContents.setWindowOpenHandler((data: { url: string }) => {
@@ -521,10 +513,6 @@ app
     mainWindow.webContents.addListener('zoom-changed', (_, dir) =>
       logger.debug(`Renderer zoomed ${dir}. ${mainWindow.webContents.getZoomLevel()}`)
     );
-    // oxlint-disable-next-line promise/no-nesting
-    mainWindow.webContents
-      .setVisualZoomLevelLimits(1, 1)
-      .catch((error) => logger.error('Failed to set visual zoom limits.', { error }));
     mainWindow.on('focus', restoreWindowZoomOnFocus);
     mainWindow.webContents.on('zoom-changed', () => {
       void handleZoomFactorChanged();
@@ -596,6 +584,44 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
+const STARTUP_BACKGROUND_TASKS_DELAY_MS = 2000;
+
+/**
+ * Defers heavy startup library reconciliation, file watching, and audio feature indexing so the
+ * initial window paint and renderer IPC hydration complete without PGlite/CPU contention.
+ */
+function scheduleStartupLibraryTasks(signal: AbortSignal): void {
+  if (signal.aborted) return;
+
+  const timer = setTimeout(() => {
+    signal.removeEventListener('abort', onAbort);
+    if (signal.aborted) return;
+
+    logger.info('Started checking for new songs during the application start.');
+    void reconcileLibraryFolders(signal)
+      .then(() => {
+        if (signal.aborted) return undefined;
+        return startWatchingAllRoots();
+      })
+      .catch((error) => {
+        logger.error('Failed to reconcile or watch library folders on startup.', { error });
+      })
+      .finally(() => {
+        if (signal.aborted) return;
+        startBackgroundFeatureIndexer().catch((error) => {
+          logger.error('Failed to start background feature indexer.', { error });
+        });
+      });
+  }, STARTUP_BACKGROUND_TASKS_DELAY_MS);
+
+  const onAbort = () => {
+    clearTimeout(timer);
+  };
+
+  timer.unref();
+  signal.addEventListener('abort', onAbort, { once: true });
+}
+
 // / / / / / / / / / / / / / / / / / / / / / / / / / / / /
 async function manageWindowFinishLoad() {
   const { mainWindowHeight, mainWindowWidth, mainWindowX, mainWindowY } = await getUserSettings();
@@ -617,6 +643,10 @@ async function manageWindowFinishLoad() {
   }
 
   applyWindowZoomFactor(currentWindowZoomFactor, 'window-finish-load');
+  // oxlint-disable-next-line promise/no-nesting
+  mainWindow.webContents
+    .setVisualZoomLevelLimits(1, 1)
+    .catch((error) => logger.error('Failed to set visual zoom limits.', { error }));
 
   mainWindow.show();
   manageWindowPositionInMonitor();

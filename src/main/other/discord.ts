@@ -17,6 +17,44 @@ const defaultActivity: SetActivity = {
 let discord: Client | null = null;
 
 let lastActivity: SetActivity | undefined;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let isLoggingIn = false;
+
+const DISCONNECTED_ERROR_NAMES = new Set(['NOT_CONNECTED', 'CONNECTION_ENDED']);
+
+function isDiscordDisconnectedError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    typeof error.name === 'string' &&
+    DISCONNECTED_ERROR_NAMES.has(error.name)
+  );
+}
+
+function logRpcFailure(message: string, error: unknown): void {
+  if (isDiscordDisconnectedError(error)) {
+    logger.debug(`${message} (Discord not connected)`, { error });
+    return;
+  }
+  logger.error(message, { error });
+}
+
+function clearReconnectTimer(): void {
+  if (!reconnectTimer) return;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+}
+
+function scheduleReconnect(delayMs: number): void {
+  if (!discord || discord.isConnected || isLoggingIn || reconnectTimer) return;
+
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    loginRPC();
+  }, delayMs);
+  reconnectTimer.unref();
+}
 
 /**
  * Initializes the Discord RPC client and begins the login/reconnect lifecycle.
@@ -33,6 +71,7 @@ function Initialize() {
 
   discord = new Client({ clientId: DISCORD_CLIENT_ID, transport: { type: 'ipc' } });
   discord.on('ready', async () => {
+    clearReconnectTimer();
     try {
       const userSettings = await getUserSettings();
       if (!userSettings?.enableDiscordRPC) {
@@ -40,22 +79,33 @@ function Initialize() {
         return;
       }
 
-      await discord?.user?.setActivity(lastActivity ?? defaultActivity);
+      if (!discord?.isConnected || !discord?.user) return;
+      await discord.user.setActivity(lastActivity ?? defaultActivity);
     } catch (error) {
-      logger.error('Failed to set initial activity on ready', { error });
+      logRpcFailure('Failed to set initial activity on ready', error);
     }
   });
   discord.on('disconnected', () => {
-    setTimeout(() => loginRPC(), 1000).unref();
+    scheduleReconnect(1000);
   });
   loginRPC();
 }
 
 /** Attempts to log the IPC Discord RPC client in and schedules a retry if login fails. */
-function loginRPC() {
-  discord?.login().catch(() => {
-    setTimeout(() => loginRPC(), 5000).unref();
-  });
+async function loginRPC() {
+  if (!discord || discord.isConnected || isLoggingIn) return;
+
+  clearReconnectTimer();
+  isLoggingIn = true;
+
+  try {
+    await discord.login();
+  } catch {
+    isLoggingIn = false;
+    scheduleReconnect(5000);
+  } finally {
+    isLoggingIn = false;
+  }
 }
 
 /**
@@ -75,11 +125,11 @@ function setDiscordRPC(data: DiscordActivity | null) {
 
   lastActivity = activity;
 
-  if (!discord?.user) return;
+  if (!discord?.isConnected || !discord?.user) return;
 
   logger.debug(JSON.stringify(activity));
   discord.user.setActivity(activity).catch((error: unknown) => {
-    logger.error('Failed to set Discord activity', { error });
+    logRpcFailure('Failed to set Discord activity', error);
   });
 }
 
@@ -87,10 +137,10 @@ function setDiscordRPC(data: DiscordActivity | null) {
 function clearDiscordRPC() {
   lastActivity = undefined;
 
-  if (!discord?.user) return;
+  if (!discord?.isConnected || !discord?.user) return;
 
   discord.user.clearActivity().catch((error: unknown) => {
-    logger.error('Failed to clear Discord activity', { error });
+    logRpcFailure('Failed to clear Discord activity', error);
   });
 }
 
