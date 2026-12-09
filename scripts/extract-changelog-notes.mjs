@@ -75,7 +75,7 @@ const RELEASE_NOTICES = [
 export function parseReleaseFlags(markdown) {
   const flags = new Set();
   const cleanedMarkdown = markdown.replace(
-    /<!--\s*release-flags:\s*([^>]+?)\s*-->/gi,
+    /<!--\s*release-flags:([^>]+)-->/gi,
     (_match, flagList) => {
       for (const rawFlag of flagList.split(/[,\s]+/)) {
         const normalized = rawFlag.trim().toLowerCase();

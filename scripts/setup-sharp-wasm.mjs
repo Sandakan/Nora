@@ -45,6 +45,25 @@ function removeNativeLinuxSharpPackages() {
   }
 }
 
+/** Resolves the absolute path to `npm-cli.js` without relying on `PATH` lookups. */
+function resolveNpmCliPath() {
+  if (process.env.npm_execpath && fs.existsSync(process.env.npm_execpath)) {
+    return process.env.npm_execpath;
+  }
+
+  const nodeDir = path.dirname(process.execPath);
+  const candidates = [
+    path.resolve(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.resolve(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js')
+  ];
+
+  const found = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!found) {
+    throw new Error('Could not locate npm-cli.js relative to Node executable.');
+  }
+  return found;
+}
+
 /** Installs `@img/sharp-wasm32` without modifying `package.json` or `package-lock.json`. */
 function ensureSharpWasmInstalled(version) {
   const wasmPkgJson = path.join(IMG_DIR, 'sharp-wasm32', 'package.json');
@@ -54,14 +73,14 @@ function ensureSharpWasmInstalled(version) {
   }
 
   const spec = `${WASM_PKG_NAME}@${version}`;
+  const npmCliPath = resolveNpmCliPath();
   console.log(`Installing ${spec} for Linux WASM build...`);
   const result = spawnSync(
-    'npm',
-    ['install', '--no-save', '--no-package-lock', '--ignore-scripts', spec],
+    process.execPath,
+    [npmCliPath, 'install', '--no-save', '--no-package-lock', '--ignore-scripts', spec],
     {
       cwd: ROOT_DIR,
-      stdio: 'inherit',
-      shell: process.platform === 'win32'
+      stdio: 'inherit'
     }
   );
 

@@ -187,7 +187,7 @@ const AudioPlaybackSettings = () => {
             onChange={(e) => {
               const val = e.currentTarget.value;
               setSeekbarScrollInterval(val);
-              setPreference('seekbarScrollInterval', parseFloat(val));
+              setPreference('seekbarScrollInterval', Number.parseFloat(val));
             }}
           />
         </li>

@@ -39,7 +39,11 @@ export function normalizeServerUrl(url?: string | null): string {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return DEFAULT_LISTENBRAINZ_SERVER_URL;
     }
-    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+    let pathname = parsed.pathname;
+    while (pathname.endsWith('/')) {
+      pathname = pathname.slice(0, -1);
+    }
+    return parsed.origin + pathname;
   } catch {
     return DEFAULT_LISTENBRAINZ_SERVER_URL;
   }
