@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated npm and Rust Cargo dependencies to latest compatible versions (including Electron 45.6.2, Vite 8.4.2, TanStack Router/Query, PGlite 0.6.3, and Material Symbols 0.50.0).
+
 ## [4.0.0-alpha.10] - 2026-12-07
 
 <!-- release-flags: prerelease, incomplete-major, linux-untested -->
