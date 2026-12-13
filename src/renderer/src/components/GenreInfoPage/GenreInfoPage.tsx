@@ -10,6 +10,7 @@ import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/
 import { genreQuery } from '@renderer/queries/genres';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -74,9 +75,7 @@ export function GenreInfoPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = genreSongs
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = genreSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'genre', false, genreData?.genreId, false);
       playSong(currSongId, true);
     },
@@ -103,7 +102,7 @@ export function GenreInfoPage() {
             iconName: 'play_arrow',
             clickHandler: () =>
               createQueue(
-                genreSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                genreSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'genre',
                 false,
                 genreData?.genreId,
@@ -115,7 +114,7 @@ export function GenreInfoPage() {
             iconName: 'shuffle',
             clickHandler: () =>
               createQueue(
-                genreSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                genreSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'genre',
                 true,
                 genreData?.genreId,

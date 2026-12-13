@@ -1,4 +1,5 @@
 import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { useSongReactionButton } from '@renderer/hooks/useSongReactionButton';
 import { store } from '@renderer/store/store';
 import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useState } from 'react';
@@ -20,7 +21,7 @@ type MiniPlayerProps = {
 
 export default function MiniPlayer(props: MiniPlayerProps) {
   const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
-  const isAFavorite = useSelector(store, (state) => state.currentSongData.isAFavorite);
+  const reaction = useSelector(store, (state) => state.currentSongData.reaction);
   const currentSongData = useSelector(store, (state) => state.currentSongData);
   const isMuted = useSelector(store, (state) => state.player.volume.isMuted);
   const { preferences } = useUiPreferences();
@@ -30,13 +31,38 @@ export default function MiniPlayer(props: MiniPlayerProps) {
     updatePlayerType,
     handleSkipBackwardClick,
     handleSkipForwardClick,
-    toggleIsFavorite,
+    setCurrentSongReaction,
     toggleMutedState
   } = useContext(AppUpdateContext);
 
   const { className } = props;
 
   const { t } = useTranslation();
+
+  const {
+    displayedReaction,
+    handleClick: handleReactionClick,
+    handleDoubleClick: handleReactionDoubleClick,
+    handleContextMenu: handleReactionContextMenu,
+    handleMouseEnter: handleReactionMouseEnter,
+    handleMouseLeave: handleReactionMouseLeave
+  } = useSongReactionButton({
+    songId: currentSongData.songId,
+    reaction,
+    disabled: !currentSongData.isKnownSource,
+    onCommitReaction: (nextReaction) => setCurrentSongReaction(nextReaction)
+  });
+
+  const isAFavorite = displayedReaction === 'liked';
+  const isDisliked = displayedReaction === 'disliked';
+
+  const reactionTooltipLabel = !currentSongData.isKnownSource
+    ? t('player.likeDislikeDisabled')
+    : isDisliked
+      ? t('player.likeDislikeDisliked')
+      : isAFavorite
+        ? t('player.likeDislikeLiked')
+        : t('player.likeDislike');
 
   const [isNextSongPopupVisible, setIsNextSongPopupVisible] = useState(false);
 
@@ -97,22 +123,30 @@ export default function MiniPlayer(props: MiniPlayerProps) {
           }`}
         >
           <Button
-            className={`favorite-btn text-font-color-white after:bg-font-color-highlight dark:text-font-color-white dark:after:bg-dark-font-color-highlight !bg-transparent! dark:!bg-transparent! m-0! h-fit -translate-x-4 cursor-pointer rounded-none! border-0! p-0! outline-offset-1 transition-transform after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity focus-visible:outline! ${
-              isAFavorite && 'after:opacity-100'
+            className={`favorite-btn text-font-color-white dark:text-font-color-white !bg-transparent! dark:!bg-transparent! m-0! h-fit -translate-x-4 cursor-pointer rounded-none! border-0! p-0! outline-offset-1 transition-transform after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity focus-visible:outline! ${
+              isDisliked
+                ? 'after:bg-font-color-crimson dark:after:bg-font-color-crimson after:opacity-100'
+                : isAFavorite
+                  ? 'after:bg-font-color-highlight dark:after:bg-dark-font-color-highlight after:opacity-100'
+                  : 'after:bg-font-color-highlight dark:after:bg-dark-font-color-highlight'
             }`}
             iconClassName={`text-xl! ${
-              isAFavorite
-                ? 'meterial-icons-round text-dark-background-color-3!'
-                : 'material-icons-round-outlined'
+              isAFavorite || isDisliked ? 'material-icons-round' : 'material-icons-round-outlined'
+            } ${
+              isDisliked
+                ? 'text-font-color-crimson!'
+                : isAFavorite
+                  ? 'text-dark-background-color-3!'
+                  : ''
             }`}
             isDisabled={!currentSongData.isKnownSource}
-            tooltipLabel={
-              currentSongData.isKnownSource
-                ? t('player.likeDislike')
-                : t('player.likeDislikeDisabled')
-            }
-            clickHandler={() => currentSongData.isKnownSource && toggleIsFavorite(!isAFavorite)}
-            iconName="favorite"
+            tooltipLabel={reactionTooltipLabel}
+            clickHandler={handleReactionClick}
+            onDoubleClick={handleReactionDoubleClick}
+            onContextMenu={handleReactionContextMenu}
+            onMouseEnter={handleReactionMouseEnter}
+            onMouseLeave={handleReactionMouseLeave}
+            iconName={isDisliked ? 'heart_broken' : 'favorite'}
             removeFocusOnClick
           />
           <Button

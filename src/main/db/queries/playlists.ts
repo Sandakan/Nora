@@ -212,7 +212,7 @@ export const getFavoritesPlaylistWithSongPaths = async (trx: DB | DBTransaction 
       path: songs.path
     })
     .from(songs)
-    .where(eq(songs.isFavorite, true));
+    .where(eq(songs.reaction, 'liked'));
 
   timeEnd(timer, 'Time taken to fetch favorites playlist with song paths');
 

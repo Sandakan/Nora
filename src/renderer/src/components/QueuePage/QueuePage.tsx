@@ -299,7 +299,7 @@ export default function QueuePage() {
                         artworkPaths={data.artworkPaths}
                         duration={data.duration}
                         path={data.path}
-                        isAFavorite={data.isAFavorite}
+                        reaction={data.reaction}
                         year={data.year}
                         isBlacklisted={data.isBlacklisted}
                       />

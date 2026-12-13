@@ -164,8 +164,8 @@ describe('DB Sorting, Filtering & Timestamps', () => {
           year: 2020,
           trackNumber: 2,
           skipCount: 5,
-          isFavorite: true,
-          isFavoriteUpdatedAt: new Date('2026-11-01T00:00:00Z'),
+          reaction: 'liked',
+          reactionUpdatedAt: new Date('2026-11-01T00:00:00Z'),
           fileCreatedAt: new Date('2026-01-01T00:00:00Z'),
           fileModifiedAt: new Date('2026-01-01T00:00:00Z')
         },
@@ -176,8 +176,8 @@ describe('DB Sorting, Filtering & Timestamps', () => {
           year: null,
           trackNumber: null,
           skipCount: 1,
-          isFavorite: true,
-          isFavoriteUpdatedAt: new Date('2026-11-02T00:00:00Z'),
+          reaction: 'liked',
+          reactionUpdatedAt: new Date('2026-11-02T00:00:00Z'),
           fileCreatedAt: new Date('2026-02-01T00:00:00Z'),
           fileModifiedAt: new Date('2026-02-01T00:00:00Z')
         },
@@ -188,7 +188,7 @@ describe('DB Sorting, Filtering & Timestamps', () => {
           year: 2024,
           trackNumber: 1,
           skipCount: 0,
-          isFavorite: false,
+          reaction: 'neutral',
           fileCreatedAt: new Date('2026-03-01T00:00:00Z'),
           fileModifiedAt: new Date('2026-03-01T00:00:00Z')
         }

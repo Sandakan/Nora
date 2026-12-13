@@ -163,7 +163,7 @@ export function createMockSongData(overrides: Partial<MockSongData> = {}): MockS
     fileCreatedAt: new Date('2023-01-01'),
     fileModifiedAt: new Date('2023-06-15'),
     folderId: undefined,
-    isFavorite: false,
+    reaction: 'neutral' as const,
     isBlacklisted: false,
     createdAt: new Date('2023-01-01'),
     ...overrides
@@ -249,7 +249,7 @@ export interface MockSongData {
   fileCreatedAt: Date;
   fileModifiedAt: Date;
   folderId?: number;
-  isFavorite: boolean;
+  reaction: SongReaction;
   isBlacklisted: boolean;
   createdAt: Date;
 }

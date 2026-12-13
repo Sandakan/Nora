@@ -122,7 +122,12 @@ export async function flushListenBrainzQueue(): Promise<void> {
           continue;
         }
 
-        const score: 1 | 0 = item.operationType === 'feedback_love' ? 1 : 0;
+        const score: 1 | 0 | -1 =
+          item.operationType === 'feedback_love'
+            ? 1
+            : item.operationType === 'feedback_hate'
+              ? -1
+              : 0;
         const body: RecordingFeedbackRequest = {
           recording_mbid: recordingMbid,
           score

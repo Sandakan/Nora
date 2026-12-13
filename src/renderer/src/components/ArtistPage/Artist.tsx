@@ -1,4 +1,5 @@
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo, useState } from 'react';
@@ -66,7 +67,7 @@ export const Artist = (props: ArtistProp) => {
         .then((songs) => {
           if (Array.isArray(songs))
             return createQueue(
-              songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+              songs.filter(isSongPlayableInQueue).map((song) => song.songId),
               'artist',
               isShuffle,
               props.artistId,
@@ -95,7 +96,7 @@ export const Artist = (props: ArtistProp) => {
         .then((songsData) => {
           if (Array.isArray(songsData) && songsData.length > 0) {
             return createQueue(
-              songsData.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+              songsData.filter(isSongPlayableInQueue).map((song) => song.songId),
               'artist',
               isShuffling,
               props.artistId,

@@ -89,10 +89,12 @@ export const swatchTypeEnum = pgEnum('swatch_type', [
 ]);
 export const repeatModeEnum = pgEnum('repeat_mode', ['false', 'repeat', 'repeat-1']);
 export const windowStateEnum = pgEnum('window_state', ['normal', 'maximized', 'minimized']);
+export const songReactionEnum = pgEnum('song_reaction', ['neutral', 'liked', 'disliked']);
 export const listenbrainzOperationTypeEnum = pgEnum('listenbrainz_operation_type', [
   'listen',
   'feedback_love',
-  'feedback_unlove'
+  'feedback_unlove',
+  'feedback_hate'
 ]);
 export const listenbrainzQueueStatusEnum = pgEnum('listenbrainz_queue_status', [
   'pending',
@@ -165,7 +167,7 @@ export const songs = pgTable(
     duration: doublePrecision('duration').notNull(),
     skipCount: integer('skip_count').notNull().default(0),
     path: text('path').notNull().unique(),
-    isFavorite: boolean('is_favorite').notNull().default(false),
+    reaction: songReactionEnum('reaction').notNull().default('neutral'),
     sampleRate: integer('sample_rate'),
     bitRate: integer('bit_rate'),
     noOfChannels: integer('no_of_channels'),
@@ -192,7 +194,7 @@ export const songs = pgTable(
     })
       .notNull()
       .defaultNow(),
-    isFavoriteUpdatedAt: timestamp('is_favorite_updated_at', {
+    reactionUpdatedAt: timestamp('reaction_updated_at', {
       withTimezone: true
     })
       .notNull()
@@ -212,10 +214,13 @@ export const songs = pgTable(
     index('idx_songs_created_at').on(t.createdAt.desc()),
     index('idx_songs_file_created_at').on(t.fileCreatedAt.desc()),
     index('idx_songs_file_modified_at').on(t.fileModifiedAt.desc()),
-    // Partial indexes for low-cardinality booleans & nullable MBID
-    index('idx_songs_favorite_updated_at')
-      .on(t.isFavoriteUpdatedAt.desc())
-      .where(sql`${t.isFavorite} = true`),
+    // Partial indexes for low-cardinality enums/booleans & nullable MBID
+    index('idx_songs_liked_updated_at')
+      .on(t.reactionUpdatedAt.desc())
+      .where(sql`${t.reaction} = 'liked'`),
+    index('idx_songs_disliked_updated_at')
+      .on(t.reactionUpdatedAt.desc())
+      .where(sql`${t.reaction} = 'disliked'`),
     index('idx_songs_is_blacklisted')
       .on(t.isBlacklisted)
       .where(sql`${t.isBlacklisted} = true`),

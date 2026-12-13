@@ -32,7 +32,9 @@ export const songFilterTypes = [
   'blacklistedSongs',
   'whitelistedSongs',
   'favorites',
-  'nonFavorites'
+  'nonFavorites',
+  'dislikedSongs',
+  'nonDislikedSongs'
 ] as const;
 
 export const songSortOptions: DropdownOption<SongSortTypes>[] = [
@@ -119,5 +121,13 @@ export const songFilterOptions: DropdownOption<SongFilterTypes>[] = [
   {
     label: i18n.t('filterTypes.nonFavorites'),
     value: 'nonFavorites'
+  },
+  {
+    label: i18n.t('filterTypes.dislikedSongs'),
+    value: 'dislikedSongs'
+  },
+  {
+    label: i18n.t('filterTypes.nonDislikedSongs'),
+    value: 'nonDislikedSongs'
   }
 ];

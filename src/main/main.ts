@@ -152,7 +152,7 @@ const APP_INFO = {
   }
 };
 
-logger.debug(`Starting up Nora`, { APP_INFO });
+logger.info(`Starting up Nora`, { APP_INFO });
 
 function launchExtensionBackgroundWorkers(session = electronSession.defaultSession) {
   return Promise.all(

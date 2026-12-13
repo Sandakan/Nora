@@ -135,8 +135,10 @@
     "goToMainPlayer": "Go to Main Player (Ctrl + N)",
     "openInMiniPlayer": "Open in Mini player (Ctrl + N)",
     "openInFullScreen": "Open in Fullscreen",
-    "likeDislike": "Like/Dislike (Ctrl + H)",
-    "likeDislikeDisabled": "Like/dislike songs is disabled because the song currently playing is from an unknown source and doesn't support likes.",
+    "likeDislike": "Click to like (Ctrl + H), double-click to dislike (Ctrl + D)",
+    "likeDislikeLiked": "Liked — click to remove like (Ctrl + H), double-click to dislike (Ctrl + D)",
+    "likeDislikeDisliked": "Disliked — click to remove dislike (Ctrl + D)",
+    "likeDislikeDisabled": "Like/dislike songs is disabled because the song currently playing is from an unknown source and doesn't support reactions.",
     "prevSong": "Previous song (Ctrl + Left Arrow)",
     "playPause": "Play/Pause (Space)",
     "nextSong": "Next song (Ctrl + Right Arrow)",
@@ -193,7 +195,9 @@
     "blacklistedSongs": "Blacklisted songs",
     "whitelistedSongs": "Whitelisted songs",
     "favorites": "Favorites",
-    "nonFavorites": "Non-favorites"
+    "nonFavorites": "Non-favorites",
+    "dislikedSongs": "Disliked songs",
+    "nonDislikedSongs": "Non-disliked songs"
   },
 
   "equalizerPresets": {
@@ -238,6 +242,13 @@
     "unlikeSong": "Remove from favorites",
     "toggleLikeSongs": "Add/remove songs from favorites",
     "toggleLikeFailed": "Failed to update favorite. Please try again.",
+    "dislikeSong": "Dislike song",
+    "undislikeSong": "Remove dislike",
+    "toggleDislikeSongs": "Dislike selected songs",
+    "toggleDislikeFailed": "Failed to update song dislike. Please try again.",
+    "reactionLike": "Like",
+    "reactionDislike": "Dislike",
+    "reactionNeutral": "Neutral",
     "addToPlaylists": "Add to playlist(s)",
     "goToAlbum": "Go to album",
     "editSongTags": "Edit song tags",
@@ -249,8 +260,9 @@
     "playingNext": "Playing next",
     "playingNow": "Playing now",
     "blacklisted": "Blacklisted",
-    "likedThisSong": "You liked this song",
-    "dislikedThisSong": "You didn't like this song"
+    "likedThisSong": "You liked this song — click to remove, double-click to dislike",
+    "dislikedThisSong": "You disliked this song — click to remove dislike",
+    "notLikedThisSong": "Click to like, double-click to dislike"
   },
 
   "artist": {
@@ -668,7 +680,8 @@
     "mostSoughtPosition": "Most sought position",
     "mostSoughtFrequency": "Most sought frequency",
     "lovedSong": "You loved this song",
-    "unlovedSong": "You didn't like this song",
+    "unlovedSong": "No reaction yet",
+    "dislikedSong": "You disliked this song",
     "byArtists": " <By>by</By> <span>{{val, list}}</span>",
     "acousticDspAnalysis": "Acoustic & DSP Analysis",
     "songNotIndexedDesc": "This song has not been acoustically analyzed yet. Acoustic features help Nora provide sound-matching recommendations and radio queues.",
@@ -950,6 +963,7 @@
     "toggleShuffle": "Toggle queue shuffle",
     "toggleRepeat": "Toggle queue repeat",
     "toggleFavorite": "Toggle favorite",
+    "toggleDislike": "Toggle dislike",
     "upPlaybackRate": "Increase playback rate by 0.05x",
     "downPlaybackRate": "Decrease playback rate by 0.05x",
     "resetPlaybackRate": "Reset playback rate to 1x",

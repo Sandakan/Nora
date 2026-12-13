@@ -126,7 +126,9 @@ export default function App() {
     toggleMutedState,
     updateVolume,
     updateSongPosition,
+    setCurrentSongReaction,
     toggleIsFavorite,
+    toggleIsDisliked,
     updateEqualizerOptions
   } = usePlaybackSettings(player);
 
@@ -200,6 +202,7 @@ export default function App() {
     toggleShuffling,
     toggleRepeat,
     toggleIsFavorite,
+    toggleIsDisliked,
     addNewNotifications,
     updatePlayerType,
     toggleMultipleSelections,
@@ -239,7 +242,9 @@ export default function App() {
       toggleRepeat,
       toggleShuffling,
       toggleQueueShuffle,
+      setCurrentSongReaction,
       toggleIsFavorite,
+      toggleIsDisliked,
       toggleSongPlayback,
       updateQueueData,
       clearAudioPlayerData,
@@ -273,7 +278,9 @@ export default function App() {
     toggleRepeat,
     toggleShuffling,
     toggleQueueShuffle,
+    setCurrentSongReaction,
     toggleIsFavorite,
+    toggleIsDisliked,
     toggleSongPlayback,
     updateQueueData,
     clearAudioPlayerData,

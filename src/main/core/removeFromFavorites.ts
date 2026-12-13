@@ -1,4 +1,4 @@
-import { updateSongFavoriteStatuses } from '@main/db/queries/songs';
+import { updateSongReactions } from '@main/db/queries/songs';
 
 import logger from '../logger';
 
@@ -7,7 +7,7 @@ const removeFromFavorites = async (
 ): Promise<{ success: boolean; message?: string }> => {
   logger.debug(`Requested to remove a song from the favorites.`, { songId });
 
-  await updateSongFavoriteStatuses([songId], false);
+  await updateSongReactions([songId], 'neutral');
   return { success: true };
 };
 

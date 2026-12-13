@@ -1,6 +1,7 @@
 import { SpecialPlaylists } from '@common/playlists.enum';
 import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useMemo } from 'react';
@@ -72,7 +73,7 @@ export const Playlist = (props: PlaylistProp) => {
         .then((songs) => {
           if (Array.isArray(songs))
             return createQueue(
-              songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+              songs.filter(isSongPlayableInQueue).map((song) => song.songId),
               'playlist',
               isShuffling,
               props.playlistId,
@@ -103,7 +104,7 @@ export const Playlist = (props: PlaylistProp) => {
         })
         .then((songs) => {
           if (Array.isArray(songs)) {
-            const songIds = songs.filter((song) => !song.isBlacklisted).map((song) => song.songId);
+            const songIds = songs.filter(isSongPlayableInQueue).map((song) => song.songId);
             createQueue(songIds, 'songs', isShuffling);
             return addNewNotifications([
               {
@@ -142,9 +143,7 @@ export const Playlist = (props: PlaylistProp) => {
       })
       .then((songs) => {
         if (Array.isArray(songs)) {
-          queue.songIds.push(
-            ...songs.filter((song) => !song.isBlacklisted).map((song) => song.songId)
-          );
+          queue.songIds.push(...songs.filter(isSongPlayableInQueue).map((song) => song.songId));
           updateQueueData(undefined, queue.songIds);
           addNewNotifications([
             {

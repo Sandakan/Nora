@@ -36,11 +36,11 @@ const theme = {
 };
 
 const playerControls = {
-  toggleLikeSongs: (
+  setSongReaction: (
     songIds: number[],
-    isLikeSong?: boolean
-  ): Promise<ToggleLikeSongReturnValue | undefined> =>
-    ipcRenderer.invoke('app/toggleLikeSongs', songIds, isLikeSong)
+    reaction?: SongReaction
+  ): Promise<SetSongReactionReturnValue | undefined> =>
+    ipcRenderer.invoke('app/setSongReaction', songIds, reaction)
 };
 
 const audioLibraryControls = {
@@ -703,8 +703,10 @@ const playback = {
   clearQueue: (): Promise<void> => ipcRenderer.invoke('app/playback/clearQueue'),
   jumpToQueueIndex: (position: number, autoPlay = true): Promise<void> =>
     ipcRenderer.invoke('app/playback/jumpToQueueIndex', position, autoPlay),
-  updateCurrentSongFavorite: (isFavorite: boolean): Promise<void> =>
-    ipcRenderer.invoke('app/playback/updateCurrentSongFavorite', isFavorite),
+  updateCurrentSongReaction: (reaction: SongReaction): Promise<void> =>
+    ipcRenderer.invoke('app/playback/updateCurrentSongReaction', reaction),
+  skipNextIfAvailable: (): Promise<boolean> =>
+    ipcRenderer.invoke('app/playback/skipNextIfAvailable'),
 
   onStateChanged: (callback: (state: PlaybackStateSnapshot) => void): (() => void) => {
     const handler = (_: unknown, state: PlaybackStateSnapshot) => callback(state);

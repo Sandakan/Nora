@@ -34,7 +34,7 @@ declare global {
     | 'app/addMusicFolder'
     | 'app/getSong'
     | 'app/getAllSongs'
-    | 'app/toggleLikeSongs'
+    | 'app/setSongReaction'
     | 'app/saveUserData'
     | 'app/getUserData'
     | 'app/search'
@@ -110,6 +110,8 @@ declare global {
     data: Buffer;
   }
 
+  type SongReaction = 'neutral' | 'liked' | 'disliked';
+
   // ? Song data related types
 
   interface SavableSongData {
@@ -137,7 +139,7 @@ declare global {
     bitsPerSample?: number;
     isrc?: string;
     paletteId?: string;
-    isAFavorite: boolean;
+    reaction: SongReaction;
     isArtworkAvailable: boolean;
     path: string;
     createdDate?: number;
@@ -250,7 +252,7 @@ declare global {
     artwork?: string | Buffer | Uint8Array;
     artworkPath?: string;
     path: string;
-    isAFavorite: boolean;
+    reaction: SongReaction;
     album?: { albumId: number; name: string };
     year?: number;
     paletteData?: PaletteData;
@@ -267,7 +269,7 @@ declare global {
     path: string;
     songId: number;
     addedDate: number;
-    isAFavorite: boolean;
+    reaction: SongReaction;
     year?: number;
     paletteData?: PaletteData;
     isBlacklisted: boolean;
@@ -287,6 +289,14 @@ declare global {
   interface ToggleLikeSongReturnValue {
     likes: number[];
     dislikes: number[];
+  }
+
+  interface SetSongReactionReturnValue {
+    liked: number[];
+    disliked: number[];
+    neutral: number[];
+    clearedLikes: number[];
+    clearedDislikes: number[];
   }
 
   // ? Song listening data related types
@@ -771,6 +781,7 @@ declare global {
     | 'toggleShuffle'
     | 'toggleRepeat'
     | 'toggleFavorite'
+    | 'toggleDislike'
     | 'upPlaybackRate'
     | 'downPlaybackRate'
     | 'resetPlaybackRate'
@@ -1253,6 +1264,7 @@ declare global {
     menuItems: ContextMenuItem[];
     pageX: number;
     pageY: number;
+    isHoverTriggered?: boolean;
   }
 
   interface ContextMenuItem {
@@ -1284,7 +1296,9 @@ declare global {
     | 'blacklistedSongs'
     | 'whitelistedSongs'
     | 'favorites'
-    | 'nonFavorites';
+    | 'nonFavorites'
+    | 'dislikedSongs'
+    | 'nonDislikedSongs';
 
   type SongSortTypes = (typeof songSortTypes)[number];
 
@@ -1366,6 +1380,7 @@ declare global {
     | 'songs/listeningData/listens'
     | 'songs/listeningData/inNoOfPlaylists'
     | 'songs/likes'
+    | 'songs/dislikes'
     | 'songs/lyrics'
     | 'songs/unparsableSongs'
     | 'artists'

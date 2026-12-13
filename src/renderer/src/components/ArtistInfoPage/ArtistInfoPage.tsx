@@ -19,6 +19,7 @@ import { artistQuery } from '@renderer/queries/aritsts';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
 import calculateTimeFromSeconds from '@renderer/utils/calculateTimeFromSeconds';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -139,7 +140,7 @@ export function ArtistInfoPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = songs.filter((song) => !song.isBlacklisted).map((song) => song.songId);
+      const queueSongIds = songs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'artist', false, artistData?.artistId, false);
       playSong(currSongId, true);
     },
@@ -163,7 +164,7 @@ export function ArtistInfoPage() {
               songId={song.songId}
               artworkPaths={song.artworkPaths}
               path={song.path}
-              isAFavorite={song.isAFavorite}
+              reaction={song.reaction}
               year={song.year}
               isBlacklisted={song.isBlacklisted}
               selectAllHandler={selectAllHandlerForSongs}
@@ -385,9 +386,7 @@ export function ArtistInfoPage() {
                           iconName: 'shuffle',
                           handlerFunction: () =>
                             createQueue(
-                              songs
-                                .filter((song) => !song.isBlacklisted)
-                                .map((song) => song.songId),
+                              songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                               'songs',
                               true,
                               undefined,
@@ -399,9 +398,7 @@ export function ArtistInfoPage() {
                           iconName: 'play_arrow',
                           handlerFunction: () =>
                             createQueue(
-                              songs
-                                .filter((song) => !song.isBlacklisted)
-                                .map((song) => song.songId),
+                              songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                               'songs',
                               false,
                               undefined,

@@ -11,13 +11,14 @@ import { resolveSongMbids } from './mbidLookup';
 
 async function syncSingleSongFeedback(
   songId: number,
-  score: 1 | 0,
+  score: 1 | 0 | -1,
   auth: { token: string; serverUrl: string; isOfficialServer: boolean }
 ): Promise<void> {
   const song = await getSongById(songId);
   if (!song) return;
 
-  const operationType = score === 1 ? 'feedback_love' : 'feedback_unlove';
+  const operationType =
+    score === 1 ? 'feedback_love' : score === -1 ? 'feedback_hate' : 'feedback_unlove';
 
   if (!checkIfConnectedToInternet()) {
     await enqueueListenBrainzItem({
@@ -77,8 +78,8 @@ async function syncSingleSongFeedback(
   }
 }
 
-export async function sendFavoritesDataToListenBrainz(
-  result: ToggleLikeSongReturnValue
+export async function sendReactionDataToListenBrainz(
+  result: SetSongReactionReturnValue
 ): Promise<void> {
   try {
     const settings = await getUserSettings();
@@ -87,13 +88,16 @@ export async function sendFavoritesDataToListenBrainz(
     const auth = await getListenBrainzAuthData();
     if (!auth) return;
 
-    for (const songId of result.likes) {
+    for (const songId of result.liked) {
       await syncSingleSongFeedback(songId, 1, auth);
     }
-    for (const songId of result.dislikes) {
+    for (const songId of result.disliked) {
+      await syncSingleSongFeedback(songId, -1, auth);
+    }
+    for (const songId of result.neutral) {
       await syncSingleSongFeedback(songId, 0, auth);
     }
   } catch (error) {
-    logger.error('Failed to sync favorites to ListenBrainz', { error });
+    logger.error('Failed to sync song reactions to ListenBrainz', { error });
   }
 }

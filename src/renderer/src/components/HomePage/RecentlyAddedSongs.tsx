@@ -37,7 +37,7 @@ const RecentlyAddedSongs = forwardRef((props: Props, ref: ForwardedRef<HTMLDivEl
                   artists={songData.artists}
                   album={songData.album}
                   palette={songData.paletteData}
-                  isAFavorite={songData.isAFavorite}
+                  reaction={songData.reaction}
                   isBlacklisted={songData.isBlacklisted}
                   selectAllHandler={selectAllHandler}
                 />

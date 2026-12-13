@@ -76,11 +76,19 @@ export const getCircadianTimeBlock = (hour: number) => {
   return { label: 'Late Night Vibe', blockStart: 22, blockEnd: 5 };
 };
 
+const getExcludedRecommendationSongIds = async (): Promise<Set<number>> => {
+  const excludedRows = await db.query.songs.findMany({
+    where: { OR: [{ isBlacklisted: true }, { reaction: 'disliked' }] },
+    columns: { id: true }
+  });
+  return new Set(excludedRows.map((s) => s.id));
+};
+
 /**
  * Multi-Horizon Personalized Recommendation Scorer. Combines Session Seeds (0.40), Circadian
  * Time-of-Day (0.25), Long-Term Favorites & High-Completion History (0.35), minus Skip Penalties
- * (-0.35). Scores candidate library songs across acoustic Euclidean distance, local genre overlap,
- * and library novelty. Applies MMR artist diversity.
+ * (-0.35) and Explicit Dislike Penalties (-0.50). Scores candidate library songs across acoustic
+ * Euclidean distance, local genre overlap, and library novelty. Applies MMR artist diversity.
  */
 export const getPersonalizedRecommendations = async (
   options?: PersonalizedRecommendationOptions
@@ -125,7 +133,7 @@ export const getPersonalizedRecommendations = async (
 
     // 3. Gather Long-Term Favorites & Completion Profile (0.35)
     const favoriteSongs = await db.query.songs.findMany({
-      where: { isFavorite: true },
+      where: { reaction: 'liked' },
       columns: { id: true },
       limit: 30
     });
@@ -137,24 +145,43 @@ export const getPersonalizedRecommendations = async (
       ])
     ];
 
-    // 4. Gather Skip Penalties (-0.35)
-    const recentSkips = await db.query.skipEvents.findMany({
-      columns: { songId: true },
-      orderBy: { createdAt: 'desc' },
-      limit: 20
-    });
-    const skippedSongs = await db.query.songs.findMany({
-      where: { skipCount: { gt: 1 } },
-      columns: { id: true },
-      limit: 20
-    });
+    // 4. Gather Skip (-0.35) & Explicit Dislike (-0.50) Penalties + Exclusions
+    const [recentSkips, skippedSongs, dislikedSongs, blacklistedSongs] = await Promise.all([
+      db.query.skipEvents.findMany({
+        columns: { songId: true },
+        orderBy: { createdAt: 'desc' },
+        limit: 20
+      }),
+      db.query.songs.findMany({
+        where: { skipCount: { gt: 1 } },
+        columns: { id: true },
+        limit: 20
+      }),
+      db.query.songs.findMany({
+        where: { reaction: 'disliked' },
+        columns: { id: true }
+      }),
+      db.query.songs.findMany({
+        where: { isBlacklisted: true },
+        columns: { id: true }
+      })
+    ]);
     const skipSongIds = [
       ...new Set([...recentSkips.map((s) => s.songId), ...skippedSongs.map((s) => s.id)])
     ];
+    const dislikedSongIds = dislikedSongs.map((s) => s.id);
+    const dislikedPenaltySongIds = dislikedSongIds.slice(0, 30);
+    const excludedSongIds = new Set([...dislikedSongIds, ...blacklistedSongs.map((s) => s.id)]);
 
     // 5. Query Feature Vectors for Taste Horizons
     const allQuerySongIds = [
-      ...new Set([...sessionSongIds, ...circadianSongIds, ...longTermSongIds, ...skipSongIds])
+      ...new Set([
+        ...sessionSongIds,
+        ...circadianSongIds,
+        ...longTermSongIds,
+        ...skipSongIds,
+        ...dislikedPenaltySongIds
+      ])
     ];
 
     const featureRows =
@@ -185,11 +212,15 @@ export const getPersonalizedRecommendations = async (
     const skipVectors = skipSongIds
       .map((id) => featureMap.get(id))
       .filter((v): v is number[] => Boolean(v));
+    const dislikeVectors = dislikedPenaltySongIds
+      .map((id) => featureMap.get(id))
+      .filter((v): v is number[] => Boolean(v));
 
     const sessionCentroid = averageVectors(sessionVectors);
     const circadianCentroid = averageVectors(circadianVectors);
     const longTermCentroid = averageVectors(longTermVectors);
     const skipCentroid = averageVectors(skipVectors);
+    const dislikeCentroid = averageVectors(dislikeVectors);
 
     // Dynamic positive weight redistribution
     let wSession = sessionCentroid ? 0.4 : 0;
@@ -213,6 +244,9 @@ export const getPersonalizedRecommendations = async (
         if (skipCentroid) {
           val -= skipCentroid[i] * 0.35;
         }
+        if (dislikeCentroid) {
+          val -= dislikeCentroid[i] * 0.5;
+        }
         targetVector[i] = Math.min(1.0, Math.max(0.0, val));
       }
     } else {
@@ -233,14 +267,14 @@ export const getPersonalizedRecommendations = async (
       limit: 200
     });
 
-    const candidateIdsToFilter = new Set(sessionSongIds);
+    const candidateIdsToFilter = new Set([...sessionSongIds, ...excludedSongIds]);
 
     const candidates = allFeatureCandidates.filter((c) => !candidateIdsToFilter.has(c.songId));
 
     if (candidates.length === 0) {
       // If no candidates in songAudioFeatures, fallback to songs directly
       const fallbackSongs = await db.query.songs.findMany({
-        where: { isBlacklisted: false },
+        where: { isBlacklisted: false, reaction: { in: ['neutral', 'liked'] } },
         columns: { id: true },
         limit
       });
@@ -480,7 +514,7 @@ export const getPersonalizedRecommendations = async (
     for (const cand of scoredCandidates) {
       if (selected.length >= limit) break;
       const songData = songDataMap.get(cand.songId);
-      if (!songData || songData.isBlacklisted) continue;
+      if (!songData || songData.isBlacklisted || songData.reaction === 'disliked') continue;
 
       const primaryArtist = songData.artists?.[0]?.name ?? 'Unknown';
       const count = artistCounts.get(primaryArtist) ?? 0;
@@ -502,7 +536,7 @@ export const getPersonalizedRecommendations = async (
         if (selected.length >= limit) break;
         if (selectedIds.has(cand.songId)) continue;
         const songData = songDataMap.get(cand.songId);
-        if (songData && !songData.isBlacklisted) {
+        if (songData && !songData.isBlacklisted && songData.reaction !== 'disliked') {
           selected.push({
             song: songData,
             score: cand.score,
@@ -551,13 +585,18 @@ export const getSimilarSongsForTrack = async (
     const seedGenreSet = new Set(seedGenreRows.map((g) => g.genreId));
     const seedArtistSet = new Set(seedArtistRows.map((a) => a.artistId));
 
-    // All available feature candidates
-    const allFeatures = await db.query.songAudioFeatures.findMany({
-      columns: { songId: true, featureVector: true },
-      limit: 150
-    });
+    // All available feature candidates (exclude seed, blacklisted, and disliked songs)
+    const [allFeatures, excludedSongIds] = await Promise.all([
+      db.query.songAudioFeatures.findMany({
+        columns: { songId: true, featureVector: true },
+        limit: 150
+      }),
+      getExcludedRecommendationSongIds()
+    ]);
 
-    const candidates = allFeatures.filter((f) => f.songId !== songId);
+    const candidates = allFeatures.filter(
+      (f) => f.songId !== songId && !excludedSongIds.has(f.songId)
+    );
     const candidateIds = candidates.map((c) => c.songId);
 
     const [candGenreRows, candArtistRows, lbSimRows] =
@@ -677,7 +716,7 @@ export const getSimilarSongsForTrack = async (
     const results: RecommendedSongResult[] = [];
     for (const s of scored) {
       const songData = dataMap.get(s.songId);
-      if (songData) {
+      if (songData && !songData.isBlacklisted && songData.reaction !== 'disliked') {
         results.push({
           song: songData,
           score: s.score,
@@ -711,19 +750,23 @@ export const getSongRadioQueue = async (
 
     let currentVec = seedFeature ? parseVector(seedFeature.featureVector) : null;
 
-    const allFeatures = await db.query.songAudioFeatures.findMany({
-      columns: { songId: true, featureVector: true },
-      limit: 200
-    });
+    const [allFeatures, excludedSongIds] = await Promise.all([
+      db.query.songAudioFeatures.findMany({
+        columns: { songId: true, featureVector: true },
+        limit: 200
+      }),
+      getExcludedRecommendationSongIds()
+    ]);
 
     const parsedCandidates = allFeatures
+      .filter((f) => !excludedSongIds.has(f.songId))
       .map((f) => ({ songId: f.songId, vec: parseVector(f.featureVector) }))
       .filter((f): f is { songId: number; vec: number[] } => Boolean(f.vec && f.vec.length === 14));
 
     if (parsedCandidates.length === 0) {
       // Fallback: return library songs
       const songsList = await db.query.songs.findMany({
-        where: { isBlacklisted: false },
+        where: { isBlacklisted: false, reaction: { in: ['neutral', 'liked'] } },
         columns: { id: true },
         limit: queueLength
       });

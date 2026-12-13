@@ -8,6 +8,7 @@ import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
 import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -128,9 +129,7 @@ export default function MusicFolderInfoPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId?: number, shuffleQueue = false, startPlaying = false) => {
-      const queueSongIds = folderSongs
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = folderSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'folder', shuffleQueue, folderInfo?.path, startPlaying);
 
       if (currSongId) playSong(currSongId, true);

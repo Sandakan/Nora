@@ -1,3 +1,4 @@
+import { useSongReactionButton } from '@renderer/hooks/useSongReactionButton';
 import { store } from '@renderer/store/store';
 import { useSelector } from '@tanstack/react-store';
 import { useContext, useEffect, useRef } from 'react';
@@ -9,7 +10,8 @@ import NavLink from '../NavLink';
 import SeekBarContainer from './SeekBarContainer';
 
 const SongControlsAndSeekbarContainer = () => {
-  const isAFavorite = useSelector(store, (state) => state.currentSongData.isAFavorite);
+  const songId = useSelector(store, (state) => state.currentSongData.songId);
+  const reaction = useSelector(store, (state) => state.currentSongData.reaction);
   const isKnownSource = useSelector(store, (state) => state.currentSongData.isKnownSource);
   const isShuffling = useSelector(store, (state) => state.player.isShuffling);
   const isRepeating = useSelector(store, (state) => state.player.isRepeating);
@@ -18,7 +20,7 @@ const SongControlsAndSeekbarContainer = () => {
 
   const {
     toggleQueueShuffle,
-    toggleIsFavorite,
+    setCurrentSongReaction,
     toggleRepeat,
     toggleSongPlayback,
     handleSkipForwardClick,
@@ -26,6 +28,31 @@ const SongControlsAndSeekbarContainer = () => {
     handleSkipBackwardClick
   } = useContext(AppUpdateContext);
   const { t } = useTranslation();
+
+  const {
+    displayedReaction,
+    handleClick: handleReactionClick,
+    handleDoubleClick: handleReactionDoubleClick,
+    handleContextMenu: handleReactionContextMenu,
+    handleMouseEnter: handleReactionMouseEnter,
+    handleMouseLeave: handleReactionMouseLeave
+  } = useSongReactionButton({
+    songId,
+    reaction,
+    disabled: !isKnownSource,
+    onCommitReaction: (nextReaction) => setCurrentSongReaction(nextReaction)
+  });
+
+  const isAFavorite = displayedReaction === 'liked';
+  const isDisliked = displayedReaction === 'disliked';
+
+  const reactionTooltipLabel = !isKnownSource
+    ? t('player.likeDislikeDisabled')
+    : isDisliked
+      ? t('player.likeDislikeDisliked')
+      : isAFavorite
+        ? t('player.likeDislikeLiked')
+        : t('player.likeDislike');
 
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -42,17 +69,29 @@ const SongControlsAndSeekbarContainer = () => {
     <div className="song-controls-and-seekbar-container flex flex-col items-center justify-center py-2">
       <div className="controls-container [&>div.active_span.icon]:text-font-color-highlight! dark:[&>div.active_span.icon]:text-dark-font-color-highlight! flex w-2/3 max-w-sm items-center justify-around px-2 lg:w-4/5 lg:p-0 [&>div.active_span.icon]:opacity-100">
         <Button
-          className={`like-btn after:bg-font-color-highlight dark:after:bg-dark-font-color-highlight !mr-0 !rounded-none !border-0 bg-transparent !p-0 outline-offset-1 after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity hover:bg-transparent focus-visible:!outline dark:bg-transparent dark:hover:bg-transparent ${
-            isAFavorite && 'active after:opacity-100'
+          className={`like-btn !mr-0 !rounded-none !border-0 bg-transparent !p-0 outline-offset-1 after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity hover:bg-transparent focus-visible:!outline dark:bg-transparent dark:hover:bg-transparent ${
+            isDisliked
+              ? 'after:bg-font-color-crimson dark:after:bg-font-color-crimson after:opacity-100'
+              : isAFavorite
+                ? 'active after:bg-font-color-highlight dark:after:bg-dark-font-color-highlight after:opacity-100'
+                : 'after:bg-font-color-highlight dark:after:bg-dark-font-color-highlight'
           } ${!isKnownSource && 'cursor-none! brightness-50'}`}
-          tooltipLabel={isKnownSource ? t('player.likeDislike') : t('player.likeDislikeDisabled')}
-          iconName="favorite"
+          tooltipLabel={reactionTooltipLabel}
+          iconName={isDisliked ? 'heart_broken' : 'favorite'}
           iconClassName={`${
-            isAFavorite
-              ? 'material-icons-round text-font-color-highlight! dark:text-dark-font-color-highlight! opacity-100!'
-              : 'material-icons-round-outlined'
+            isAFavorite || isDisliked ? 'material-icons-round' : 'material-icons-round-outlined'
+          } ${
+            isDisliked
+              ? 'text-font-color-crimson! dark:text-font-color-crimson! opacity-100!'
+              : isAFavorite
+                ? 'text-font-color-highlight! dark:text-dark-font-color-highlight! opacity-100!'
+                : ''
           } icon cursor-pointer !text-2xl leading-none text-font-color-black opacity-60 transition-opacity hover:opacity-80 dark:text-font-color-white`}
-          clickHandler={() => isKnownSource && toggleIsFavorite(!isAFavorite)}
+          clickHandler={handleReactionClick}
+          onDoubleClick={handleReactionDoubleClick}
+          onContextMenu={handleReactionContextMenu}
+          onMouseEnter={handleReactionMouseEnter}
+          onMouseLeave={handleReactionMouseLeave}
         />
 
         <Button

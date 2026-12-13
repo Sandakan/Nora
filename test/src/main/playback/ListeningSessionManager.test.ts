@@ -37,7 +37,7 @@ const makeSong = (overrides: Partial<AudioPlayerData> = {}): AudioPlayerData => 
   artists: [{ artistId: 1, name: 'Test Artist' }],
   duration: 100,
   path: 'C:\\music\\test.mp3',
-  isAFavorite: false,
+  reaction: 'neutral',
   isKnownSource: true,
   isBlacklisted: false,
   ...overrides

@@ -3,6 +3,7 @@ import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { recommendationQuery } from '@renderer/queries/recommendations';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo } from 'react';
@@ -51,7 +52,7 @@ const SimilarTracksContainer = (props: Props) => {
     (startSongId?: number) => {
       const queueSongIds = similarSongs
         .map((item) => item.song)
-        .filter((song) => !song.isBlacklisted)
+        .filter(isSongPlayableInQueue)
         .map((song) => song.songId);
 
       createQueue(queueSongIds, 'songs', false, undefined, !startSongId);
@@ -93,7 +94,7 @@ const SimilarTracksContainer = (props: Props) => {
           duration={song.duration}
           songId={song.songId}
           path={song.path}
-          isAFavorite={song.isAFavorite}
+          reaction={song.reaction}
           year={song.year}
           isBlacklisted={song.isBlacklisted}
           onPlayClick={handleSongPlayBtnClick}

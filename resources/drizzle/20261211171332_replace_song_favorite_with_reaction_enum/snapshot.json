@@ -1,0 +1,186 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "097fe2b6-1f9c-4f7c-a03b-e9b906d3b7d5",
+  "prevIds": ["dc6fd884-500f-4e73-84b9-b84650789549"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "song_reaction"],
+      "writes": [
+        "s|enum|public.song_reaction",
+        "n|enum|public.song_reaction",
+        "e|enum|public.song_reaction",
+        "n|type|public.song_reaction"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": ["enum", "public", "listenbrainz_operation_type"],
+      "writes": ["s|enum|public.listenbrainz_operation_type"],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": ["column", "public", "songs", "is_favorite_updated_at"],
+      "writes": [
+        "s|col|public.songs.is_favorite_updated_at",
+        "n|col|public.songs.is_favorite_updated_at",
+        "s|col|public.songs.reaction_updated_at",
+        "n|col|public.songs.reaction_updated_at"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "songs", "idx_songs_favorite_updated_at"],
+      "writes": [
+        "s|idx|public.idx_songs_favorite_updated_at",
+        "n|idx|public.idx_songs_favorite_updated_at",
+        "e|idx|public.idx_songs_favorite_updated_at",
+        "n|rel|public.idx_songs_favorite_updated_at"
+      ],
+      "reads": ["e|tbl|public.songs", "n|sch|public", "e|col|public.songs.reaction_updated_at"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "songs", "reaction"],
+      "writes": [
+        "s|col|public.songs.reaction",
+        "n|col|public.songs.reaction",
+        "e|col|public.songs.reaction"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public", "n|enum|public.song_reaction"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "songs", "is_favorite"],
+      "writes": [
+        "s|col|public.songs.is_favorite",
+        "n|col|public.songs.is_favorite",
+        "e|col|public.songs.is_favorite"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "songs", "idx_songs_liked_updated_at"],
+      "writes": [
+        "s|idx|public.idx_songs_liked_updated_at",
+        "n|idx|public.idx_songs_liked_updated_at",
+        "e|idx|public.idx_songs_liked_updated_at",
+        "n|rel|public.idx_songs_liked_updated_at"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public", "n|col|public.songs.reaction_updated_at"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "songs", "idx_songs_disliked_updated_at"],
+      "writes": [
+        "s|idx|public.idx_songs_disliked_updated_at",
+        "n|idx|public.idx_songs_disliked_updated_at",
+        "e|idx|public.idx_songs_disliked_updated_at",
+        "n|rel|public.idx_songs_disliked_updated_at"
+      ],
+      "reads": ["n|tbl|public.songs", "n|sch|public", "n|col|public.songs.reaction_updated_at"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"songs\",\"is_favorite_updated_at\"]",
+      "set": {
+        "name": "reaction_updated_at"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "song_reaction",
+        "values": ["neutral", "liked", "disliked"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "reaction",
+        "type": "song_reaction",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'neutral'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "idx_songs_liked_updated_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reaction_updated_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"reaction\" = 'liked'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "songs",
+        "name": "idx_songs_disliked_updated_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reaction_updated_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"reaction\" = 'disliked'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"songs\",\"is_favorite\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_songs_favorite_updated_at\"]"
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"listenbrainz_operation_type\"]",
+      "set": {
+        "values": ["listen", "feedback_love", "feedback_unlove", "feedback_hate"]
+      }
+    }
+  ]
+}

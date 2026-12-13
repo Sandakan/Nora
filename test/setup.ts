@@ -128,7 +128,7 @@ if (typeof globalThis.window === 'undefined') {
       playerControls: {
         songPlaybackStateChange: vi.fn(),
         toggleSongPlayback: vi.fn(),
-        toggleLikeSongs: vi.fn()
+        setSongReaction: vi.fn()
       },
       quitEvent: {
         beforeQuitEvent: vi.fn(),

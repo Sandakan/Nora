@@ -439,6 +439,23 @@ export class PlaybackService {
     await this.rewindQueueToStartPaused();
   }
 
+  async skipForwardIfNextAvailable(): Promise<boolean> {
+    if (this.queue.hasNext || (this.repeatMode === 'repeat' && this.queue.length > 0)) {
+      await this.skipForward('USER_SKIP');
+      return true;
+    }
+
+    if (this.currentSong?.songId) {
+      const settings = await getUserSettings().catch(() => null);
+      if (settings?.enableSmartAutoPlay) {
+        await this.skipForward('USER_SKIP');
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   skipBackward(): void {
     if (this.position > 5) {
       this.seek(0);
@@ -609,9 +626,9 @@ export class PlaybackService {
     }
   }
 
-  updateCurrentSongFavorite(isFavorite: boolean): void {
+  updateCurrentSongReaction(reaction: SongReaction): void {
     if (!this.currentSong) return;
-    this.currentSong = { ...this.currentSong, isAFavorite: isFavorite };
+    this.currentSong = { ...this.currentSong, reaction };
     this.emitStateChanged();
   }
 

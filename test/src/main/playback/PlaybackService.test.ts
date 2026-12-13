@@ -58,7 +58,7 @@ vi.mock('../../../../src/main/core/sendAudioData', () => ({
     artists: [{ artistId: 1, name: 'Artist' }],
     duration: 180,
     path: `nora://localfiles/C:/music/${songId}.mp3`,
-    isAFavorite: false,
+    reaction: 'neutral',
     isKnownSource: true,
     isBlacklisted: false
   })),
@@ -71,7 +71,7 @@ vi.mock('../../../../src/main/core/sendAudioDataFromPath', () => ({
     title: 'External Song',
     duration: 120,
     path: filePath,
-    isAFavorite: false,
+    reaction: 'neutral',
     isKnownSource: false,
     isBlacklisted: false
   }))
@@ -386,5 +386,30 @@ describe('PlaybackService', () => {
 
     // Subsequent whenReady() resolves immediately
     await expect(freshService.whenReady()).resolves.toBeUndefined();
+  });
+
+  it('updates current song reaction and auto-skips on dislike only when next track is available', async () => {
+    await service.playSong(10, true);
+    await flushMicrotasks();
+
+    service.updateCurrentSongReaction('liked');
+    expect(service.getStateSnapshot().currentSong?.reaction).toBe('liked');
+
+    service.updateCurrentSongReaction('disliked');
+    expect(service.getStateSnapshot().currentSong?.reaction).toBe('disliked');
+
+    // Queue is [10, 20, 30] at index 0 -> should skip to 20
+    const skipped = await service.skipForwardIfNextAvailable();
+    await flushMicrotasks();
+    expect(skipped).toBe(true);
+    expect(service.getStateSnapshot().currentSong?.songId).toBe(20);
+
+    // Move to last song (index 2) with repeat=false and smartAutoPlay=false -> should NOT skip
+    await service.playSong(30, true);
+    await flushMicrotasks();
+    const skippedAtEnd = await service.skipForwardIfNextAvailable();
+    expect(skippedAtEnd).toBe(false);
+    expect(service.getStateSnapshot().currentSong?.songId).toBe(30);
+    expect(service.getStateSnapshot().isPlaying).toBe(true);
   });
 });

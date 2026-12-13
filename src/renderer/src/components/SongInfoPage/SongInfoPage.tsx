@@ -290,16 +290,30 @@ export function SongInfoPage() {
                 />
                 <SongStat
                   key={3}
-                  title={t(`songInfoPage.${songInfo.isAFavorite ? 'lovedSong' : 'unlovedSong'}`)}
+                  title={t(
+                    `songInfoPage.${
+                      songInfo.reaction === 'liked'
+                        ? 'lovedSong'
+                        : songInfo.reaction === 'disliked'
+                          ? 'dislikedSong'
+                          : 'unlovedSong'
+                    }`
+                  )}
                   value={
                     <span
                       className={`${
-                        songInfo.isAFavorite
-                          ? 'material-icons-round'
-                          : 'material-icons-round-outlined'
-                      } icon ${songInfo.isAFavorite && 'liked'} text-[3.5rem] font-semibold`}
+                        songInfo.reaction === 'neutral'
+                          ? 'material-icons-round-outlined'
+                          : 'material-icons-round'
+                      } icon ${
+                        songInfo.reaction === 'liked'
+                          ? 'liked'
+                          : songInfo.reaction === 'disliked'
+                            ? 'text-font-color-crimson! dark:text-font-color-crimson!'
+                            : ''
+                      } text-[3.5rem] font-semibold`}
                     >
-                      favorite
+                      {songInfo.reaction === 'disliked' ? 'heart_broken' : 'favorite'}
                     </span>
                   }
                 />

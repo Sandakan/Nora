@@ -1,4 +1,5 @@
 import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -155,7 +156,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'artist',
                       false,
                       firstResult.artistId,
@@ -234,7 +235,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'album',
                       false,
                       firstResult.albumId,
@@ -293,7 +294,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'playlist',
                       false,
                       firstResult.playlistId,
@@ -335,7 +336,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'playlist',
                       false,
                       firstResult.genreId,

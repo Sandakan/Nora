@@ -801,7 +801,7 @@ const updateSongId3TagsOfUnknownSource = async (
           artwork: artworkBuffer ? Buffer.from(artworkBuffer).toString('base64') : undefined,
           artworkPath: artworkPath ? path.join(DEFAULT_FILE_URL, artworkPath) : undefined,
           duration: newSongTags.duration,
-          isAFavorite: false,
+          reaction: 'neutral',
           path: songOutsideLibraryData.path,
           isKnownSource: false,
           isBlacklisted: await isSongBlacklisted(
@@ -1146,7 +1146,7 @@ const updateSongId3Tags = async (
           artwork: artworkBuffer ? Buffer.from(artworkBuffer).toString('base64') : undefined,
           artworkPath: getSongArtworkPath(songId, !!artworkBuffer).artworkPath,
           duration: updatedSong.duration,
-          isAFavorite: updatedSong.isFavorite,
+          reaction: updatedSong.reaction,
           isBlacklisted: await isSongBlacklisted(songId, updatedSong.path),
           path: updatedSong.path,
           isKnownSource: true

@@ -91,7 +91,7 @@ describe('ListenBrainz submitListen & payloadBuilder', () => {
         album: { albumId: -1, name: 'External Album' },
         duration: 180,
         path: 'C:\\Downloads\\song.mp3',
-        isAFavorite: false,
+        reaction: 'neutral',
         isKnownSource: false,
         isBlacklisted: false
       },
@@ -130,7 +130,7 @@ describe('ListenBrainz submitListen & payloadBuilder', () => {
         artists: [{ artistId: -1, name: 'Offline Artist' }],
         duration: 200,
         path: 'C:\\music\\offline.mp3',
-        isAFavorite: false,
+        reaction: 'neutral',
         isKnownSource: false,
         isBlacklisted: false
       },

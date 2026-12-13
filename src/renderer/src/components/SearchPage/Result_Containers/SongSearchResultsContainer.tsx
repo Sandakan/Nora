@@ -1,5 +1,6 @@
 import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo } from 'react';
@@ -32,7 +33,7 @@ const SongSearchResultsContainer = (props: Props) => {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = songs.filter((song) => !song.isBlacklisted).map((song) => song.songId);
+      const queueSongIds = songs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'songs', false, undefined, false);
       playSong(currSongId, true);
     },
@@ -57,7 +58,7 @@ const SongSearchResultsContainer = (props: Props) => {
                     duration={song.duration}
                     songId={song.songId}
                     path={song.path}
-                    isAFavorite={song.isAFavorite}
+                    reaction={song.reaction}
                     year={song.year}
                     isBlacklisted={song.isBlacklisted}
                     onPlayClick={handleSongPlayBtnClick}

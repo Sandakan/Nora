@@ -46,7 +46,7 @@ export const convertToSongData = (song: GetAllSongsReturnType[number]): SongData
     path: song.path,
     songId: song.id,
     addedDate,
-    isAFavorite: song.isFavorite,
+    reaction: song.reaction,
     year: song.year ?? undefined,
     paletteData: parsePaletteFromArtworks(artworks),
     isBlacklisted,

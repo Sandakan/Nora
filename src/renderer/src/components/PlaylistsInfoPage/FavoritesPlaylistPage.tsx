@@ -11,6 +11,7 @@ import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -76,9 +77,7 @@ export default function FavoritesPlaylistInfoPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = favoriteSongs
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = favoriteSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'favorites', false, '', false);
       playSong(currSongId, true);
     },
@@ -86,9 +85,7 @@ export default function FavoritesPlaylistInfoPage() {
   );
 
   const addSongsToQueue = useCallback(() => {
-    const validSongIds = favoriteSongs
-      .filter((song) => !song.isBlacklisted)
-      .map((song) => song.songId);
+    const validSongIds = favoriteSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
     updateQueueData(undefined, [...queue.songIds, ...validSongIds]);
     addNewNotifications([
       {
@@ -104,7 +101,7 @@ export default function FavoritesPlaylistInfoPage() {
   const shuffleAndPlaySongs = useCallback(
     () =>
       createQueue(
-        favoriteSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+        favoriteSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
         'favorites',
         true,
         '',
@@ -116,7 +113,7 @@ export default function FavoritesPlaylistInfoPage() {
   const playAllSongs = useCallback(
     () =>
       createQueue(
-        favoriteSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+        favoriteSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
         'favorites',
         false,
         '',

@@ -94,7 +94,7 @@ const sendAudioData = async (songId: number, recordHistory = true): Promise<Audi
       const albumObj = song.albums?.[0]?.album;
       const album = albumObj ? { albumId: albumObj.id, name: albumObj.title } : undefined;
       const isBlacklisted = song.isBlacklisted;
-      const isAFavorite = song.isFavorite;
+      const reaction = song.reaction;
 
       const resolvedPath = resolveSongFilePath(song.path);
       const realFilePath = removeDefaultAppProtocolFromFilePath(resolvedPath);
@@ -113,7 +113,7 @@ const sendAudioData = async (songId: number, recordHistory = true): Promise<Audi
         artworkPath: songArtwork,
         path: resolvedPath,
         songId: song.id,
-        isAFavorite,
+        reaction,
         album,
         year: song.year ?? albumObj?.year ?? undefined,
         paletteData: parsePaletteFromArtworks(artworks),

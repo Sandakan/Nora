@@ -206,9 +206,15 @@ export const getAllSongs = async (
   const songsData = await trx.query.songs.findMany({
     where: {
       ...(songIds && songIds.length > 0 ? { id: { in: songIds } } : {}),
-      ...(filterType === 'favorites' || filterType === 'nonFavorites'
-        ? { isFavorite: filterType === 'favorites' }
-        : {}),
+      ...(filterType === 'favorites'
+        ? { reaction: 'liked' }
+        : filterType === 'nonFavorites'
+          ? { reaction: { in: ['neutral', 'disliked'] } }
+          : filterType === 'dislikedSongs'
+            ? { reaction: 'disliked' }
+            : filterType === 'nonDislikedSongs'
+              ? { reaction: { in: ['neutral', 'liked'] } }
+              : {}),
       ...(filterType === 'blacklistedSongs' || filterType === 'whitelistedSongs'
         ? { isBlacklisted: filterType === 'blacklistedSongs' }
         : {})
@@ -544,22 +550,26 @@ export const getSongsByNames = async (songNames: string[], trx: DB | DBTransacti
   return data;
 };
 
-export const getSongFavoriteStatuses = async (songIds: number[], trx: DB | DBTransaction = db) => {
+export const getSongReactions = async (songIds: number[], trx: DB | DBTransaction = db) => {
+  if (songIds.length === 0) return [];
+
   const data = await trx
-    .select({ id: songs.id, isFavorite: songs.isFavorite })
+    .select({ id: songs.id, reaction: songs.reaction })
     .from(songs)
     .where(inArray(songs.id, songIds));
   return data;
 };
 
-export const updateSongFavoriteStatuses = async (
+export const updateSongReactions = async (
   songIds: number[],
-  isFavorite: boolean,
+  reaction: SongReaction,
   trx: DB | DBTransaction = db
 ) => {
+  if (songIds.length === 0) return [];
+
   const data = await trx
     .update(songs)
-    .set({ isFavorite, isFavoriteUpdatedAt: new Date() })
+    .set({ reaction, reactionUpdatedAt: new Date() })
     .where(inArray(songs.id, songIds));
   return data;
 };
@@ -628,7 +638,7 @@ export const getAllSongsInFavorite = async (
   const limit = end - start === 0 ? undefined : end - start;
 
   const data = await trx.query.songs.findMany({
-    where: { isFavorite: true },
+    where: { reaction: 'liked' },
     with: {
       artists: {
         with: {
@@ -683,7 +693,7 @@ export const getAllSongsInFavorite = async (
       }
     },
     orderBy: (t) => {
-      const orders: SQL[] = [desc(t.isFavoriteUpdatedAt)];
+      const orders: SQL[] = [desc(t.reactionUpdatedAt)];
       return buildSongOrderBy(sortType, t, orders, orders);
     },
     limit: limit,

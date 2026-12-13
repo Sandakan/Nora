@@ -73,6 +73,11 @@ export const KEYBOARD_SHORTCUT_CATALOG: ShortcutCategoryDefinition[] = [
         defaultKeys: [normalizedKeys.ctrlKey, 'H']
       },
       {
+        id: 'toggleDislike',
+        labelKey: 'appShortcutsPrompt.toggleDislike',
+        defaultKeys: [normalizedKeys.ctrlKey, 'D']
+      },
+      {
         id: 'upPlaybackRate',
         labelKey: 'appShortcutsPrompt.upPlaybackRate',
         defaultKeys: [normalizedKeys.ctrlKey, ']']

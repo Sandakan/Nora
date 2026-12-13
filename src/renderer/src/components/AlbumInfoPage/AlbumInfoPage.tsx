@@ -11,6 +11,7 @@ import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { albumQuery } from '@renderer/queries/albums';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -67,9 +68,7 @@ export function AlbumInfoPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = albumSongs
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = albumSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'album', false, albumData.albumId, false);
       playSong(currSongId, true);
     },
@@ -96,7 +95,7 @@ export function AlbumInfoPage() {
             iconName: 'shuffle',
             clickHandler: () =>
               createQueue(
-                albumSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                albumSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'songs',
                 true,
                 albumData.albumId,
@@ -131,7 +130,7 @@ export function AlbumInfoPage() {
             iconName: 'play_arrow',
             clickHandler: () =>
               createQueue(
-                albumSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                albumSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'songs',
                 false,
                 albumData.albumId,

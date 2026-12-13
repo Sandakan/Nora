@@ -7,7 +7,8 @@ export interface AppUpdateContextType {
     menuItems?: ContextMenuItem[],
     pageX?: number,
     pageY?: number,
-    contextMenuData?: ContextMenuAdditionalData
+    contextMenuData?: ContextMenuAdditionalData,
+    options?: { isHoverTriggered?: boolean }
   ) => void;
   changePromptMenuData: (isVisible: boolean, content?: ReactNode, className?: string) => void;
   changeUpNextSongData: (upNextSongData?: AudioPlayerData) => void;
@@ -29,7 +30,12 @@ export interface AppUpdateContextType {
   toggleQueueShuffle: () => void;
   toggleSongPlayback: () => void;
   toggleRepeat: (newState?: RepeatTypes) => void;
-  toggleIsFavorite: (isFavorite: boolean, onlyChangeCurrentSongData?: boolean) => void;
+  setCurrentSongReaction: (
+    reaction: SongReaction,
+    onlyChangeCurrentSongData?: boolean
+  ) => Promise<void> | void;
+  toggleIsFavorite: (isFavorite?: boolean, onlyChangeCurrentSongData?: boolean) => void;
+  toggleIsDisliked: (isDisliked?: boolean, onlyChangeCurrentSongData?: boolean) => void;
   toggleMutedState: (isMuted?: boolean) => void;
   updateVolume: (volume: number) => void;
   updateSongPosition: (position: number) => void;

@@ -35,6 +35,9 @@ export interface KeyboardShortcutDependencies {
   /** Toggle favorite status of current song */
   toggleIsFavorite: () => void;
 
+  /** Toggle dislike status of current song */
+  toggleIsDisliked: () => void;
+
   /** Add new notifications */
   addNewNotifications: (notifications: AppNotification[]) => void;
 
@@ -97,6 +100,7 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
     toggleShuffling,
     toggleRepeat,
     toggleIsFavorite,
+    toggleIsDisliked,
     addNewNotifications,
     updatePlayerType,
     toggleMultipleSelections,
@@ -188,6 +192,9 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
             break;
           case 'toggleFavorite':
             toggleIsFavorite();
+            break;
+          case 'toggleDislike':
+            toggleIsDisliked();
             break;
           case 'upPlaybackRate':
             updatedPlaybackRate = store.state.player.playbackRate || 1;
@@ -298,6 +305,7 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
       toggleShuffling,
       toggleRepeat,
       toggleIsFavorite,
+      toggleIsDisliked,
       addNewNotifications,
       t,
       navigate,

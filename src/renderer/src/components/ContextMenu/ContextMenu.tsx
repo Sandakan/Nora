@@ -1,15 +1,29 @@
+import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
+import {
+  cancelHoverContextMenuClose,
+  scheduleHoverContextMenuClose
+} from '@renderer/other/contextMenuHoverController';
 import { store } from '@renderer/store/store';
 import { useSelector } from '@tanstack/react-store';
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  memo,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties
+} from 'react';
 
 import ContextMenuDataItem from './ContextMenuDataItem';
 import ContextMenuItem from './ContextMenuItem';
 
 const ContextMenu = memo(() => {
   const contextMenuData = useSelector(store, (state) => state.contextMenuData);
+  const { updateContextMenuData } = useContext(AppUpdateContext);
 
-  const { isVisible, menuItems, data } = contextMenuData;
+  const { isVisible, menuItems, data, isHoverTriggered } = contextMenuData;
 
   const contextMenuRef = useRef(null as null | HTMLDivElement);
   const [dimensions, setDimensions] = useState({
@@ -87,6 +101,14 @@ const ContextMenu = memo(() => {
         !data && 'pt-2'
       } bg-context-menu-background/90 text-font-color-black dark:bg-dark-context-menu-background/90 dark:text-font-color-white absolute z-50 h-fit w-fit min-w-[15rem] origin-top-left overflow-hidden overflow-y-auto rounded-lg pt-1 pb-1 shadow-[10px_0px_53px_0px_rgba(0,0,0,0.22)] backdrop-blur-md transition-[opacity,scale,transform,visibility,width,height]!`}
       onClick={(e) => e.stopPropagation()}
+      onMouseEnter={() => {
+        if (isHoverTriggered) cancelHoverContextMenuClose();
+      }}
+      onMouseLeave={() => {
+        if (isHoverTriggered) {
+          scheduleHoverContextMenuClose(150, () => updateContextMenuData(false));
+        }
+      }}
       style={{
         top: dimensions.positionY,
         left: dimensions.positionX,

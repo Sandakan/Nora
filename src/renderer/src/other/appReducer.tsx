@@ -48,7 +48,7 @@ export type AppReducerStateActions =
   | { type: 'UPDATE_MUTED_STATE'; data?: boolean }
   | { type: 'UPDATE_SONG_POSITION'; data: number }
   | { type: 'UPDATE_IS_REPEATING_STATE'; data: RepeatTypes }
-  | { type: 'TOGGLE_IS_FAVORITE_STATE'; data?: boolean }
+  | { type: 'UPDATE_CURRENT_SONG_REACTION'; data?: SongReaction }
   | { type: 'TOGGLE_SHUFFLE_STATE'; data?: boolean }
   | { type: 'UPDATE_VOLUME_VALUE'; data: number }
   | { type: 'UPDATE_QUEUE'; data: PlayerQueueJson }
@@ -214,12 +214,13 @@ export const reducer = (state: AppReducer, action: AppReducerStateActions): AppR
         }
       };
     }
-    case 'TOGGLE_IS_FAVORITE_STATE':
+    case 'UPDATE_CURRENT_SONG_REACTION':
       return {
         ...state,
         currentSongData: {
           ...state.currentSongData,
-          isAFavorite: action.data ?? !state.currentSongData.isAFavorite
+          reaction:
+            action.data ?? (state.currentSongData.reaction === 'liked' ? 'neutral' : 'liked')
         }
       };
     case 'TOGGLE_SHUFFLE_STATE': {

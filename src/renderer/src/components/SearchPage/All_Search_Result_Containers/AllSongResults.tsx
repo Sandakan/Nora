@@ -1,4 +1,5 @@
 import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useCallback, useContext } from 'react';
 
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
@@ -22,9 +23,7 @@ const AllSongResults = (prop: Props) => {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = songData
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = songData.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'songs', false, undefined, false);
       playSong(currSongId, true);
     },

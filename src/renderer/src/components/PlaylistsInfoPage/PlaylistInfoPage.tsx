@@ -11,6 +11,7 @@ import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/
 import { playlistQuery } from '@renderer/queries/playlists';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -87,9 +88,7 @@ export default function PlaylistInfoPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = playlistSongs
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = playlistSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'playlist', false, playlistData.playlistId, false);
       playSong(currSongId, true);
     },
@@ -125,9 +124,7 @@ export default function PlaylistInfoPage() {
   }, [addNewNotifications, changePromptMenuData, t]);
 
   const addSongsToQueue = useCallback(() => {
-    const validSongIds = playlistSongs
-      .filter((song) => !song.isBlacklisted)
-      .map((song) => song.songId);
+    const validSongIds = playlistSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
     updateQueueData(undefined, [...queue.songIds, ...validSongIds]);
     addNewNotifications([
       {
@@ -143,7 +140,7 @@ export default function PlaylistInfoPage() {
   const shuffleAndPlaySongs = useCallback(
     () =>
       createQueue(
-        playlistSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+        playlistSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
         'playlist',
         true,
         playlistData.playlistId,
@@ -155,7 +152,7 @@ export default function PlaylistInfoPage() {
   const playAllSongs = useCallback(
     () =>
       createQueue(
-        playlistSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+        playlistSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
         'songs',
         false,
         playlistData.playlistId,

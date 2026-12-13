@@ -3,7 +3,7 @@ import path from 'path';
 
 import { SpecialPlaylists } from '@common/playlists.enum';
 import { getPlaylistByName, linkSongsWithPlaylist } from '@main/db/queries/playlists';
-import { getSongsInPathList, updateSongFavoriteStatuses } from '@main/db/queries/songs';
+import { getSongsInPathList, updateSongReactions } from '@main/db/queries/songs';
 import type { OpenDialogOptions } from 'electron';
 
 import { appPreferences } from '../../../package.json';
@@ -88,7 +88,7 @@ const importPlaylist = async (targetPlaylistId?: number) => {
             // Favorites special playlist mode: mark songs as favorite instead of creating playlist
             if (isImportingToFavorites) {
               try {
-                await updateSongFavoriteStatuses(songIdNumbers, true);
+                await updateSongReactions(songIdNumbers, 'liked');
 
                 logger.info(`Imported ${songIdNumbers.length} songs to Favorites playlist.`, {
                   fileName,

@@ -56,9 +56,9 @@ import sendAudioData from './core/sendAudioData';
 import sendAudioDataFromPath from './core/sendAudioDataFromPath';
 import sendPlaylistData from './core/sendPlaylistData';
 import sendSongID3Tags from './core/sendSongMetadata';
+import setSongReaction from './core/setSongReaction';
 import toggleBlacklistFolders from './core/toggleBlacklistFolders';
 import toggleLikeArtists from './core/toggleLikeArtists';
-import toggleLikeSongs from './core/toggleLikeSongs';
 import updateSongListeningData from './core/updateSongListeningData';
 import {
   addIgnoredArtist,
@@ -218,8 +218,8 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       sendAudioDataFromPath(songPath)
     );
 
-    ipcMain.handle('app/toggleLikeSongs', (_, songIds: number[], likeSong?: boolean) =>
-      toggleLikeSongs(songIds, likeSong)
+    ipcMain.handle('app/setSongReaction', (_, songIds: number[], reaction?: SongReaction) =>
+      setSongReaction(songIds, reaction)
     );
 
     ipcMain.handle('app/toggleLikeArtists', (_, artistIds: number[], likeArtist?: boolean) =>
@@ -852,8 +852,11 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/playback/jumpToQueueIndex', (_, position: number, autoPlay = true) =>
       playbackService.jumpToQueueIndex(position, autoPlay)
     );
-    ipcMain.handle('app/playback/updateCurrentSongFavorite', (_, isFavorite: boolean) =>
-      playbackService.updateCurrentSongFavorite(isFavorite)
+    ipcMain.handle('app/playback/updateCurrentSongReaction', (_, reaction: SongReaction) =>
+      playbackService.updateCurrentSongReaction(reaction)
+    );
+    ipcMain.handle('app/playback/skipNextIfAvailable', () =>
+      playbackService.skipForwardIfNextAvailable()
     );
 
     ipcMain.handle('app/getAppUpdateStatus', () => getAppUpdateStatus());
