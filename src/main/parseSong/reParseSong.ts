@@ -8,6 +8,7 @@ import type { songs } from '@main/db/schema';
 import { convertToSongData } from '@main/utils/convert';
 import { File } from 'node-taglib-sharp';
 
+import { toPathKey } from '../fs/folderPathUtils';
 import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
 import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
@@ -28,29 +29,55 @@ import {
   getAlbumInfoFromSong,
   getArtistNamesFromSong,
   getGenreInfoFromSong,
-  getSongDurationFromSong
+  getSongDurationFromSong,
+  isIncompleteFileParseError,
+  isTransientParseError,
+  RETRY_DELAYS_MS,
+  waitForDelay
 } from './parseSong';
 
-const reParseSong = async (filePath: string) => {
-  const songPath = removeDefaultAppProtocolFromFilePath(filePath);
+const inFlightReparses = new Map<string, Promise<SongData | undefined>>();
+
+const readSongFileWithRetry = async (songPath: string) => {
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const stats = await fs.stat(songPath);
+      const file = File.createFromPath(songPath);
+      return { stats, file };
+    } catch (error) {
+      const isRetryable = isTransientParseError(error) || isIncompleteFileParseError(error);
+      if (!isRetryable || attempt >= RETRY_DELAYS_MS.length) {
+        throw error;
+      }
+
+      const delayMs = RETRY_DELAYS_MS[attempt];
+      logger.debug(
+        `Failed to read song metadata during reparse. Retrying in ${delayMs}ms (attempt ${attempt + 1}/${RETRY_DELAYS_MS.length}).`,
+        { error, songPath }
+      );
+      await waitForDelay(delayMs);
+    }
+  }
+
+  throw new Error(`Exhausted retries reading song file: ${songPath}`);
+};
+
+const runReParseSong = async (
+  filePath: string,
+  songPath: string
+): Promise<SongData | undefined> => {
   const songData = await getSongByPath(songPath);
   try {
     if (songData) {
       const song = convertToSongData(songData);
       const { songId, isArtworkAvailable, artworkPaths: oldArtworkPaths } = song;
-      const stats = await fs.stat(songPath);
-
-      const file = File.createFromPath(songPath);
+      const { stats, file } = await readSongFileWithRetry(songPath);
       const metadata = file.tag;
 
       const songTitle =
         metadata.title || path.basename(songPath, path.extname(songPath)) || 'Unknown Title';
 
       if (metadata) {
-        if (isArtworkAvailable && !oldArtworkPaths.isDefaultArtwork) {
-          await removeArtwork(oldArtworkPaths);
-        }
-
         const updatedSong: Partial<typeof songs.$inferInsert> = {
           title: songTitle,
           duration: Number(
@@ -99,7 +126,7 @@ const reParseSong = async (filePath: string) => {
 
           // No need to delete playlists, play events, seek events, or skip events as they will be the same even after re-parsing.
 
-          updateSongByPath(songPath, updatedSong, trx);
+          await updateSongByPath(songPath, updatedSong, trx);
 
           const artworkData = await storeArtworks(
             'songs',
@@ -116,7 +143,7 @@ const reParseSong = async (filePath: string) => {
             {
               songId: songData.id,
               artworkId: artworkData[0].id,
-              songYear: songData.year,
+              songYear: updatedSong.year ?? songData.year,
               artists: artistsData,
               albumArtists: albumArtistsData,
               albumName: albumData,
@@ -159,6 +186,18 @@ const reParseSong = async (filePath: string) => {
           };
         });
 
+        // Delete previous artwork files only after the new artwork and DB transaction commit
+        // so a transient Windows lock never leaves the song pointing at deleted artwork.
+        if (isArtworkAvailable && !oldArtworkPaths.isDefaultArtwork) {
+          await removeArtwork(oldArtworkPaths).catch((err) => {
+            logger.warn('Failed to remove previous artwork files after reparsing song.', {
+              err,
+              songPath,
+              oldArtworkPaths
+            });
+          });
+        }
+
         // Trigger background audio feature extraction
         indexSongAudioFeatures(songData.id, songPath).catch((err) => {
           logger.debug('Background feature extraction deferred/failed on reparse', { err });
@@ -169,7 +208,7 @@ const reParseSong = async (filePath: string) => {
         });
         sendMessageToRenderer({
           messageCode: 'SONG_REPARSE_SUCCESS',
-          data: { title: song.title }
+          data: { title: songTitle }
         });
 
         dataUpdateEvent('songs/updatedSong', [songId]);
@@ -184,8 +223,24 @@ const reParseSong = async (filePath: string) => {
     return undefined;
   } catch (error) {
     logger.error('Error occurred when re-parsing the song.', { error, filePath });
-    return sendMessageToRenderer({ messageCode: 'SONG_REPARSE_FAILED' });
+    sendMessageToRenderer({ messageCode: 'SONG_REPARSE_FAILED' });
+    return undefined;
   }
+};
+
+const reParseSong = (filePath: string): Promise<SongData | undefined> => {
+  const songPath = removeDefaultAppProtocolFromFilePath(filePath);
+  const pathKey = toPathKey(songPath);
+  const existing = inFlightReparses.get(pathKey);
+  if (existing) {
+    return existing;
+  }
+
+  const task = runReParseSong(filePath, songPath).finally(() => {
+    inFlightReparses.delete(pathKey);
+  });
+  inFlightReparses.set(pathKey, task);
+  return task;
 };
 
 export default reParseSong;

@@ -54,7 +54,7 @@ import checkForUpdates from './update';
 import { savePendingMetadataUpdates } from './updateSong/updateSongId3Tags';
 import logMemoryCheckpoint from './utils/memoryProfiler';
 
-sharp.cache({ memory: 25, files: 10, items: 50 });
+sharp.cache({ memory: 25, files: 0, items: 50 });
 sharp.concurrency(1);
 logMemoryCheckpoint('main-module-init');
 

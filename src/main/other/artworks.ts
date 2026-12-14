@@ -55,17 +55,18 @@ const createArtworks = async (
 
       // const start1 = timeEnd(start, 'Time to save optimized artwork.');
 
-      sharp(artwork, { animated: true })
-        .webp()
-        .toFile(imgPath)
+      try {
+        await sharp(artwork, { animated: true }).webp().toFile(imgPath);
         // .then(() => timeEnd(start1, 'Time to save full-resolution artwork.'))
-        .catch((error) => {
-          logger.error(`Failed to create an full-resolution song artwork.`, {
-            error,
-            optimizedImgPath
-          });
-          throw error;
+      } catch (error) {
+        logger.error(`Failed to create an full-resolution song artwork.`, {
+          error,
+          imgPath
         });
+        // Clean up the optimized file so a failed full-res write does not leave orphan artwork.
+        await fs.unlink(optimizedImgPath).catch(() => undefined);
+        throw error;
+      }
 
       return {
         isDefaultArtwork: false,
@@ -156,6 +157,31 @@ export const updateArtworkData = async (
   }
 };
 
+const ARTWORK_UNLINK_RETRY_DELAYS_MS = [100, 250, 500, 1000] as const;
+const TRANSIENT_UNLINK_ERROR_CODES = new Set(['EBUSY', 'EPERM', 'EAGAIN', 'EACCES']);
+
+const isTransientUnlinkError = (error: unknown): boolean =>
+  isAnErrorWithCode(error) &&
+  typeof error.code === 'string' &&
+  TRANSIENT_UNLINK_ERROR_CODES.has(error.code);
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const removeFileWithRetry = async (filePath: string): Promise<void> => {
+  for (let attempt = 0; attempt <= ARTWORK_UNLINK_RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      await fs.unlink(filePath);
+      return;
+    } catch (error) {
+      if (isTransientUnlinkError(error) && attempt < ARTWORK_UNLINK_RETRY_DELAYS_MS.length) {
+        await delay(ARTWORK_UNLINK_RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      throw error;
+    }
+  }
+};
+
 const manageArtworkRemovalErrors = (error: Error) => {
   if (isAnErrorWithCode(error) && error.code === 'ENOENT')
     return logger.error('Failed to remove artwork.', { error });
@@ -164,12 +190,12 @@ const manageArtworkRemovalErrors = (error: Error) => {
 
 export const removeArtwork = async (artworkPaths: ArtworkPaths, type: QueueTypes = 'songs') => {
   try {
-    await fs
-      .unlink(removeDefaultAppProtocolFromFilePath(artworkPaths.artworkPath))
-      .catch(manageArtworkRemovalErrors);
-    await fs
-      .unlink(removeDefaultAppProtocolFromFilePath(artworkPaths.optimizedArtworkPath))
-      .catch(manageArtworkRemovalErrors);
+    await removeFileWithRetry(removeDefaultAppProtocolFromFilePath(artworkPaths.artworkPath)).catch(
+      manageArtworkRemovalErrors
+    );
+    await removeFileWithRetry(
+      removeDefaultAppProtocolFromFilePath(artworkPaths.optimizedArtworkPath)
+    ).catch(manageArtworkRemovalErrors);
   } catch (error) {
     logger.error(`Failed to remove a ${type} artwork.`, { error, artworkPaths });
     throw new Error(`Error occurred when removing a ${type} artwork.`);
@@ -192,11 +218,11 @@ export const removeArtworks = async (artworkIds: number[], trx: DB | DBTransacti
     const artworks = await deleteArtworks(artworkIds, trx);
 
     await Promise.allSettled(
-      artworks.map((artwork) => {
-        fs.unlink(removeDefaultAppProtocolFromFilePath(artwork.path)).catch(
+      artworks.map((artwork) =>
+        removeFileWithRetry(removeDefaultAppProtocolFromFilePath(artwork.path)).catch(
           manageArtworkRemovalErrors
-        );
-      })
+        )
+      )
     );
   } catch (error) {
     logger.error('Failed to remove artwork.', { error });

@@ -575,5 +575,56 @@ describe('tryToParseSong', () => {
       const { saveSong } = await import('../../../../src/main/db/queries/songs');
       expect(saveSong).not.toHaveBeenCalled();
     });
+
+    test('should suppress logger.error on intermediate retryable attempts when retry succeeds', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/song-retry-quiet.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const logger = (await import('../../../../src/main/logger')).default;
+
+      vi.mocked(isSongWithPathAvailable)
+        .mockRejectedValueOnce(new Error('MPEG audio header not found'))
+        .mockResolvedValue(false);
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+      await vi.advanceTimersByTimeAsync(500);
+      await promise;
+
+      const parseErrorCalls = vi
+        .mocked(logger.error)
+        .mock.calls.filter((call) => call[0] === 'Error occurred when parsing a song.');
+      expect(parseErrorCalls).toHaveLength(0);
+      vi.useRealTimers();
+    });
+
+    test('should log logger.error once after all transient retries are exhausted', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/song-retry-exhausted.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const logger = (await import('../../../../src/main/logger')).default;
+
+      vi.mocked(isSongWithPathAvailable).mockRejectedValue(
+        new Error('MPEG audio header not found')
+      );
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+      const caught = promise ? promise.catch((err) => err) : undefined;
+
+      for (const delayMs of [500, 1000, 2000, 4000]) {
+        await vi.advanceTimersByTimeAsync(delayMs);
+      }
+
+      const result = await caught;
+      expect(result).toBeInstanceOf(Error);
+      const parseErrorCalls = vi
+        .mocked(logger.error)
+        .mock.calls.filter((call) => call[0] === 'Error occurred when parsing a song.');
+      expect(parseErrorCalls).toHaveLength(1);
+      vi.useRealTimers();
+    });
   });
 });

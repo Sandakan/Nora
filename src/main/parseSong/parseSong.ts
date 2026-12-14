@@ -23,7 +23,7 @@ const pathsQueue = new Set<string>();
 export const ARTIST_SEPARATOR_REGEX = /[,&]/gm;
 
 const TRANSIENT_ERROR_CODES = new Set(['EBUSY', 'EAGAIN', 'EACCES', 'EPERM', 'EMFILE', 'ENFILE']);
-const RETRY_DELAYS_MS = [500, 1000, 2000, 4000] as const;
+export const RETRY_DELAYS_MS = [500, 1000, 2000, 4000] as const;
 
 export const isTransientParseError = (error: unknown): boolean => {
   if (!(error instanceof Error)) return false;
@@ -43,7 +43,7 @@ export interface TryToParseSongOptions {
   retryIncompleteFile?: boolean;
 }
 
-const delay = (ms: number, abortSignal?: AbortSignal): Promise<void> =>
+export const waitForDelay = (ms: number, abortSignal?: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
     if (abortSignal?.aborted) {
       reject(abortSignal.reason ?? new Error('Aborted'));
@@ -88,7 +88,7 @@ export const tryToParseSong = (
           }
 
           try {
-            await parseSong(songPath, folderId, reparseToSync, noRendererMessages);
+            await parseSong(songPath, folderId, reparseToSync, noRendererMessages, true);
             logger.debug(`song added to the library.`, { songPath });
             const removedUnparsable = await removeUnparsableSongByPath(songPath).catch((err) => {
               logger.debug('Failed to clear unparsable song record after parse success.', {
@@ -110,6 +110,10 @@ export const tryToParseSong = (
               (retryIncompleteFile && isIncompleteFileParseError(error));
             const canRetry = isRetryable && attempt < RETRY_DELAYS_MS.length;
             if (!canRetry) {
+              logger.error('Error occurred when parsing a song.', {
+                error,
+                absoluteFilePath: songPath
+              });
               logger.debug(
                 isRetryable
                   ? `Failed to parse a newly added song while the app is open. Failed ${RETRY_DELAYS_MS.length} of ${RETRY_DELAYS_MS.length} retry efforts.`
@@ -146,7 +150,7 @@ export const tryToParseSong = (
               `Failed to parse song data. Retrying in ${delayMs}ms (attempt ${attempt + 1}/${RETRY_DELAYS_MS.length}).`,
               { error, songPath }
             );
-            await delay(delayMs, abortSignal);
+            await waitForDelay(delayMs, abortSignal);
           }
         }
       } finally {
@@ -171,7 +175,8 @@ export const parseSong = async (
   absoluteFilePath: string,
   folderId?: number,
   reparseToSync = false,
-  noRendererMessages = false
+  noRendererMessages = false,
+  suppressErrorLog = false
 ): Promise<SongData | undefined> => {
   // const start = timeStart();
   logger.debug(`Starting the parsing process of song '${path.basename(absoluteFilePath)}'.`);
@@ -435,10 +440,12 @@ export const parseSong = async (
     });
     return undefined;
   } catch (error) {
-    logger.error(`Error occurred when parsing a song.`, {
-      error,
-      absoluteFilePath
-    });
+    if (!suppressErrorLog) {
+      logger.error(`Error occurred when parsing a song.`, {
+        error,
+        absoluteFilePath
+      });
+    }
     throw error;
   } finally {
     parseQueue.delete(absoluteFilePath);
