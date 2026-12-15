@@ -18,4 +18,7 @@ audio-engine/dist/*.node
 # Downloaded test audio fixtures
 test/assets/sample.*
 
+# Manual benchmark reports
+test/benchmarks/reports/
+
 
