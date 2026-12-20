@@ -14,7 +14,7 @@ import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { getDefaultArtworkPaths } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
 import type { ParsedSongBatchItem } from '../workers/parseWorkerTypes';
-import { parseSongInWorker, resolveEffectiveWorkerCount } from '../workers/songParseWorkerPool';
+import { getEffectivePoolSize, parseSongInWorker } from '../workers/songParseWorkerPool';
 import {
   type BatchCommitResult,
   commitParsedSongsBatch,
@@ -174,7 +174,7 @@ export const ingestSongsWithWorkers = async (
   let flushChain: Promise<void> = Promise.resolve();
   let processedCount = summary.skippedExisting;
   let anyUnparsableCleared = false;
-  const workerCount = resolveEffectiveWorkerCount();
+  const workerCount = await getEffectivePoolSize();
   const pipelineStart = performance.now();
   const inFlightLimit = Math.max(2, workerCount * 2);
 

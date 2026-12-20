@@ -75,7 +75,7 @@ export const setConfiguredWorkerCount = (count: number): void => {
   configuredWorkerCount = Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0;
 };
 
-const getEffectivePoolSize = async (): Promise<number> => {
+export const getEffectivePoolSize = async (): Promise<number> => {
   let pref = configuredWorkerCount;
   if (workerCountProvider) {
     try {
