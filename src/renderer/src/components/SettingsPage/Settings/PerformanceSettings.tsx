@@ -1,4 +1,5 @@
 import { useUiPreferences } from '@renderer/hooks/useSettings';
+import type { TFunction } from 'i18next';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -53,9 +54,9 @@ const interpolateMetrics = (workers: number): { songsPerMin: number; extraRssMB:
     const a = BENCHMARK_POINTS[i];
     const b = BENCHMARK_POINTS[i + 1];
     if (workers >= a.workers && workers <= b.workers) {
-      const t = (workers - a.workers) / (b.workers - a.workers);
-      const songsPerSec = a.songsPerSec + (b.songsPerSec - a.songsPerSec) * t;
-      const extraRssMB = a.extraRssMB + (b.extraRssMB - a.extraRssMB) * t;
+      const ratio = (workers - a.workers) / (b.workers - a.workers);
+      const songsPerSec = a.songsPerSec + (b.songsPerSec - a.songsPerSec) * ratio;
+      const extraRssMB = a.extraRssMB + (b.extraRssMB - a.extraRssMB) * ratio;
       return {
         songsPerMin: Math.round(songsPerSec * 60),
         extraRssMB: Math.round(extraRssMB)
@@ -66,51 +67,66 @@ const interpolateMetrics = (workers: number): { songsPerMin: number; extraRssMB:
   return { songsPerMin: Math.round(last.songsPerSec * 60), extraRssMB: last.extraRssMB };
 };
 
-const getWorkerInsight = (workers: number, maxThreads: number): WorkerInsight => {
+const getWorkerInsight = (workers: number, maxThreads: number, t: TFunction): WorkerInsight => {
   const { songsPerMin, extraRssMB } = interpolateMetrics(workers);
   const roundedSongsPerMin = Math.round(songsPerMin / 10) * 10;
-  const songsPerMinLabel = `~${roundedSongsPerMin.toLocaleString()} songs/min`;
-  const ramLabel = `~+${Math.round(extraRssMB / 5) * 5} MB RAM`;
+  const roundedRam = Math.round(extraRssMB / 5) * 5;
+  const songsPerMinLabel = t('settingsPage.parsingWorkersSongsPerMin', {
+    count: roundedSongsPerMin.toLocaleString()
+  });
+  const ramLabel = t('settingsPage.parsingWorkersRamEstimate', { ram: roundedRam });
 
   if (workers <= 2) {
     return {
-      label: workers === 1 ? 'Lowest RAM' : 'Low RAM',
+      label: t(
+        workers === 1
+          ? 'settingsPage.parsingWorkersLabelLowestRam'
+          : 'settingsPage.parsingWorkersLabelLowRam'
+      ),
       songsPerMinLabel,
       ramLabel,
-      summary:
+      summary: t(
         workers === 1
-          ? 'Minimal memory footprint; large folder imports take the longest.'
-          : 'Good for lower-memory systems while keeping playback and UI responsive.',
+          ? 'settingsPage.parsingWorkersSummaryLowestRam'
+          : 'settingsPage.parsingWorkersSummaryLowRam'
+      ),
       tone: 'warning'
     };
   }
 
   if (workers <= 6) {
+    const labelKey =
+      workers === DEFAULT_WORKER_COUNT
+        ? 'settingsPage.parsingWorkersLabelBalancedDefault'
+        : workers === 6
+          ? 'settingsPage.parsingWorkersLabelSweetSpot'
+          : 'settingsPage.parsingWorkersLabelBalanced';
     return {
-      label:
-        workers === DEFAULT_WORKER_COUNT
-          ? 'Balanced (Default)'
-          : workers === 6
-            ? 'Sweet Spot'
-            : 'Balanced',
+      label: t(labelKey),
       songsPerMinLabel,
       ramLabel,
-      summary:
+      summary: t(
         workers === 6
-          ? 'Best speed-per-MB for large libraries if you have spare RAM.'
-          : 'Recommended balance of import speed and memory usage.',
+          ? 'settingsPage.parsingWorkersSummarySweetSpot'
+          : 'settingsPage.parsingWorkersSummaryBalanced'
+      ),
       tone: 'success'
     };
   }
 
   return {
-    label: workers >= maxThreads ? 'All Threads (High RAM)' : 'High RAM',
+    label: t(
+      workers >= maxThreads
+        ? 'settingsPage.parsingWorkersLabelAllThreads'
+        : 'settingsPage.parsingWorkersLabelHighRam'
+    ),
     songsPerMinLabel,
     ramLabel,
-    summary:
+    summary: t(
       workers >= maxThreads
-        ? 'Minimal gain over 6 due to database write limits; may reduce UI responsiveness.'
-        : 'Diminishing returns over 6 due to database write limits; noticeably higher RAM.',
+        ? 'settingsPage.parsingWorkersSummaryAllThreads'
+        : 'settingsPage.parsingWorkersSummaryHighRam'
+    ),
     tone: 'error'
   };
 };
@@ -132,7 +148,7 @@ const PerformanceSettings = () => {
       ? defaultClamped
       : Math.min(maxThreads, Math.max(1, Math.floor(rawCount)));
 
-  const insight = getWorkerInsight(selectedWorkers, maxThreads);
+  const insight = getWorkerInsight(selectedWorkers, maxThreads, t);
   const toneClass = TONE_CLASSES[insight.tone];
   const fillPercent = maxThreads > 1 ? ((selectedWorkers - 1) / (maxThreads - 1)) * 100 : 100;
   const tickValues =
@@ -231,7 +247,7 @@ const PerformanceSettings = () => {
               </div>
             </div>
             <Button
-              label={t('settingsPage.resetToDefault')}
+              label={t('settingsPage.resetToDefault', { count: defaultClamped })}
               iconName="restart_alt"
               isDisabled={selectedWorkers === defaultClamped}
               clickHandler={() => setPreference('parsingWorkerCount', defaultClamped)}
