@@ -39,7 +39,7 @@ import { startWatchingAllRoots, stopAllFolderWatchers } from './fs/folderWatcher
 import { reconcileLibraryFolders } from './fs/reconcileLibraryFolders';
 import { handleFileProtocol } from './handleFileProtocol';
 import { initializeIPC } from './ipc';
-import logger from './logger';
+import logger, { toggleVerboseLogs } from './logger';
 import { cleanupStaleArtworkTempFiles, clearTempArtworkFolder } from './other/artworks';
 import { clearDiscordRpcActivity } from './other/discordRPC';
 import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
@@ -599,6 +599,13 @@ function scheduleStartupLibraryTasks(signal: AbortSignal): void {
     if (signal.aborted) return;
 
     logger.info('Started checking for new songs during the application start.');
+    void getUserSettings()
+      .then((settings) => {
+        toggleVerboseLogs(Boolean(settings.saveVerboseLogs));
+      })
+      .catch((err) => {
+        logger.debug('Failed to apply initial verbose logging setting.', { err });
+      });
     setWorkerCountProvider(async () => {
       const settings = await getUserSettings();
       return settings.uiPreferences.parsingWorkerCount ?? 0;

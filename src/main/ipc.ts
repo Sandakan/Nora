@@ -80,7 +80,7 @@ import {
 } from './db/queries/userPreferences';
 import { isPathInside } from './fs/folderPathUtils';
 import { removeDefaultAppProtocolFromFilePath } from './fs/resolveFilePaths';
-import logger, { logFilePath } from './logger';
+import logger, { logFilePath, toggleVerboseLogs } from './logger';
 import {
   allowScreenSleeping,
   changePlayerType,
@@ -257,6 +257,9 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       }
       if (settings.enableDiscordRPC === false) {
         void clearDiscordRpcActivity(true);
+      }
+      if (typeof settings.saveVerboseLogs === 'boolean') {
+        toggleVerboseLogs(settings.saveVerboseLogs);
       }
       return saveUserSettings(settings);
     });

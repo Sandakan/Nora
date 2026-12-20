@@ -175,6 +175,16 @@ export const ingestSongsWithWorkers = async (
   let processedCount = summary.skippedExisting;
   let anyUnparsableCleared = false;
   const workerCount = resolveEffectiveWorkerCount();
+  const pipelineStart = performance.now();
+  const inFlightLimit = Math.max(2, workerCount * 2);
+
+  logger.info('Starting song parsing pipeline.', {
+    totalDiscovered: inputs.length,
+    toParse: toParse.length,
+    skippedExisting: summary.skippedExisting,
+    workerCount,
+    inFlightLimit
+  });
 
   const doFlush = async (): Promise<void> => {
     if (flushTimer) {
@@ -189,6 +199,22 @@ export const ingestSongsWithWorkers = async (
     summary.committed += res.committedCount;
     summary.songsMissingPalette += res.songsMissingPalette;
     processedCount += res.committedCount;
+
+    const elapsedMs = Math.round(performance.now() - pipelineStart);
+    const songsPerSec =
+      elapsedMs > 0 ? Number(((summary.committed * 1000) / elapsedMs).toFixed(2)) : 0;
+    const percent = Math.round((processedCount / inputs.length) * 100);
+
+    logger.verbose('Song parsing batch committed.', {
+      batchCommitted: res.committedCount,
+      batchFailed: res.failedItems.length,
+      processed: processedCount,
+      total: inputs.length,
+      percent,
+      elapsedMs,
+      songsPerSec,
+      workerCount
+    });
 
     if (res.committedCount > 0) {
       emitBatchEvents(res);
@@ -224,7 +250,6 @@ export const ingestSongsWithWorkers = async (
 
   let cursor = 0;
   // Keep enough in-flight worker tasks to saturate the pool without unbounded memory buildup.
-  const inFlightLimit = Math.max(2, workerCount * 2);
 
   const runWorkerSlot = async (): Promise<void> => {
     while (cursor < toParse.length) {
@@ -279,6 +304,21 @@ export const ingestSongsWithWorkers = async (
   if (scheduleFallbackPalettes && summary.songsMissingPalette > 0) {
     setTimeout(generatePalettes, 1500);
   }
+
+  const totalElapsedMs = Math.round(performance.now() - pipelineStart);
+  const totalSongsPerSec =
+    totalElapsedMs > 0 ? Number(((summary.committed * 1000) / totalElapsedMs).toFixed(2)) : 0;
+
+  logger.info('Song parsing pipeline completed.', {
+    totalDiscovered: summary.totalDiscovered,
+    committed: summary.committed,
+    skippedExisting: summary.skippedExisting,
+    failed: summary.failed,
+    songsMissingPalette: summary.songsMissingPalette,
+    elapsedMs: totalElapsedMs,
+    songsPerSec: totalSongsPerSec,
+    workerCount
+  });
 
   return summary;
 };
