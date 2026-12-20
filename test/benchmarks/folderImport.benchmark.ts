@@ -16,6 +16,7 @@ import {
   type MemorySnapshot,
   printBenchmarkSummary,
   resolveBenchmarkConfig,
+  resolveNextDescription,
   saveBenchmarkReport
 } from './benchmarkUtils';
 
@@ -252,9 +253,16 @@ describe('Manual Folder Import Benchmark', () => {
 
     const peakRssMB = Math.max(...memoryCheckpoints.map((checkpoint) => checkpoint.rssMB));
 
+    const previousReport = await loadPreviousReport(REPORTS_DIR, config.normalizedSongsDir);
+    const description = resolveNextDescription(
+      config.description,
+      previousReport?.report.description
+    );
+
     const report: BenchmarkReport = {
       version: 1,
       timestamp: new Date().toISOString(),
+      description,
       songsDir: config.songsDir,
       normalizedSongsDir: config.normalizedSongsDir,
       environment: getEnvironmentInfo(),
@@ -295,7 +303,6 @@ describe('Manual Folder Import Benchmark', () => {
       peakRssMB
     };
 
-    const previousReport = await loadPreviousReport(REPORTS_DIR, config.normalizedSongsDir);
     const savedPath = await saveBenchmarkReport(report, REPORTS_DIR, config.customOutputPath);
     printBenchmarkSummary(report, savedPath, previousReport);
 

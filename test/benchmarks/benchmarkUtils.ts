@@ -6,6 +6,7 @@ import path from 'node:path';
 export interface BenchmarkConfig {
   songsDir: string;
   normalizedSongsDir: string;
+  description?: string;
   keepData: boolean;
   skipFeatures: boolean;
   customOutputPath?: string;
@@ -34,6 +35,7 @@ export interface TimingStats {
 export interface BenchmarkReport {
   version: 1;
   timestamp: string;
+  description?: string;
   songsDir: string;
   normalizedSongsDir: string;
   environment: {
@@ -115,10 +117,63 @@ export const resolveBenchmarkConfig = (): BenchmarkConfig => {
   return {
     songsDir,
     normalizedSongsDir: normalizeBenchmarkPath(songsDir),
+    description: process.env.BENCHMARK_DESCRIPTION?.trim() || undefined,
     keepData: process.env.BENCHMARK_KEEP_DATA === 'true',
     skipFeatures: process.env.BENCHMARK_SKIP_FEATURES === 'true',
     customOutputPath: process.env.BENCHMARK_OUTPUT_PATH?.trim() || undefined
   };
+};
+
+type ParsedRunLabel =
+  | { kind: 'generic'; run: number }
+  | { kind: 'named'; base: string; run: number };
+
+const parseRunLabel = (raw: string): ParsedRunLabel => {
+  const trimmed = raw.trim();
+  const genericMatch = trimmed.match(/^run-(\d+)$/);
+  if (genericMatch) {
+    return { kind: 'generic', run: Number(genericMatch[1]) };
+  }
+
+  const suffixedMatch = trimmed.match(/^(.+?)\s+\(run-(\d+)\)$/);
+  if (suffixedMatch) {
+    return { kind: 'named', base: suffixedMatch[1].trim(), run: Number(suffixedMatch[2]) };
+  }
+
+  return { kind: 'named', base: trimmed, run: 1 };
+};
+
+/**
+ * Resolves the description for the current benchmark run. Continues the previous run's label with
+ * `(run-N)` (or generic `run-N`) when no new description is provided, or when the explicit
+ * description still matches the previous base name.
+ */
+export const resolveNextDescription = (
+  explicitDescription?: string,
+  previousDescription?: string
+): string => {
+  const explicit = explicitDescription?.trim() || undefined;
+  const previous = previousDescription?.trim() || undefined;
+
+  if (!explicit) {
+    if (!previous) return 'run-1';
+    const prev = parseRunLabel(previous);
+    return prev.kind === 'generic' ? `run-${prev.run + 1}` : `${prev.base} (run-${prev.run + 1})`;
+  }
+
+  if (!previous) return explicit;
+
+  const prev = parseRunLabel(previous);
+  const curr = parseRunLabel(explicit);
+
+  if (curr.kind === 'generic' && prev.kind === 'generic') {
+    return `run-${prev.run + 1}`;
+  }
+  if (curr.kind === 'named' && prev.kind === 'named' && curr.base === prev.base) {
+    return `${prev.base} (run-${prev.run + 1})`;
+  }
+
+  return explicit;
 };
 
 export const captureMemorySnapshot = (label: string): MemorySnapshot => {
@@ -273,6 +328,7 @@ export const printBenchmarkSummary = (
   const lines: string[] = [
     '',
     '==================== NORA FOLDER BENCHMARK ====================',
+    `Description : ${report.description ?? 'none'}`,
     `Folder      : ${report.songsDir}`,
     `Timestamp   : ${report.timestamp}`,
     `Environment : Node ${report.environment.node} | ${report.environment.platform}-${report.environment.arch} | ${report.environment.cpuCount}x ${report.environment.cpuModel}`,
@@ -335,6 +391,7 @@ export const printBenchmarkSummary = (
     lines.push(
       '',
       `--- Comparison vs Previous Run (${prev.timestamp}) ---`,
+      ...(prev.description ? [`Baseline Desc        : ${prev.description}`] : []),
       `Baseline File        : ${previous.filePath}`,
       `Total Benchmark Time : ${formatDelta(report.stages.totalBenchmarkMs, prev.stages.totalBenchmarkMs, 'ms')}`,
       `Folder Scan          : ${formatDelta(report.stages.folderScanMs, prev.stages.folderScanMs, 'ms')}`,

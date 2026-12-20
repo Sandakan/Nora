@@ -159,6 +159,32 @@ npm run build
 > [!TIP]
 > If you encounter issues (such as `Error: Electron uninstall` or audio engine build errors), check out the [Troubleshooting Guide](docs/TROUBLESHOOTING.md).
 
+### Folder-Import Benchmark
+
+Measure Nora's real folder-scanning, parsing, artwork storage, palette generation, and audio feature indexing pipeline against a local music directory in an isolated temporary `userData` folder:
+
+```powershell
+# PowerShell
+$env:BENCHMARK_SONGS_DIR="C:\path\to\your\music"
+npm run benchmark -- "effort 0"
+```
+
+```bash
+# macOS / Linux
+BENCHMARK_SONGS_DIR="/path/to/your/music" npm run benchmark -- "effort 0"
+```
+
+Descriptions can be passed as a positional argument (`npm run benchmark -- "my label"`), with `--desc`, `--description`, or `-d`, or via the `BENCHMARK_DESCRIPTION` env var (in shell or `.env`). Precedence is CLI argument > `BENCHMARK_DESCRIPTION` > automatic continuation from the previous run for the same folder (appending `(run-N)`, or defaulting to `run-1` / `run-2` when no description has been set yet).
+
+Optional environment variables:
+
+- `BENCHMARK_DESCRIPTION` — label saved in the JSON report and shown in the summary/comparison output
+- `BENCHMARK_KEEP_DATA=true` — keep the temporary `userData` folder (`nora.pglite.db`, `song_covers/`, `logs/`) after the run
+- `BENCHMARK_SKIP_FEATURES=true` — skip Stage 4 acoustic feature indexing
+- `BENCHMARK_OUTPUT_PATH` — additionally write the JSON report to a custom path
+
+JSON reports are saved under `test/benchmarks/reports/` (gitignored) and each run compares its results against the latest prior report for the same folder.
+
 ## 📊 Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=Sandakan/Nora&type=Date)](https://star-history.com/#Sandakan/Nora&Date)
