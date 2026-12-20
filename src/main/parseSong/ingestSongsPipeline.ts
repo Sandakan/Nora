@@ -22,9 +22,7 @@ import {
 } from './batchCommitParsedSongs';
 import { isTransientParseError, RETRY_DELAYS_MS, waitForDelay } from './parseSong';
 
-const FAST_START_SONG_COUNT = 10;
-const FAST_START_BATCH_SIZE = 2;
-const STEADY_STATE_BATCH_SIZE = 25;
+const COMMIT_BATCH_SIZE = 25;
 const FLUSH_INTERVAL_MS = 250;
 
 export interface IngestSongInput {
@@ -271,12 +269,7 @@ export const ingestSongsWithWorkers = async (
         }
 
         pending.push({ payload, folderId: input.folderId });
-        const targetBatchSize =
-          summary.committed < FAST_START_SONG_COUNT
-            ? FAST_START_BATCH_SIZE
-            : STEADY_STATE_BATCH_SIZE;
-
-        if (pending.length >= targetBatchSize) {
+        if (pending.length >= COMMIT_BATCH_SIZE) {
           await scheduleFlush(true);
         } else {
           await scheduleFlush(false);
