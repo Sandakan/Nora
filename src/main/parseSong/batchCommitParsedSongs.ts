@@ -1,3 +1,5 @@
+import path from 'path';
+
 import { db } from '@main/db/db';
 import {
   createAlbum,
@@ -20,7 +22,6 @@ import {
 import { createGenre, getGenreWithTitle, linkSongToGenre } from '@main/db/queries/genres';
 import { saveSong } from '@main/db/queries/songs';
 import type { albums, artists, artworks, genres, songs } from '@main/db/schema';
-import path from 'path';
 
 import { DEFAULT_FILE_URL } from '../filesystem';
 import logger from '../logger';

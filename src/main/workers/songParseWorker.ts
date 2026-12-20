@@ -68,7 +68,10 @@ const writeFileAtomically = async (tempPath: string, finalPath: string): Promise
     return true;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
-    if ((code === 'EEXIST' || code === 'EPERM' || code === 'EBUSY') && (await fileExists(finalPath))) {
+    if (
+      (code === 'EEXIST' || code === 'EPERM' || code === 'EBUSY') &&
+      (await fileExists(finalPath))
+    ) {
       await fs.unlink(tempPath).catch(() => undefined);
       return false;
     }
@@ -241,7 +244,8 @@ const handleParseSong = async (req: ParseSongWorkerRequest): Promise<ParsedSongW
     const artists = getArtistNames(metadata.performers.join(', '));
     const albumArtists = getArtistNames(metadata.albumArtists.join(', '));
     const album = metadata.album || undefined;
-    const genres = Array.isArray(metadata.genres) && metadata.genres.length > 0 ? metadata.genres : [];
+    const genres =
+      Array.isArray(metadata.genres) && metadata.genres.length > 0 ? metadata.genres : [];
 
     return {
       songPath: req.songPath,

@@ -41,7 +41,6 @@ import { handleFileProtocol } from './handleFileProtocol';
 import { initializeIPC } from './ipc';
 import logger from './logger';
 import { cleanupStaleArtworkTempFiles, clearTempArtworkFolder } from './other/artworks';
-import { setWorkerCountProvider, shutdownWorkerPool } from './workers/songParseWorkerPool';
 import { clearDiscordRpcActivity } from './other/discordRPC';
 import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
 import { playbackService } from './playback';
@@ -54,6 +53,7 @@ import { savePendingSongLyrics } from './saveLyricsToSong';
 import checkForUpdates from './update';
 import { savePendingMetadataUpdates } from './updateSong/updateSongId3Tags';
 import logMemoryCheckpoint from './utils/memoryProfiler';
+import { setWorkerCountProvider, shutdownWorkerPool } from './workers/songParseWorkerPool';
 
 sharp.cache({ memory: 25, files: 0, items: 50 });
 sharp.concurrency(1);

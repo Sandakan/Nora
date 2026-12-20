@@ -14,20 +14,13 @@ import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { getDefaultArtworkPaths } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
 import type { ParsedSongBatchItem } from '../workers/parseWorkerTypes';
-import {
-  parseSongInWorker,
-  resolveEffectiveWorkerCount
-} from '../workers/songParseWorkerPool';
+import { parseSongInWorker, resolveEffectiveWorkerCount } from '../workers/songParseWorkerPool';
 import {
   type BatchCommitResult,
   commitParsedSongsBatch,
   createBatchImportCache
 } from './batchCommitParsedSongs';
-import {
-  isTransientParseError,
-  RETRY_DELAYS_MS,
-  waitForDelay
-} from './parseSong';
+import { isTransientParseError, RETRY_DELAYS_MS, waitForDelay } from './parseSong';
 
 const FAST_START_SONG_COUNT = 10;
 const FAST_START_BATCH_SIZE = 2;

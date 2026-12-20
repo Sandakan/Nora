@@ -50,9 +50,9 @@ describe('songParseWorkerPool', () => {
     expect(getDefaultWorkerCount(32)).toBe(4);
   });
 
-  it('respects NORA_PARSE_WORKERS env override and clamps to [1, parallelism - 1]', () => {
+  it('respects NORA_PARSE_WORKERS env override and clamps to [1, parallelism]', () => {
     expect(resolveEffectiveWorkerCount(2, '6', 12)).toBe(6);
-    expect(resolveEffectiveWorkerCount(2, '99', 8)).toBe(7);
+    expect(resolveEffectiveWorkerCount(2, '99', 8)).toBe(8);
     expect(resolveEffectiveWorkerCount(4, '0', 12)).toBe(4);
     expect(resolveEffectiveWorkerCount(0, '', 12)).toBe(4);
     expect(resolveEffectiveWorkerCount(0, undefined, 1)).toBe(1);
@@ -61,7 +61,7 @@ describe('songParseWorkerPool', () => {
   it('respects explicit user preference when env override is unset', () => {
     expect(resolveEffectiveWorkerCount(1, undefined, 12)).toBe(1);
     expect(resolveEffectiveWorkerCount(8, undefined, 12)).toBe(8);
-    expect(resolveEffectiveWorkerCount(16, undefined, 6)).toBe(5);
+    expect(resolveEffectiveWorkerCount(16, undefined, 6)).toBe(6);
   });
 
   it('shuts down cleanly when no workers are active', async () => {

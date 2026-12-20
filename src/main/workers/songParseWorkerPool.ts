@@ -50,7 +50,7 @@ export const resolveEffectiveWorkerCount = (
   envValue = process.env.NORA_PARSE_WORKERS,
   parallelism = os.availableParallelism()
 ): number => {
-  const maxAllowed = Math.max(1, parallelism - 1);
+  const maxAllowed = Math.max(1, parallelism);
   const clamp = (n: number) => Math.min(maxAllowed, Math.max(1, Math.floor(n)));
 
   if (envValue !== undefined && envValue.trim() !== '') {

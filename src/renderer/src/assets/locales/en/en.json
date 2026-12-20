@@ -493,7 +493,9 @@
     "performance": "Performance",
     "removeAnimationOnBatteryDescription": "Removes the animations in the app when your system is on battery power.",
     "removeAnimationOnBattery": "Remove animations when on battery power.",
-    "parsingWorkerCountDescription": "Number of background worker threads used when importing songs and generating cover art palettes. Higher values import faster using more RAM.",
+    "parsingWorkerCount": "Song parsing workers",
+    "parsingWorkerCountDescription": "Adjust how many background worker threads import songs and generate cover art palettes. Idle workers shut down automatically after 20 seconds.",
+    "resetToDefault": "Reset to 4",
     "allowToPreventScreenSleepingDescription": "Allow Nora to prevent the display from going to sleep in situations with no user activity like displaying lyrics.",
     "allowToPreventScreenSleeping": "Allow preventing the display from going to sleep.",
 

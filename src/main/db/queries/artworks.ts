@@ -145,8 +145,8 @@ export const unlinkAllArtworksFromSong = async (songId: number, trx: DB | DBTran
 
 /**
  * Deletes only those candidate artworks that are no longer referenced by any song, album, artist,
- * genre, or playlist. Returns the deleted rows so callers can safely unlink their managed files
- * on disk after the transaction commits.
+ * genre, or playlist. Returns the deleted rows so callers can safely unlink their managed files on
+ * disk after the transaction commits.
  */
 export const deleteUnreferencedArtworks = async (
   candidateArtworkIds: number[],
