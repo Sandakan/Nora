@@ -6,7 +6,9 @@ const {
   mockGetSongByPath,
   mockUpdateSongByPath,
   mockConvertToSongData,
-  mockStoreArtworks,
+  mockPrepareArtworkFiles,
+  mockPersistPreparedArtworks,
+  mockCleanupPreparedArtworks,
   mockRemoveArtwork,
   mockLinkArtworksToSong,
   mockSendMessageToRenderer,
@@ -26,7 +28,9 @@ const {
   mockGetSongByPath: vi.fn(),
   mockUpdateSongByPath: vi.fn(),
   mockConvertToSongData: vi.fn(),
-  mockStoreArtworks: vi.fn(),
+  mockPrepareArtworkFiles: vi.fn(),
+  mockPersistPreparedArtworks: vi.fn(),
+  mockCleanupPreparedArtworks: vi.fn(),
   mockRemoveArtwork: vi.fn(),
   mockLinkArtworksToSong: vi.fn(),
   mockSendMessageToRenderer: vi.fn(),
@@ -75,7 +79,9 @@ vi.mock('@main/utils/convert', () => ({
 
 vi.mock('../../../../src/main/other/artworks', () => ({
   removeArtwork: mockRemoveArtwork,
-  storeArtworks: mockStoreArtworks
+  prepareArtworkFiles: mockPrepareArtworkFiles,
+  persistPreparedArtworks: mockPersistPreparedArtworks,
+  cleanupPreparedArtworks: mockCleanupPreparedArtworks
 }));
 
 vi.mock('../../../../src/main/other/generatePalette', () => ({
@@ -180,7 +186,15 @@ describe('reParseSong', () => {
       }
     });
     mockUpdateSongByPath.mockResolvedValue([{ id: 10, year: 2026 }]);
-    mockStoreArtworks.mockResolvedValue([{ id: 99, path: '/cache/new.webp' }]);
+    mockPrepareArtworkFiles.mockResolvedValue({
+      isDefaultArtwork: false,
+      artworkPath: 'nora://localfiles//cache/new.webp',
+      optimizedArtworkPath: 'nora://localfiles//cache/new-optimized.webp',
+      realArtworkPath: '/cache/new.webp',
+      realOptimizedArtworkPath: '/cache/new-optimized.webp'
+    });
+    mockPersistPreparedArtworks.mockResolvedValue([{ id: 99, path: '/cache/new.webp' }]);
+    mockCleanupPreparedArtworks.mockResolvedValue(undefined);
     mockLinkArtworksToSong.mockResolvedValue([]);
     mockRemoveArtwork.mockResolvedValue(undefined);
     mockRemoveDeletedArtistDataOfSong.mockResolvedValue(undefined);
@@ -203,12 +217,22 @@ describe('reParseSong', () => {
   test('commits new artwork and awaits DB update before removing old artwork, surviving EBUSY cleanup', async () => {
     const callOrder: string[] = [];
 
+    mockPrepareArtworkFiles.mockImplementation(async () => {
+      callOrder.push('prepareArtworkFiles');
+      return {
+        isDefaultArtwork: false,
+        artworkPath: 'nora://localfiles//cache/new.webp',
+        optimizedArtworkPath: 'nora://localfiles//cache/new-optimized.webp',
+        realArtworkPath: '/cache/new.webp',
+        realOptimizedArtworkPath: '/cache/new-optimized.webp'
+      };
+    });
     mockUpdateSongByPath.mockImplementation(async () => {
       callOrder.push('updateSongByPath');
       return [{ id: 10, year: 2026 }];
     });
-    mockStoreArtworks.mockImplementation(async () => {
-      callOrder.push('storeArtworks');
+    mockPersistPreparedArtworks.mockImplementation(async () => {
+      callOrder.push('persistPreparedArtworks');
       return [{ id: 99, path: '/cache/new.webp' }];
     });
     mockRemoveArtwork.mockImplementation(async () => {
@@ -219,7 +243,12 @@ describe('reParseSong', () => {
     const result = await reParseSong(songPath);
 
     expect(result).toBeDefined();
-    expect(callOrder).toEqual(['updateSongByPath', 'storeArtworks', 'removeArtwork']);
+    expect(callOrder).toEqual([
+      'prepareArtworkFiles',
+      'updateSongByPath',
+      'persistPreparedArtworks',
+      'removeArtwork'
+    ]);
     expect(mockSendMessageToRenderer).toHaveBeenCalledWith({
       messageCode: 'SONG_REPARSE_SUCCESS',
       data: { title: 'New Title' }
@@ -286,5 +315,23 @@ describe('reParseSong', () => {
 
     await Promise.all([first, second]);
     expect(mockGetSongByPath).toHaveBeenCalledTimes(1);
+  });
+
+  test('cleans up prepared artworks and preserves old artwork when DB transaction fails', async () => {
+    const prepared = {
+      isDefaultArtwork: false,
+      artworkPath: 'nora://localfiles//cache/new.webp',
+      optimizedArtworkPath: 'nora://localfiles//cache/new-optimized.webp',
+      realArtworkPath: '/cache/new.webp',
+      realOptimizedArtworkPath: '/cache/new-optimized.webp'
+    };
+    mockPrepareArtworkFiles.mockResolvedValue(prepared);
+    mockTransaction.mockRejectedValueOnce(new Error('DB failure'));
+
+    const result = await reParseSong(songPath);
+
+    expect(result).toBeUndefined();
+    expect(mockCleanupPreparedArtworks).toHaveBeenCalledWith(prepared);
+    expect(mockRemoveArtwork).not.toHaveBeenCalled();
   });
 });

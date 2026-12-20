@@ -10,7 +10,11 @@ import { File } from 'node-taglib-sharp';
 
 import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
-import { storeArtworks } from '../other/artworks';
+import {
+  cleanupPreparedArtworks,
+  persistPreparedArtworks,
+  prepareArtworkFiles
+} from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
 import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
@@ -281,92 +285,115 @@ export const parseSong = async (
         folderId
       };
 
-      const res = await db.transaction(async (trx) => {
-        const songData = await saveSong(songInfo, trx);
+      const preparedArtworks = await prepareArtworkFiles(
+        'songs',
+        metadata.pictures?.at(0) ? metadata.pictures[0].data.toByteArray() : undefined
+      );
 
-        const artworkData = await storeArtworks(
-          'songs',
-          metadata.pictures?.at(0) ? metadata.pictures[0].data.toByteArray() : undefined,
-          trx
-        );
+      let res: {
+        songData: typeof songs.$inferSelect;
+        linkedArtworks: Awaited<ReturnType<typeof linkArtworksToSong>>;
+        relevantAlbum: Awaited<ReturnType<typeof manageAlbumsOfParsedSong>>['relevantAlbum'];
+        newAlbum: Awaited<ReturnType<typeof manageAlbumsOfParsedSong>>['newAlbum'];
+        newArtists: Awaited<ReturnType<typeof manageArtistsOfParsedSong>>['newArtists'];
+        relevantArtists: Awaited<ReturnType<typeof manageArtistsOfParsedSong>>['relevantArtists'];
+        newGenres: Awaited<ReturnType<typeof manageGenresOfParsedSong>>['newGenres'];
+        relevantGenres: Awaited<ReturnType<typeof manageGenresOfParsedSong>>['relevantGenres'];
+        relevantAlbumArtists: Awaited<
+          ReturnType<typeof manageAlbumArtistOfParsedSong>
+        >['relevantAlbumArtists'];
+        newAlbumArtists: Awaited<
+          ReturnType<typeof manageAlbumArtistOfParsedSong>
+        >['newAlbumArtists'];
+      };
 
-        const linkedArtworks = await linkArtworksToSong(
-          artworkData.map((artwork) => ({
-            songId: songData.id,
-            artworkId: artwork.id
-          })),
-          trx
-        );
+      try {
+        res = await db.transaction(async (trx) => {
+          const songData = await saveSong(songInfo, trx);
 
-        // const start8 = timeEnd(start6, 'Time to create songInfo basic object');
+          const artworkData = await persistPreparedArtworks(preparedArtworks, trx);
 
-        const { relevantAlbum, newAlbum } = await manageAlbumsOfParsedSong(
-          {
-            songId: songData.id,
-            artworkId: artworkData[0].id,
-            songYear: songData.year,
-            artists: artistsData,
-            albumArtists: albumArtistsData,
-            albumName: albumData,
-            mbid: metadata.musicBrainzReleaseId || undefined
-          },
-          trx
-        );
-        // const start9 = timeEnd(start8, 'Time to manage albums');
+          const linkedArtworks = await linkArtworksToSong(
+            artworkData.map((artwork) => ({
+              songId: songData.id,
+              artworkId: artwork.id
+            })),
+            trx
+          );
 
-        // if (songInfo.album && relevantAlbum)
-        //   songInfo.album = {
-        //     name: relevantAlbum.title,
-        //     albumId: relevantAlbum.albumId
-        //   };
+          // const start8 = timeEnd(start6, 'Time to create songInfo basic object');
 
-        // const start10 = timeEnd(
-        //   start9,
-        //   'Time to update album data in songInfo object'
-        // );
-        const { newArtists, relevantArtists } = await manageArtistsOfParsedSong(
-          {
-            artworkId: artworkData[0].id,
-            songId: songData.id,
-            songArtists: artistsData,
-            mbid: metadata.musicBrainzArtistId || undefined
-          },
-          trx
-        );
-        // const start11 = timeEnd(start10, 'Time to manage artists');
+          const { relevantAlbum, newAlbum } = await manageAlbumsOfParsedSong(
+            {
+              songId: songData.id,
+              artworkId: artworkData[0].id,
+              songYear: songData.year,
+              artists: artistsData,
+              albumArtists: albumArtistsData,
+              albumName: albumData,
+              mbid: metadata.musicBrainzReleaseId || undefined
+            },
+            trx
+          );
+          // const start9 = timeEnd(start8, 'Time to manage albums');
 
-        const { newAlbumArtists, relevantAlbumArtists } = await manageAlbumArtistOfParsedSong(
-          { albumArtists: albumArtistsData, albumId: relevantAlbum?.id },
-          trx
-        );
+          // if (songInfo.album && relevantAlbum)
+          //   songInfo.album = {
+          //     name: relevantAlbum.title,
+          //     albumId: relevantAlbum.albumId
+          //   };
 
-        // const start12 = timeEnd(
-        //   start11,
-        //   'Time to update artist data in songInfo object'
-        // );
+          // const start10 = timeEnd(
+          //   start9,
+          //   'Time to update album data in songInfo object'
+          // );
+          const { newArtists, relevantArtists } = await manageArtistsOfParsedSong(
+            {
+              artworkId: artworkData[0].id,
+              songId: songData.id,
+              songArtists: artistsData,
+              mbid: metadata.musicBrainzArtistId || undefined
+            },
+            trx
+          );
+          // const start11 = timeEnd(start10, 'Time to manage artists');
 
-        const { newGenres, relevantGenres } = await manageGenresOfParsedSong(
-          {
-            artworkId: artworkData[0].id,
-            songId: songData.id,
-            songGenres: genresData
-          },
-          trx
-        );
+          const { newAlbumArtists, relevantAlbumArtists } = await manageAlbumArtistOfParsedSong(
+            { albumArtists: albumArtistsData, albumId: relevantAlbum?.id },
+            trx
+          );
 
-        return {
-          songData,
-          linkedArtworks,
-          relevantAlbum,
-          newAlbum,
-          newArtists,
-          relevantArtists,
-          newGenres,
-          relevantGenres,
-          relevantAlbumArtists,
-          newAlbumArtists
-        };
-      });
+          // const start12 = timeEnd(
+          //   start11,
+          //   'Time to update artist data in songInfo object'
+          // );
+
+          const { newGenres, relevantGenres } = await manageGenresOfParsedSong(
+            {
+              artworkId: artworkData[0].id,
+              songId: songData.id,
+              songGenres: genresData
+            },
+            trx
+          );
+
+          return {
+            songData,
+            linkedArtworks,
+            relevantAlbum,
+            newAlbum,
+            newArtists,
+            relevantArtists,
+            newGenres,
+            relevantGenres,
+            relevantAlbumArtists,
+            newAlbumArtists
+          };
+        });
+      } catch (error) {
+        await cleanupPreparedArtworks(preparedArtworks);
+        throw error;
+      }
 
       // Asynchronously trigger acoustic feature extraction
       indexSongAudioFeatures(res.songData.id, absoluteFilePath).catch((err) => {

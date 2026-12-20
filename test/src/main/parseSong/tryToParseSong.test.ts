@@ -41,7 +41,9 @@ vi.mock('../../../../src/main/main', () => ({
 }));
 
 vi.mock('../../../../src/main/other/artworks', () => ({
-  storeArtworks: vi.fn()
+  prepareArtworkFiles: vi.fn(),
+  persistPreparedArtworks: vi.fn(),
+  cleanupPreparedArtworks: vi.fn()
 }));
 
 vi.mock('../../../../src/main/other/generatePalette', () => ({
@@ -102,7 +104,8 @@ describe('tryToParseSong', () => {
     const taglib = await import('node-taglib-sharp');
     const { isSongWithPathAvailable, saveSong } =
       await import('../../../../src/main/db/queries/songs');
-    const { storeArtworks } = await import('../../../../src/main/other/artworks');
+    const { prepareArtworkFiles, persistPreparedArtworks, cleanupPreparedArtworks } =
+      await import('../../../../src/main/other/artworks');
     const { linkArtworksToSong } = await import('../../../../src/main/db/queries/artworks');
     const manageAlbumsOfParsedSong = (
       await import('../../../../src/main/parseSong/manageAlbumsOfParsedSong')
@@ -127,9 +130,17 @@ describe('tryToParseSong', () => {
     vi.mocked(saveSong).mockResolvedValue(
       createMockSongData() as unknown as Awaited<ReturnType<typeof saveSong>>
     );
-    vi.mocked(storeArtworks).mockResolvedValue(
-      createMockArtworkData() as unknown as Awaited<ReturnType<typeof storeArtworks>>
+    vi.mocked(prepareArtworkFiles).mockResolvedValue({
+      isDefaultArtwork: true,
+      artworkPath: 'nora://localfiles/default.webp',
+      optimizedArtworkPath: 'nora://localfiles/default.webp',
+      realArtworkPath: 'default.webp',
+      realOptimizedArtworkPath: 'default.webp'
+    });
+    vi.mocked(persistPreparedArtworks).mockResolvedValue(
+      createMockArtworkData() as unknown as Awaited<ReturnType<typeof persistPreparedArtworks>>
     );
+    vi.mocked(cleanupPreparedArtworks).mockResolvedValue(undefined);
     vi.mocked(linkArtworksToSong).mockResolvedValue(
       [] as unknown as Awaited<ReturnType<typeof linkArtworksToSong>>
     );

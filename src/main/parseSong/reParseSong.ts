@@ -12,7 +12,12 @@ import { toPathKey } from '../fs/folderPathUtils';
 import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
 import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
-import { removeArtwork, storeArtworks } from '../other/artworks';
+import {
+  cleanupPreparedArtworks,
+  persistPreparedArtworks,
+  prepareArtworkFiles,
+  removeArtwork
+} from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
 import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import {
@@ -118,73 +123,79 @@ const runReParseSong = async (
         const albumData = getAlbumInfoFromSong(metadata.album);
         const genresData = getGenreInfoFromSong(metadata.genres);
 
-        await db.transaction(async (trx) => {
-          await removeDeletedArtistDataOfSong(song, trx);
-          await removeDeletedAlbumDataOfSong(song, trx);
-          await removeDeletedGenreDataOfSong(song, trx);
-          await removeDeletedArtworkDataOfSong(song, trx);
+        const preparedArtworks = await prepareArtworkFiles(
+          'songs',
+          metadata.pictures?.at(0) ? metadata.pictures[0].data.toByteArray() : undefined
+        );
 
-          // No need to delete playlists, play events, seek events, or skip events as they will be the same even after re-parsing.
+        try {
+          await db.transaction(async (trx) => {
+            await removeDeletedArtistDataOfSong(song, trx);
+            await removeDeletedAlbumDataOfSong(song, trx);
+            await removeDeletedGenreDataOfSong(song, trx);
+            await removeDeletedArtworkDataOfSong(song, trx);
 
-          await updateSongByPath(songPath, updatedSong, trx);
+            // No need to delete playlists, play events, seek events, or skip events as they will be the same even after re-parsing.
 
-          const artworkData = await storeArtworks(
-            'songs',
-            metadata.pictures?.at(0) ? metadata.pictures[0].data.toByteArray() : undefined,
-            trx
-          );
+            await updateSongByPath(songPath, updatedSong, trx);
 
-          const linkedArtworks = await linkArtworksToSong(
-            artworkData.map((artwork) => ({ songId: songData.id, artworkId: artwork.id })),
-            trx
-          );
+            const artworkData = await persistPreparedArtworks(preparedArtworks, trx);
 
-          const { relevantAlbum, newAlbum } = await manageAlbumsOfParsedSong(
-            {
-              songId: songData.id,
-              artworkId: artworkData[0].id,
-              songYear: updatedSong.year ?? songData.year,
-              artists: artistsData,
-              albumArtists: albumArtistsData,
-              albumName: albumData,
-              mbid: metadata.musicBrainzReleaseId || undefined
-            },
-            trx
-          );
+            const linkedArtworks = await linkArtworksToSong(
+              artworkData.map((artwork) => ({ songId: songData.id, artworkId: artwork.id })),
+              trx
+            );
 
-          const { newArtists, relevantArtists } = await manageArtistsOfParsedSong(
-            {
-              artworkId: artworkData[0].id,
-              songId: songData.id,
-              songArtists: artistsData,
-              mbid: metadata.musicBrainzArtistId || undefined
-            },
-            trx
-          );
+            const { relevantAlbum, newAlbum } = await manageAlbumsOfParsedSong(
+              {
+                songId: songData.id,
+                artworkId: artworkData[0].id,
+                songYear: updatedSong.year ?? songData.year,
+                artists: artistsData,
+                albumArtists: albumArtistsData,
+                albumName: albumData,
+                mbid: metadata.musicBrainzReleaseId || undefined
+              },
+              trx
+            );
 
-          const { newAlbumArtists, relevantAlbumArtists } = await manageAlbumArtistOfParsedSong(
-            { albumArtists: albumArtistsData, albumId: relevantAlbum?.id },
-            trx
-          );
+            const { newArtists, relevantArtists } = await manageArtistsOfParsedSong(
+              {
+                artworkId: artworkData[0].id,
+                songId: songData.id,
+                songArtists: artistsData,
+                mbid: metadata.musicBrainzArtistId || undefined
+              },
+              trx
+            );
 
-          const { newGenres, relevantGenres } = await manageGenresOfParsedSong(
-            { artworkId: artworkData[0].id, songId: songData.id, songGenres: genresData },
-            trx
-          );
+            const { newAlbumArtists, relevantAlbumArtists } = await manageAlbumArtistOfParsedSong(
+              { albumArtists: albumArtistsData, albumId: relevantAlbum?.id },
+              trx
+            );
 
-          return {
-            songData,
-            linkedArtworks,
-            relevantAlbum,
-            newAlbum,
-            newArtists,
-            relevantArtists,
-            newGenres,
-            relevantGenres,
-            relevantAlbumArtists,
-            newAlbumArtists
-          };
-        });
+            const { newGenres, relevantGenres } = await manageGenresOfParsedSong(
+              { artworkId: artworkData[0].id, songId: songData.id, songGenres: genresData },
+              trx
+            );
+
+            return {
+              songData,
+              linkedArtworks,
+              relevantAlbum,
+              newAlbum,
+              newArtists,
+              relevantArtists,
+              newGenres,
+              relevantGenres,
+              relevantAlbumArtists,
+              newAlbumArtists
+            };
+          });
+        } catch (error) {
+          await cleanupPreparedArtworks(preparedArtworks);
+          throw error;
+        }
 
         // Delete previous artwork files only after the new artwork and DB transaction commit
         // so a transient Windows lock never leaves the song pointing at deleted artwork.

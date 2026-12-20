@@ -40,6 +40,11 @@ import {
   addDefaultAppProtocolToFilePath,
   getPlaylistArtworkPath,
   getSongArtworkPath,
+  isDefaultArtworkPath,
+  parseAlbumArtworks,
+  parseArtistArtworks,
+  parseGenreArtworks,
+  parsePlaylistArtworks,
   parseSongArtworks,
   removeDefaultAppProtocolFromFilePath,
   resetArtworkCache,
@@ -81,7 +86,7 @@ describe('resolveFilePaths', () => {
   test('getSongArtworkPath returns default artwork when unavailable', () => {
     const paths = getSongArtworkPath(42, false, true);
 
-    expect(paths.isDefaultArtwork).toBe(false);
+    expect(paths.isDefaultArtwork).toBe(true);
     expect(paths.artworkPath).toContain('song-cover.webp');
     expect(paths.optimizedArtworkPath).toContain('song-cover.webp');
   });
@@ -108,6 +113,40 @@ describe('resolveFilePaths', () => {
     expect(paths.isDefaultArtwork).toBe(true);
     expect(paths.artworkPath).toContain('song-cover.webp');
     expect(paths.optimizedArtworkPath).toContain('song-cover.webp');
+  });
+
+  test('parseSongArtworks marks stored default artwork rows as isDefaultArtwork=true', () => {
+    const paths = parseSongArtworks(
+      [
+        { width: 1000, height: 1000, path: 'song-cover.webp' },
+        { width: 50, height: 50, path: 'song-cover.webp' }
+      ] as never,
+      true,
+      false
+    );
+
+    expect(paths.isDefaultArtwork).toBe(true);
+    expect(isDefaultArtworkPath('nora://localfiles/song-cover.webp?ts=123')).toBe(true);
+    expect(isDefaultArtworkPath('nora://localfiles/C:/covers/custom.webp?ts=123')).toBe(false);
+  });
+
+  test('parseAlbumArtworks, parseArtistArtworks, parseGenreArtworks, and parsePlaylistArtworks detect default assets', () => {
+    expect(
+      parseAlbumArtworks([{ width: 1000, height: 1000, path: 'album-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
+    expect(
+      parseArtistArtworks([{ width: 1000, height: 1000, path: 'artist-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
+    expect(
+      parseGenreArtworks([{ width: 1000, height: 1000, path: 'song-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
+    expect(
+      parsePlaylistArtworks([{ width: 1000, height: 1000, path: 'playlist-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
   });
 
   test('getPlaylistArtworkPath returns history and favorites defaults', () => {

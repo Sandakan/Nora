@@ -10,32 +10,47 @@ import { generateLocalArtworkBuffer } from '@main/updateSong/updateSongId3Tags';
 
 import logger from '../logger';
 import { dataUpdateEvent } from '../main';
-import { storeArtworks } from '../other/artworks';
+import {
+  cleanupPreparedArtworks,
+  persistPreparedArtworks,
+  prepareArtworkFiles
+} from '../other/artworks';
 import { convertToPlaylist } from '../utils/convert';
 
 const createNewPlaylist = async (name: string, songIds?: string[], artworkPath?: string) => {
   try {
     const buffer = await generateLocalArtworkBuffer(artworkPath || '');
+    const preparedArtworks = await prepareArtworkFiles('playlist', buffer);
 
-    const { playlist: newPlaylist, artworks: newArtworks } = await db.transaction(async (trx) => {
-      const artworks = await storeArtworks('playlist', buffer, trx);
+    let newPlaylist: Awaited<ReturnType<typeof createPlaylist>>;
+    let newArtworks: Awaited<ReturnType<typeof persistPreparedArtworks>>;
 
-      const playlist = await createPlaylist(name, trx);
+    try {
+      const txResult = await db.transaction(async (trx) => {
+        const artworks = await persistPreparedArtworks(preparedArtworks, trx);
 
-      if (artworks && artworks.length > 0) {
-        await linkArtworkToPlaylist(playlist.id, artworks[0].id, trx);
-      }
+        const playlist = await createPlaylist(name, trx);
 
-      if (songIds && songIds.length > 0) {
-        await linkSongsWithPlaylist(
-          songIds.map((id) => Number(id)),
-          playlist.id,
-          trx
-        );
-      }
+        if (artworks && artworks.length > 0) {
+          await linkArtworkToPlaylist(playlist.id, artworks[0].id, trx);
+        }
 
-      return { playlist, artworks };
-    });
+        if (songIds && songIds.length > 0) {
+          await linkSongsWithPlaylist(
+            songIds.map((id) => Number(id)),
+            playlist.id,
+            trx
+          );
+        }
+
+        return { playlist, artworks };
+      });
+      newPlaylist = txResult.playlist;
+      newArtworks = txResult.artworks;
+    } catch (error) {
+      await cleanupPreparedArtworks(preparedArtworks);
+      throw error;
+    }
 
     dataUpdateEvent('playlists/newPlaylist');
     return { newPlaylist, artworks: newArtworks };

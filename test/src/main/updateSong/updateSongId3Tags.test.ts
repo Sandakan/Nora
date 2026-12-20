@@ -84,6 +84,18 @@ vi.mock('../../../../src/main/core/blacklistSongs', () => ({
 }));
 
 vi.mock('../../../../src/main/other/artworks', () => ({
+  prepareArtworkFiles: vi.fn(async () => ({
+    isDefaultArtwork: false,
+    artworkPath: 'nora://localfiles/art.webp',
+    optimizedArtworkPath: 'nora://localfiles/art-opt.webp',
+    realArtworkPath: 'art.webp',
+    realOptimizedArtworkPath: 'art-opt.webp'
+  })),
+  persistPreparedArtworks: vi.fn(async () => [
+    { id: 1, path: 'art.webp' },
+    { id: 2, path: 'art-opt.webp' }
+  ]),
+  cleanupPreparedArtworks: vi.fn(),
   storeArtworks: vi.fn(),
   removeArtworkFromSystem: vi.fn(),
   generateLocalArtworkBuffer: vi.fn(async (p: string) => fs.readFile(p)),

@@ -58,7 +58,13 @@ import {
   sendMessageToRenderer,
   updateSongsOutsideLibraryData
 } from '../main';
-import { createTempArtwork, storeArtworks } from '../other/artworks';
+import {
+  cleanupPreparedArtworks,
+  createTempArtwork,
+  persistPreparedArtworks,
+  type PreparedArtworkFiles,
+  prepareArtworkFiles
+} from '../other/artworks';
 import generatePalette from '../other/generatePalette';
 import { isSongBlacklisted } from '../utils/isBlacklisted';
 import isPathAWebURL from '../utils/isPathAWebUrl';
@@ -863,33 +869,41 @@ const updateSongId3Tags = async (
     const songId = song.id;
     let artworkBuffer: Buffer | undefined;
     let artwork: Picture | undefined;
+    let preparedArtworks: PreparedArtworkFiles | undefined;
+
+    const newArtworkPath = tags.artworkPath
+      ? removeDefaultAppProtocolFromFilePath(tags.artworkPath)
+      : undefined;
+
+    if (newArtworkPath) {
+      const buffer = await generateArtworkBuffer(newArtworkPath);
+      artworkBuffer = buffer || undefined;
+
+      if (artworkBuffer) {
+        // Generate palette and artwork files outside the DB transaction
+        await generatePalette(artworkBuffer);
+        preparedArtworks = await prepareArtworkFiles('songs', artworkBuffer);
+        artwork = await parseImgDataForNodeID3(getSongArtworkPath(songId, true), artworkBuffer);
+      }
+    }
 
     // Execute all updates in a database transaction
-    await db.transaction(async (trx) => {
-      // / / / / / SONG BASIC FIELDS / / / / / / /
-      await updateSongBasicFields(
-        songId,
-        {
-          title: tags.title,
-          year: tags.releasedYear,
-          trackNumber: tags.trackNumber
-        },
-        trx
-      );
+    try {
+      await db.transaction(async (trx) => {
+        // / / / / / SONG BASIC FIELDS / / / / / / /
+        await updateSongBasicFields(
+          songId,
+          {
+            title: tags.title,
+            year: tags.releasedYear,
+            trackNumber: tags.trackNumber
+          },
+          trx
+        );
 
-      // / / / / / SONG ARTWORK / / / / / / /
-      const newArtworkPath = tags.artworkPath
-        ? removeDefaultAppProtocolFromFilePath(tags.artworkPath)
-        : undefined;
-
-      if (newArtworkPath) {
-        const buffer = await generateArtworkBuffer(newArtworkPath);
-        artworkBuffer = buffer || undefined;
-
-        if (artworkBuffer) {
-          // Store artwork and generate palette
-          await generatePalette(artworkBuffer);
-          const artworkData = await storeArtworks('songs', artworkBuffer, trx);
+        // / / / / / SONG ARTWORK / / / / / / /
+        if (preparedArtworks) {
+          const artworkData = await persistPreparedArtworks(preparedArtworks, trx);
 
           if (artworkData && artworkData.length > 0) {
             // Link artwork to song
@@ -898,176 +912,179 @@ const updateSongId3Tags = async (
               trx
             );
           }
-
-          artwork = await parseImgDataForNodeID3(getSongArtworkPath(songId, true), artworkBuffer);
         }
-      }
 
-      // / / / / / SONG ARTISTS / / / / / / /
-      if (tags.artists) {
-        // Get current artists linked to song
-        const currentArtists = song.artists?.map((a) => a.artist) || [];
-        const currentArtistIds = currentArtists.map((a) => a.id);
+        // / / / / / SONG ARTISTS / / / / / / /
+        if (tags.artists) {
+          // Get current artists linked to song
+          const currentArtists = song.artists?.map((a) => a.artist) || [];
+          const currentArtistIds = currentArtists.map((a) => a.id);
 
-        // Separate new artists (without ID) from existing artists (with ID)
-        const artistsWithoutIds = tags.artists.filter((artist) => !artist.artistId);
-        const artistsWithIds = tags.artists.filter((artist) => artist.artistId);
+          // Separate new artists (without ID) from existing artists (with ID)
+          const artistsWithoutIds = tags.artists.filter((artist) => !artist.artistId);
+          const artistsWithIds = tags.artists.filter((artist) => artist.artistId);
 
-        // Create new artists
-        for (const artistData of artistsWithoutIds) {
-          const existingArtist = await getArtistWithName(artistData.name, trx);
+          // Create new artists
+          for (const artistData of artistsWithoutIds) {
+            const existingArtist = await getArtistWithName(artistData.name, trx);
 
-          if (existingArtist) {
-            await linkSongToArtist(existingArtist.id, songId, trx);
-          } else {
-            const newArtist = await createArtist({ name: artistData.name }, trx);
-            await linkSongToArtist(newArtist.id, songId, trx);
+            if (existingArtist) {
+              await linkSongToArtist(existingArtist.id, songId, trx);
+            } else {
+              const newArtist = await createArtist({ name: artistData.name }, trx);
+              await linkSongToArtist(newArtist.id, songId, trx);
+            }
           }
-        }
 
-        // Handle existing artists - link newly linked ones
-        const newlyLinkedArtistIds = artistsWithIds
-          .filter((a) => !currentArtistIds.includes(Number(a.artistId)))
-          .map((a) => Number(a.artistId));
+          // Handle existing artists - link newly linked ones
+          const newlyLinkedArtistIds = artistsWithIds
+            .filter((a) => !currentArtistIds.includes(Number(a.artistId)))
+            .map((a) => Number(a.artistId));
 
-        for (const artistId of newlyLinkedArtistIds) {
-          await linkSongToArtist(artistId, songId, trx);
-        }
-
-        // Unlink removed artists
-        const unlinkedArtistIds = currentArtistIds.filter(
-          (id) => !artistsWithIds.some((a) => Number(a.artistId) === id)
-        );
-
-        for (const artistId of unlinkedArtistIds) {
-          await unlinkSongFromArtist(artistId, songId, trx);
-
-          // Check if artist should be deleted (no more songs)
-          // Safe cascade pattern: Check for remaining songs before deletion
-          // When artist is deleted, database CASCADE will automatically clean up:
-          // - artistsSongs entries (already cleaned up above)
-          // - albumsArtists entries
-          // - artistsArtworks entries
-          const artistSongIds = await getArtistSongIds(artistId, trx);
-          if (artistSongIds.length === 0) {
-            await deleteArtist(artistId, trx);
+          for (const artistId of newlyLinkedArtistIds) {
+            await linkSongToArtist(artistId, songId, trx);
           }
-        }
-      }
 
-      // / / / / / SONG ALBUM / / / / / /
-      if (tags.albums && tags.albums.length > 0) {
-        // Get current album
-        const currentAlbum = song.albums?.[0]?.album;
+          // Unlink removed artists
+          const unlinkedArtistIds = currentArtistIds.filter(
+            (id) => !artistsWithIds.some((a) => Number(a.artistId) === id)
+          );
 
-        if (tags.albums[0].albumId) {
-          // Link to existing album
-          const albumId = Number(tags.albums[0].albumId);
+          for (const artistId of unlinkedArtistIds) {
+            await unlinkSongFromArtist(artistId, songId, trx);
 
-          if (currentAlbum && currentAlbum.id !== albumId) {
-            // Unlink from old album
-            await unlinkSongFromAlbum(currentAlbum.id, songId, trx);
-
-            // Check if old album should be deleted (no more songs)
+            // Check if artist should be deleted (no more songs)
             // Safe cascade pattern: Check for remaining songs before deletion
-            // When album is deleted, database CASCADE will automatically clean up:
-            // - albumsSongs entries (already cleaned up above)
+            // When artist is deleted, database CASCADE will automatically clean up:
+            // - artistsSongs entries (already cleaned up above)
             // - albumsArtists entries
-            // - albumsArtworks entries
-            const albumSongIds = await getAlbumSongIds(currentAlbum.id, trx);
-            if (albumSongIds.length === 0) {
-              await deleteAlbum(currentAlbum.id, trx);
-            }
-          }
-
-          if (!currentAlbum || currentAlbum.id !== albumId) {
-            await linkSongToAlbum(albumId, songId, trx);
-          }
-        } else {
-          // Create new album
-          const existingAlbum = await getAlbumWithTitle(tags.albums[0].title, trx);
-
-          if (existingAlbum) {
-            await linkSongToAlbum(existingAlbum.id, songId, trx);
-          } else {
-            const newAlbum = await createAlbum({ title: tags.albums[0].title }, trx);
-            await linkSongToAlbum(newAlbum.id, songId, trx);
-          }
-
-          // Unlink from old album if it existed
-          if (currentAlbum) {
-            await unlinkSongFromAlbum(currentAlbum.id, songId, trx);
-
-            // Safe cascade pattern: Verify no remaining songs before deletion
-            const albumSongIds = await getAlbumSongIds(currentAlbum.id, trx);
-            if (albumSongIds.length === 0) {
-              await deleteAlbum(currentAlbum.id, trx);
+            // - artistsArtworks entries
+            const artistSongIds = await getArtistSongIds(artistId, trx);
+            if (artistSongIds.length === 0) {
+              await deleteArtist(artistId, trx);
             }
           }
         }
-      } else if (song.albums && song.albums.length > 0) {
-        // User removed the album
-        const currentAlbum = song.albums[0].album;
-        await unlinkSongFromAlbum(currentAlbum.id, songId, trx);
 
-        // Safe cascade pattern: Verify no remaining songs before deletion
-        const albumSongIds = await getAlbumSongIds(currentAlbum.id, trx);
-        if (albumSongIds.length === 0) {
-          await deleteAlbum(currentAlbum.id, trx);
-        }
-      }
+        // / / / / / SONG ALBUM / / / / / /
+        if (tags.albums && tags.albums.length > 0) {
+          // Get current album
+          const currentAlbum = song.albums?.[0]?.album;
 
-      // / / / / / SONG GENRES / / / / / /
-      if (tags.genres) {
-        // Get current genres linked to song
-        const currentGenres = song.genres?.map((g) => g.genre) || [];
-        const currentGenreIds = currentGenres.map((g) => g.id);
+          if (tags.albums[0].albumId) {
+            // Link to existing album
+            const albumId = Number(tags.albums[0].albumId);
 
-        // Separate new genres from existing ones
-        const genresWithoutIds = tags.genres.filter((genre) => !genre.genreId);
-        const genresWithIds = tags.genres.filter((genre) => genre.genreId);
+            if (currentAlbum && currentAlbum.id !== albumId) {
+              // Unlink from old album
+              await unlinkSongFromAlbum(currentAlbum.id, songId, trx);
 
-        // Create new genres
-        for (const genreData of genresWithoutIds) {
-          const existingGenre = await getGenreByName(genreData.name, trx);
+              // Check if old album should be deleted (no more songs)
+              // Safe cascade pattern: Check for remaining songs before deletion
+              // When album is deleted, database CASCADE will automatically clean up:
+              // - albumsSongs entries (already cleaned up above)
+              // - albumsArtists entries
+              // - albumsArtworks entries
+              const albumSongIds = await getAlbumSongIds(currentAlbum.id, trx);
+              if (albumSongIds.length === 0) {
+                await deleteAlbum(currentAlbum.id, trx);
+              }
+            }
 
-          if (existingGenre) {
-            await linkSongToGenre(existingGenre.id, songId, trx);
+            if (!currentAlbum || currentAlbum.id !== albumId) {
+              await linkSongToAlbum(albumId, songId, trx);
+            }
           } else {
-            const newGenre = await createGenre({ name: genreData.name }, trx);
-            await linkSongToGenre(newGenre.id, songId, trx);
+            // Create new album
+            const existingAlbum = await getAlbumWithTitle(tags.albums[0].title, trx);
+
+            if (existingAlbum) {
+              await linkSongToAlbum(existingAlbum.id, songId, trx);
+            } else {
+              const newAlbum = await createAlbum({ title: tags.albums[0].title }, trx);
+              await linkSongToAlbum(newAlbum.id, songId, trx);
+            }
+
+            // Unlink from old album if it existed
+            if (currentAlbum) {
+              await unlinkSongFromAlbum(currentAlbum.id, songId, trx);
+
+              // Safe cascade pattern: Verify no remaining songs before deletion
+              const albumSongIds = await getAlbumSongIds(currentAlbum.id, trx);
+              if (albumSongIds.length === 0) {
+                await deleteAlbum(currentAlbum.id, trx);
+              }
+            }
+          }
+        } else if (song.albums && song.albums.length > 0) {
+          // User removed the album
+          const currentAlbum = song.albums[0].album;
+          await unlinkSongFromAlbum(currentAlbum.id, songId, trx);
+
+          // Safe cascade pattern: Verify no remaining songs before deletion
+          const albumSongIds = await getAlbumSongIds(currentAlbum.id, trx);
+          if (albumSongIds.length === 0) {
+            await deleteAlbum(currentAlbum.id, trx);
           }
         }
 
-        // Link newly linked genres
-        const newlyLinkedGenreIds = genresWithIds
-          .filter((g) => !currentGenreIds.includes(Number(g.genreId)))
-          .map((g) => Number(g.genreId));
+        // / / / / / SONG GENRES / / / / / /
+        if (tags.genres) {
+          // Get current genres linked to song
+          const currentGenres = song.genres?.map((g) => g.genre) || [];
+          const currentGenreIds = currentGenres.map((g) => g.id);
 
-        for (const genreId of newlyLinkedGenreIds) {
-          await linkSongToGenre(genreId, songId, trx);
-        }
+          // Separate new genres from existing ones
+          const genresWithoutIds = tags.genres.filter((genre) => !genre.genreId);
+          const genresWithIds = tags.genres.filter((genre) => genre.genreId);
 
-        // Unlink removed genres
-        const unlinkedGenreIds = currentGenreIds.filter(
-          (id) => !genresWithIds.some((g) => Number(g.genreId) === id)
-        );
+          // Create new genres
+          for (const genreData of genresWithoutIds) {
+            const existingGenre = await getGenreByName(genreData.name, trx);
 
-        for (const genreId of unlinkedGenreIds) {
-          await unlinkSongFromGenre(genreId, songId, trx);
+            if (existingGenre) {
+              await linkSongToGenre(existingGenre.id, songId, trx);
+            } else {
+              const newGenre = await createGenre({ name: genreData.name }, trx);
+              await linkSongToGenre(newGenre.id, songId, trx);
+            }
+          }
 
-          // Check if genre should be deleted (no more songs)
-          // Safe cascade pattern: Check for remaining songs before deletion
-          // When genre is deleted, database CASCADE will automatically clean up:
-          // - genresSongs entries (already cleaned up above)
-          // - artworksGenres entries
-          const genreSongIds = await getGenreSongIds(genreId, trx);
-          if (genreSongIds.length === 0) {
-            await deleteGenre(genreId, trx);
+          // Link newly linked genres
+          const newlyLinkedGenreIds = genresWithIds
+            .filter((g) => !currentGenreIds.includes(Number(g.genreId)))
+            .map((g) => Number(g.genreId));
+
+          for (const genreId of newlyLinkedGenreIds) {
+            await linkSongToGenre(genreId, songId, trx);
+          }
+
+          // Unlink removed genres
+          const unlinkedGenreIds = currentGenreIds.filter(
+            (id) => !genresWithIds.some((g) => Number(g.genreId) === id)
+          );
+
+          for (const genreId of unlinkedGenreIds) {
+            await unlinkSongFromGenre(genreId, songId, trx);
+
+            // Check if genre should be deleted (no more songs)
+            // Safe cascade pattern: Check for remaining songs before deletion
+            // When genre is deleted, database CASCADE will automatically clean up:
+            // - genresSongs entries (already cleaned up above)
+            // - artworksGenres entries
+            const genreSongIds = await getGenreSongIds(genreId, trx);
+            if (genreSongIds.length === 0) {
+              await deleteGenre(genreId, trx);
+            }
           }
         }
+      });
+    } catch (error) {
+      if (preparedArtworks) {
+        await cleanupPreparedArtworks(preparedArtworks);
       }
-    });
+      throw error;
+    }
 
     // Transaction succeeded, now update the file system
     logger.debug('Database transaction completed successfully');

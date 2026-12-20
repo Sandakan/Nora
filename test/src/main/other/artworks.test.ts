@@ -12,10 +12,12 @@ const {
 } = vi.hoisted(() => {
   const toFile = vi.fn();
   const instance = {
+    clone: vi.fn(),
     webp: vi.fn(),
     resize: vi.fn(),
     toFile
   };
+  instance.clone.mockReturnValue(instance);
   instance.webp.mockReturnValue(instance);
   instance.resize.mockReturnValue(instance);
 
@@ -67,7 +69,9 @@ vi.mock('../../../../src/main/filesystem', () => ({
 
 vi.mock('../../../../src/main/fs/resolveFilePaths', () => ({
   removeDefaultAppProtocolFromFilePath: (targetPath: string) =>
-    targetPath.replace(/^nora:\/\/?localfiles\/?/i, '')
+    targetPath.replace(/^nora:\/\/?localfiles\/?/i, ''),
+  isDefaultArtworkPath: (targetPath: string) =>
+    targetPath.includes('/defaults/') || targetPath.includes('default')
 }));
 
 vi.mock('../../../../src/main/logger', () => ({
@@ -98,7 +102,14 @@ vi.mock('../../../../src/renderer/src/assets/images/webp/song_cover_default.webp
   default: '/defaults/song.webp'
 }));
 
-import { removeArtwork, removeArtworks, storeArtworks } from '../../../../src/main/other/artworks';
+import {
+  cleanupPreparedArtworks,
+  persistPreparedArtworks,
+  prepareArtworkFiles,
+  removeArtwork,
+  removeArtworks,
+  storeArtworks
+} from '../../../../src/main/other/artworks';
 
 describe('artworks', () => {
   beforeEach(() => {
@@ -109,6 +120,7 @@ describe('artworks', () => {
     mockSaveArtworks.mockImplementation(async (entries) => entries);
     mockDeleteArtworks.mockResolvedValue([]);
     mockToFile.mockResolvedValue(undefined);
+    mockSharpInstance.clone.mockReturnValue(mockSharpInstance);
     mockSharpInstance.webp.mockReturnValue(mockSharpInstance);
     mockSharpInstance.resize.mockReturnValue(mockSharpInstance);
   });
@@ -201,5 +213,48 @@ describe('artworks', () => {
     resolveUnlink();
     await promise;
     expect(finished).toBe(true);
+  });
+
+  test('prepareArtworkFiles decodes once with clone and caps full-res encoding at 1000px with effort 0', async () => {
+    const buffer = Buffer.from([1, 2, 3]);
+    const prepared = await prepareArtworkFiles('songs', buffer);
+
+    expect(prepared.isDefaultArtwork).toBe(false);
+    expect(mockSharp).toHaveBeenCalledTimes(1);
+    expect(mockSharp).toHaveBeenCalledWith(buffer, { animated: true });
+    expect(mockSharpInstance.clone).toHaveBeenCalledTimes(2);
+    expect(mockSharpInstance.resize).toHaveBeenCalledWith(50, 50);
+    expect(mockSharpInstance.webp).toHaveBeenCalledWith({ quality: 50, effort: 0 });
+    expect(mockSharpInstance.resize).toHaveBeenCalledWith(1000, 1000, {
+      fit: 'inside',
+      withoutEnlargement: true
+    });
+    expect(mockSharpInstance.webp).toHaveBeenCalledWith({ effort: 0 });
+  });
+
+  test('persistPreparedArtworks and cleanupPreparedArtworks handle DB persistence and rollback cleanup', async () => {
+    const prepared = await prepareArtworkFiles('songs', Buffer.from([1, 2, 3]));
+    const persisted = await persistPreparedArtworks(prepared);
+
+    expect(persisted).toHaveLength(2);
+    await cleanupPreparedArtworks(prepared);
+    expect(mockUnlink).toHaveBeenCalledWith(prepared.realArtworkPath);
+    expect(mockUnlink).toHaveBeenCalledWith(prepared.realOptimizedArtworkPath);
+  });
+
+  test('removeArtwork and removeArtworks refuse to unlink default or unmanaged artwork paths', async () => {
+    await removeArtwork({
+      isDefaultArtwork: false,
+      artworkPath: 'nora://localfiles//defaults/song.webp',
+      optimizedArtworkPath: 'nora://localfiles//other/location/custom.webp'
+    });
+
+    mockDeleteArtworks.mockResolvedValue([
+      { path: '/defaults/song.webp' },
+      { path: '/outside/folder/song.webp' }
+    ]);
+    await removeArtworks([1, 2]);
+
+    expect(mockUnlink).not.toHaveBeenCalled();
   });
 });

@@ -13,16 +13,25 @@ import playlistCoverImage from '../../renderer/src/assets/images/webp/playlist_c
 // import { timeEnd, timeStart } from '../utils/measureTimeUsage';
 import songCoverImage from '../../renderer/src/assets/images/webp/song_cover_default.webp?asset';
 import { DEFAULT_ARTWORK_SAVE_LOCATION, DEFAULT_FILE_URL } from '../filesystem';
-import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
+import { isDefaultArtworkPath, removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
 import logger from '../logger';
 import { isAnErrorWithCode } from '../utils/isAnErrorWithCode';
 import { generateRandomId } from '../utils/randomId';
 
-const createArtworks = async (
-  id: string,
-  artworkType: QueueTypes,
-  artwork?: Buffer | Uint8Array | string
-) => {
+const OPTIMIZED_ARTWORK_SIZE = 50;
+const OPTIMIZED_ARTWORK_WEBP_OPTIONS = { quality: 50, effort: 0 } as const;
+const FULL_RES_ARTWORK_MAX_SIZE = 1000;
+const FULL_RES_ARTWORK_WEBP_OPTIONS = { effort: 0 } as const;
+
+export interface PreparedArtworkFiles {
+  isDefaultArtwork: boolean;
+  artworkPath: string;
+  optimizedArtworkPath: string;
+  realArtworkPath: string;
+  realOptimizedArtworkPath: string;
+}
+
+const getDefaultArtworkPaths = (artworkType: QueueTypes): PreparedArtworkFiles => {
   const realDefaultPath =
     artworkType === 'playlist'
       ? playlistCoverImage
@@ -31,56 +40,84 @@ const createArtworks = async (
         : songCoverImage;
   const defaultPath = path.join(DEFAULT_FILE_URL, realDefaultPath);
 
-  const defaultArtworkPaths = {
+  return {
     isDefaultArtwork: true,
     artworkPath: defaultPath,
     optimizedArtworkPath: defaultPath,
     realArtworkPath: realDefaultPath,
     realOptimizedArtworkPath: realDefaultPath
   };
-  // const start = timeStart();
-  if (artwork) {
-    const imgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}.webp`);
-    const optimizedImgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}-optimized.webp`);
+};
 
-    try {
-      await sharp(artwork)
-        .webp({ quality: 50, effort: 0 })
-        .resize(50, 50)
-        .toFile(optimizedImgPath)
-        .catch((error) => {
-          logger.error(`Failed to create an optimized song artwork.`, { error, optimizedImgPath });
-          throw error;
+const createArtworks = async (
+  id: string,
+  artworkType: QueueTypes,
+  artwork?: Buffer | Uint8Array | string
+): Promise<PreparedArtworkFiles> => {
+  const defaultArtworkPaths = getDefaultArtworkPaths(artworkType);
+  if (!artwork) return defaultArtworkPaths;
+
+  await checkForDefaultArtworkSaveLocation();
+
+  const imgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}.webp`);
+  const optimizedImgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}-optimized.webp`);
+
+  try {
+    const pipeline = sharp(artwork, { animated: true });
+    const optimizedWrite = pipeline
+      .clone()
+      .resize(OPTIMIZED_ARTWORK_SIZE, OPTIMIZED_ARTWORK_SIZE)
+      .webp(OPTIMIZED_ARTWORK_WEBP_OPTIONS)
+      .toFile(optimizedImgPath);
+
+    const fullResWrite = pipeline
+      .clone()
+      .resize(FULL_RES_ARTWORK_MAX_SIZE, FULL_RES_ARTWORK_MAX_SIZE, {
+        fit: 'inside',
+        withoutEnlargement: true
+      })
+      .webp(FULL_RES_ARTWORK_WEBP_OPTIONS)
+      .toFile(imgPath);
+
+    const [optimizedResult, fullResResult] = await Promise.allSettled([
+      optimizedWrite,
+      fullResWrite
+    ]);
+
+    if (optimizedResult.status === 'rejected' || fullResResult.status === 'rejected') {
+      if (optimizedResult.status === 'rejected') {
+        logger.error('Failed to create an optimized song artwork.', {
+          error: optimizedResult.reason,
+          optimizedImgPath
         });
-
-      // const start1 = timeEnd(start, 'Time to save optimized artwork.');
-
-      try {
-        await sharp(artwork, { animated: true }).webp().toFile(imgPath);
-        // .then(() => timeEnd(start1, 'Time to save full-resolution artwork.'))
-      } catch (error) {
-        logger.error(`Failed to create an full-resolution song artwork.`, {
-          error,
+      }
+      if (fullResResult.status === 'rejected') {
+        logger.error('Failed to create a full-resolution song artwork.', {
+          error: fullResResult.reason,
           imgPath
         });
-        // Clean up the optimized file so a failed full-res write does not leave orphan artwork.
-        await fs.unlink(optimizedImgPath).catch(() => undefined);
-        throw error;
       }
 
-      return {
-        isDefaultArtwork: false,
-        artworkPath: path.join(DEFAULT_FILE_URL, imgPath),
-        optimizedArtworkPath: path.join(DEFAULT_FILE_URL, optimizedImgPath),
-        realArtworkPath: imgPath,
-        realOptimizedArtworkPath: optimizedImgPath
-      };
-    } catch (error) {
-      logger.error(`Failed to create a song artwork.`, { error });
+      if (optimizedResult.status === 'fulfilled') {
+        await fs.unlink(optimizedImgPath).catch(() => undefined);
+      }
+      if (fullResResult.status === 'fulfilled') {
+        await fs.unlink(imgPath).catch(() => undefined);
+      }
       return defaultArtworkPaths;
     }
+
+    return {
+      isDefaultArtwork: false,
+      artworkPath: path.join(DEFAULT_FILE_URL, imgPath),
+      optimizedArtworkPath: path.join(DEFAULT_FILE_URL, optimizedImgPath),
+      realArtworkPath: imgPath,
+      realOptimizedArtworkPath: optimizedImgPath
+    };
+  } catch (error) {
+    logger.error('Failed to create a song artwork.', { error });
+    return defaultArtworkPaths;
   }
-  return defaultArtworkPaths;
 };
 
 const checkForDefaultArtworkSaveLocation = async () => {
@@ -95,67 +132,68 @@ const checkForDefaultArtworkSaveLocation = async () => {
   }
 };
 
+/**
+ * Generates artwork files on disk (or returns default asset metadata when no artwork buffer is
+ * provided). Safe to run before opening a database transaction.
+ */
+export const prepareArtworkFiles = async (
+  artworkType: QueueTypes,
+  artwork?: Buffer | Uint8Array | string
+): Promise<PreparedArtworkFiles> => {
+  const id = generateRandomId();
+  return createArtworks(id, artworkType, artwork);
+};
+
+/** Persists prepared artwork paths into the `artworks` table inside a database transaction. */
+export const persistPreparedArtworks = async (
+  prepared: PreparedArtworkFiles,
+  trx: DB | DBTransaction = db
+): Promise<(typeof artworks.$inferSelect)[]> => {
+  return saveArtworks(
+    [
+      {
+        path: prepared.realArtworkPath,
+        width: FULL_RES_ARTWORK_MAX_SIZE,
+        height: FULL_RES_ARTWORK_MAX_SIZE,
+        source: 'LOCAL'
+      },
+      {
+        path: prepared.realOptimizedArtworkPath,
+        width: OPTIMIZED_ARTWORK_SIZE,
+        height: OPTIMIZED_ARTWORK_SIZE,
+        source: 'LOCAL'
+      }
+    ],
+    trx
+  );
+};
+
+/** Cleans up generated non-default artwork files on disk when a DB transaction fails. */
+export const cleanupPreparedArtworks = async (prepared: PreparedArtworkFiles): Promise<void> => {
+  if (prepared.isDefaultArtwork) return;
+
+  await Promise.allSettled([
+    fs.unlink(prepared.realArtworkPath).catch(() => undefined),
+    fs.unlink(prepared.realOptimizedArtworkPath).catch(() => undefined)
+  ]);
+};
+
 export const storeArtworks = async (
   artworkType: QueueTypes,
   artwork?: Buffer | Uint8Array | string,
   trx: DB | DBTransaction = db
 ): Promise<(typeof artworks.$inferSelect)[]> => {
+  const prepared = await prepareArtworkFiles(artworkType, artwork);
   try {
-    // const start = timeStart();
-
-    const id = generateRandomId();
-    await checkForDefaultArtworkSaveLocation();
-
-    // const start1 = timeEnd(start, 'Time to check for default artwork location');
-
-    const result = await createArtworks(id, artworkType, artwork);
-    const data = await saveArtworks(
-      [
-        { path: result.realArtworkPath, width: 1000, height: 1000, source: 'LOCAL' }, // Full resolution song artwork
-        { path: result.realOptimizedArtworkPath, width: 50, height: 50, source: 'LOCAL' } // Optimized song artwork
-      ],
-      trx
-    );
-
-    // timeEnd(start, 'Time to create artwork');
-    // timeEnd(start1, 'Total time to finish artwork storing process');
-    return data;
+    return await persistPreparedArtworks(prepared, trx);
   } catch (error) {
+    await cleanupPreparedArtworks(prepared);
     logger.error(`Failed to store song artwork.`, { error });
     throw error;
   }
 };
 
-export const updateArtworkData = async (
-  artworkType: QueueTypes,
-  artwork?: Buffer | Uint8Array | string,
-  trx: DB | DBTransaction = db
-): Promise<(typeof artworks.$inferSelect)[]> => {
-  try {
-    // const start = timeStart();
-
-    const id = generateRandomId();
-    await checkForDefaultArtworkSaveLocation();
-
-    // const start1 = timeEnd(start, 'Time to check for default artwork location');
-
-    const result = await createArtworks(id, artworkType, artwork);
-    const data = await saveArtworks(
-      [
-        { path: result.realArtworkPath, width: 1000, height: 1000, source: 'LOCAL' }, // Full resolution song artwork
-        { path: result.realOptimizedArtworkPath, width: 50, height: 50, source: 'LOCAL' } // Optimized song artwork
-      ],
-      trx
-    );
-
-    // timeEnd(start, 'Time to create artwork');
-    // timeEnd(start1, 'Total time to finish artwork storing process');
-    return data;
-  } catch (error) {
-    logger.error(`Failed to store song artwork.`, { error });
-    throw error;
-  }
-};
+export const updateArtworkData = storeArtworks;
 
 const ARTWORK_UNLINK_RETRY_DELAYS_MS = [100, 250, 500, 1000] as const;
 const TRANSIENT_UNLINK_ERROR_CODES = new Set(['EBUSY', 'EPERM', 'EAGAIN', 'EACCES']);
@@ -188,14 +226,34 @@ const manageArtworkRemovalErrors = (error: Error) => {
   throw error;
 };
 
+const isManagedArtworkPath = (rawFilePath: string): boolean => {
+  const filePath = removeDefaultAppProtocolFromFilePath(rawFilePath);
+  if (!filePath || isDefaultArtworkPath(filePath)) {
+    return false;
+  }
+
+  const managedRoot = path.resolve(DEFAULT_ARTWORK_SAVE_LOCATION);
+  const resolvedTarget = path.resolve(filePath);
+  const relative = path.relative(managedRoot, resolvedTarget);
+
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+};
+
+const removeManagedArtworkFile = async (rawFilePath: string): Promise<void> => {
+  if (!isManagedArtworkPath(rawFilePath)) {
+    logger.debug('Skipped removing unmanaged or default artwork path.', { rawFilePath });
+    return;
+  }
+
+  await removeFileWithRetry(removeDefaultAppProtocolFromFilePath(rawFilePath)).catch(
+    manageArtworkRemovalErrors
+  );
+};
+
 export const removeArtwork = async (artworkPaths: ArtworkPaths, type: QueueTypes = 'songs') => {
   try {
-    await removeFileWithRetry(removeDefaultAppProtocolFromFilePath(artworkPaths.artworkPath)).catch(
-      manageArtworkRemovalErrors
-    );
-    await removeFileWithRetry(
-      removeDefaultAppProtocolFromFilePath(artworkPaths.optimizedArtworkPath)
-    ).catch(manageArtworkRemovalErrors);
+    await removeManagedArtworkFile(artworkPaths.artworkPath);
+    await removeManagedArtworkFile(artworkPaths.optimizedArtworkPath);
   } catch (error) {
     logger.error(`Failed to remove a ${type} artwork.`, { error, artworkPaths });
     throw new Error(`Error occurred when removing a ${type} artwork.`);
@@ -217,13 +275,7 @@ export const removeArtworks = async (artworkIds: number[], trx: DB | DBTransacti
   try {
     const artworks = await deleteArtworks(artworkIds, trx);
 
-    await Promise.allSettled(
-      artworks.map((artwork) =>
-        removeFileWithRetry(removeDefaultAppProtocolFromFilePath(artwork.path)).catch(
-          manageArtworkRemovalErrors
-        )
-      )
-    );
+    await Promise.allSettled(artworks.map((artwork) => removeManagedArtworkFile(artwork.path)));
   } catch (error) {
     logger.error('Failed to remove artwork.', { error });
     throw new Error('Error occurred when removing artwork.');
