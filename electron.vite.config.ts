@@ -77,7 +77,13 @@ export default defineConfig({
     build: {
       sourcemap: true,
       minify: false,
-      rollupOptions: { input: '/src/main/main.ts', external: ['sharp', 'audio-engine'] }
+      rollupOptions: {
+        input: {
+          main: resolve(import.meta.dirname, 'src/main/main.ts'),
+          songParseWorker: resolve(import.meta.dirname, 'src/main/workers/songParseWorker.ts')
+        },
+        external: ['sharp', 'audio-engine']
+      }
     },
     resolve: {
       alias: {

@@ -2,6 +2,16 @@ import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useTranslation } from 'react-i18next';
 
 import Checkbox from '../../Checkbox';
+import Dropdown, { type DropdownOption } from '../../Dropdown';
+
+const PARSING_WORKER_OPTIONS: DropdownOption<string>[] = [
+  { label: 'Auto (Balanced)', value: '0' },
+  { label: '1 (Low RAM)', value: '1' },
+  { label: '2', value: '2' },
+  { label: '4', value: '4' },
+  { label: '6', value: '6' },
+  { label: '8', value: '8' }
+];
 
 const PerformanceSettings = () => {
   const { preferences, setPreference } = useUiPreferences();
@@ -40,6 +50,19 @@ const PerformanceSettings = () => {
             checkedStateUpdateFunction={(state) =>
               setPreference('allowToPreventScreenSleeping', state)
             }
+          />
+        </li>
+        <li className="secondary-container parsing-worker-count-container mb-4">
+          <div className="description">{t('settingsPage.parsingWorkerCountDescription')}</div>
+          <Dropdown
+            className="mt-4"
+            name="parsingWorkerCount"
+            value={String(preferences.parsingWorkerCount ?? 0)}
+            options={PARSING_WORKER_OPTIONS}
+            onChange={(e) => {
+              const parsed = Number.parseInt(e.currentTarget.value, 10);
+              setPreference('parsingWorkerCount', Number.isFinite(parsed) ? parsed : 0);
+            }}
           />
         </li>
       </ul>

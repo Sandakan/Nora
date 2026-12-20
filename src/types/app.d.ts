@@ -645,6 +645,7 @@ declare global {
     enableImageBasedDynamicThemes: boolean;
     autoTranslateLyrics: boolean;
     autoConvertLyrics: boolean;
+    parsingWorkerCount: number;
   }
 
   interface CurrentSong {

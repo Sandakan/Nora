@@ -78,6 +78,11 @@ export const isSongWithPathAvailable = async (path: string, trx: DB | DBTransact
   return count > 0;
 };
 
+export const getExistingSongPaths = async (trx: DB | DBTransaction = db): Promise<Set<string>> => {
+  const rows = await trx.select({ path: songs.path }).from(songs);
+  return new Set(rows.map((row) => row.path));
+};
+
 export const saveSong = async (data: typeof songs.$inferInsert, trx: DB | DBTransaction = db) => {
   const res = await trx.insert(songs).values(data).returning();
   return res[0];

@@ -17,7 +17,7 @@ import removeMusicFolder from '../core/removeMusicFolder';
 import logger from '../logger';
 import { dataUpdateEvent } from '../main';
 import { generatePalettes } from '../other/generatePalette';
-import { tryToParseSong } from '../parseSong/parseSong';
+import { ingestSongsWithWorkers } from '../parseSong/ingestSongsPipeline';
 import reParseSong from '../parseSong/reParseSong';
 import removeSongsFromLibrary from '../removeSongsFromLibrary';
 import { dirExistsSync } from '../utils/dirExists';
@@ -192,17 +192,21 @@ export const reconcileLibraryFolders = async (
       }
     }
 
-    for (const added of addedFiles) {
-      if (abortSignal?.aborted) break;
-      try {
-        const folderId = folderMap.get(toPathKey(added.folderPath))?.id;
-        await tryToParseSong(added.path, folderId, false, false, true, abortSignal);
+    if (addedFiles.length > 0 && !abortSignal?.aborted) {
+      const summary = await ingestSongsWithWorkers(
+        addedFiles.map((added) => ({
+          songPath: added.path,
+          folderId: folderMap.get(toPathKey(added.folderPath))?.id
+        })),
+        {
+          abortSignal,
+          emitProgress: false,
+          noRendererMessages: true,
+          scheduleFallbackPalettes: false
+        }
+      );
+      if (summary.committed > 0 && summary.songsMissingPalette > 0) {
         hasNewOrModifiedSongs = true;
-      } catch (error) {
-        logger.error('Failed to parse added song during startup reconciliation.', {
-          error,
-          songPath: added.path
-        });
       }
     }
   }

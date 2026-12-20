@@ -98,6 +98,26 @@ vi.mock('../../src/main/parseSong/parseSong', async (importOriginal) => {
   };
 });
 
+vi.mock('../../src/main/parseSong/ingestSongsPipeline', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../src/main/parseSong/ingestSongsPipeline')>();
+  return {
+    ...actual,
+    ingestSongsWithWorkers: async (
+      inputs: Parameters<typeof actual.ingestSongsWithWorkers>[0],
+      options?: Parameters<typeof actual.ingestSongsWithWorkers>[1]
+    ) => {
+      return actual.ingestSongsWithWorkers(inputs, {
+        ...options,
+        onSongTiming: (songPath, durationMs) => {
+          options?.onSongTiming?.(songPath, durationMs);
+          state.onSongParsed?.(songPath, durationMs);
+        }
+      });
+    }
+  };
+});
+
 vi.mock('../../src/main/fs/folderWatcherManager', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/main/fs/folderWatcherManager')>();
   return {

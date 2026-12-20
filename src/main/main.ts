@@ -40,7 +40,8 @@ import { reconcileLibraryFolders } from './fs/reconcileLibraryFolders';
 import { handleFileProtocol } from './handleFileProtocol';
 import { initializeIPC } from './ipc';
 import logger from './logger';
-import { clearTempArtworkFolder } from './other/artworks';
+import { cleanupStaleArtworkTempFiles, clearTempArtworkFolder } from './other/artworks';
+import { setWorkerCountProvider, shutdownWorkerPool } from './workers/songParseWorkerPool';
 import { clearDiscordRpcActivity } from './other/discordRPC';
 import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
 import { playbackService } from './playback';
@@ -598,6 +599,11 @@ function scheduleStartupLibraryTasks(signal: AbortSignal): void {
     if (signal.aborted) return;
 
     logger.info('Started checking for new songs during the application start.');
+    setWorkerCountProvider(async () => {
+      const settings = await getUserSettings();
+      return settings.uiPreferences.parsingWorkerCount ?? 0;
+    });
+    void cleanupStaleArtworkTempFiles();
     void reconcileLibraryFolders(signal)
       .then(() => {
         if (signal.aborted) return undefined;
@@ -686,8 +692,9 @@ function handleBeforeQuit(event: Electron.Event) {
       const promise4 = stopAllFolderWatchers();
       const promise5 = clearTempArtworkFolder();
       const promise6 = clearSmtcCoversFolder();
+      const promise7 = shutdownWorkerPool();
 
-      await Promise.all([promise1, promise2, promise3, promise4, promise5, promise6]);
+      await Promise.all([promise1, promise2, promise3, promise4, promise5, promise6, promise7]);
 
       stopBackgroundFeatureIndexer();
       await playbackService.flushPersistence();

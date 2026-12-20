@@ -32,7 +32,15 @@ export const createArtworkPalette = async (
   data: { artworkId: number; swatches: Omit<typeof paletteSwatches.$inferInsert, 'paletteId'>[] },
   trx: DBTransaction
 ) => {
-  const palette = await trx.insert(palettes).values({ artworkId: data.artworkId }).returning();
+  const palette = await trx
+    .insert(palettes)
+    .values({ artworkId: data.artworkId })
+    .onConflictDoNothing()
+    .returning();
+
+  if (palette.length === 0) {
+    return { palette: [], swatches: [] };
+  }
 
   const parsedSwatches = data.swatches.map((swatch) => ({ ...swatch, paletteId: palette[0].id }));
 

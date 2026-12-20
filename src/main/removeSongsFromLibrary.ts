@@ -3,11 +3,16 @@ import path from 'path';
 import { db } from './db/db';
 import { unlinkSongFromAlbum } from './db/queries/albums';
 import { unlinkSongFromArtist } from './db/queries/artists';
-import { deleteArtworks, getArtworkIdsOfSong } from './db/queries/artworks';
+import {
+  deleteUnreferencedArtworks,
+  getArtworkIdsOfSong,
+  unlinkAllArtworksFromSong
+} from './db/queries/artworks';
 import { unlinkSongFromGenre } from './db/queries/genres';
 import { getSongByPath, removeSongById } from './db/queries/songs';
 import logger from './logger';
 import { dataUpdateEvent, sendMessageToRenderer } from './main';
+import { removeManagedArtworkFilesByPaths } from './other/artworks';
 import { playbackService } from './playback';
 import { convertToSongData } from './utils/convert';
 
@@ -80,11 +85,14 @@ export const removeDeletedGenreDataOfSong = async (song: SavableSongData, trx: D
 };
 
 export const removeDeletedArtworkDataOfSong = async (song: SavableSongData, trx: DBTransaction) => {
-  const artworkIds = await getArtworkIdsOfSong(Number(song.songId), trx);
+  const songId = Number(song.songId);
+  const artworkIds = await getArtworkIdsOfSong(songId, trx);
 
-  if (artworkIds.length === 0) return;
+  if (artworkIds.length === 0) return [];
 
-  await deleteArtworks(
+  await unlinkAllArtworksFromSong(songId, trx);
+
+  return deleteUnreferencedArtworks(
     artworkIds.map((a) => a.artworkId),
     trx
   );
@@ -132,13 +140,23 @@ const removeSong = async (song: SavableSongData) => {
   // listeningData = updatedListeningData;
 
   //   SONG ARTWORK UPDATES
-  await db.transaction(async (trx) => {
-    // Artwork data are handled with an associate table with ON DELETE CASCADE, but they won't be deleted from the artworks table.
-    // This is because one song can only have one artwork.
-    await removeDeletedArtworkDataOfSong(song, trx);
+  const deletedArtworks = await db.transaction(async (trx) => {
+    // Only delete artwork rows that are no longer referenced by any other song, album, artist,
+    // genre, or playlist so shared content-addressed artworks remain intact.
+    const orphaned = await removeDeletedArtworkDataOfSong(song, trx);
 
     await removeSongById(Number(song.songId), trx);
+    return orphaned;
   });
+
+  if (deletedArtworks.length > 0) {
+    await removeManagedArtworkFilesByPaths(deletedArtworks.map((a) => a.path)).catch((err) => {
+      logger.warn('Failed to unlink orphaned artwork files after removing song.', {
+        err,
+        songPath: song.path
+      });
+    });
+  }
 
   logger.debug(`'${path.basename(song.path)}' song removed from the library.`);
   return { song };
