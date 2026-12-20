@@ -122,6 +122,7 @@ import {
   getSongAudioFeatures,
   pauseBackgroundFeatureIndexer,
   resumeBackgroundFeatureIndexer,
+  setFeatureIndexingFastMode,
   reindexAudioFeatures
 } from './recommendations/featureIndexer';
 import {
@@ -290,6 +291,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/recommendations/pauseIndexing', () => pauseBackgroundFeatureIndexer());
 
     ipcMain.handle('app/recommendations/resumeIndexing', () => resumeBackgroundFeatureIndexer());
+
+    ipcMain.handle('app/recommendations/setFastIndexing', (_, enabled: boolean) =>
+      setFeatureIndexingFastMode(Boolean(enabled))
+    );
 
     ipcMain.handle('app/recommendations/reindex', (_, mode: 'missing' | 'all') =>
       reindexAudioFeatures(mode)

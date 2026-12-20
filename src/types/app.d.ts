@@ -96,6 +96,7 @@ declare global {
     | 'app/recommendations/getIndexingStatus'
     | 'app/recommendations/pauseIndexing'
     | 'app/recommendations/resumeIndexing'
+    | 'app/recommendations/setFastIndexing'
     | 'app/recommendations/reindex'
     | 'app/recommendations/indexingProgress'
     | 'app/listenBrainz/connect'
@@ -182,6 +183,7 @@ declare global {
     indexedSongs: number;
     remainingSongs: number;
     percentage: number;
+    isFastMode?: boolean;
     currentSong?: {
       songId: number;
       title: string;
@@ -1145,6 +1147,8 @@ declare global {
     | 'PLAYBACK_FROM_UNKNOWN_SOURCE'
     | 'AUDIO_PARSING_PROCESS_UPDATE'
     | 'SONG_PALETTE_GENERATING_PROCESS_UPDATE'
+    | 'AUDIO_FEATURE_INDEXING_PROGRESS'
+    | 'AUDIO_FEATURE_INDEXING_FAST_PROGRESS'
     | 'GENRE_PALETTE_GENERATING_PROCESS_UPDATE'
     | 'SONG_REMOVE_PROCESS_UPDATE'
     | 'NO_MORE_SONG_PALETTES'

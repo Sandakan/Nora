@@ -22,7 +22,11 @@ static NATIVE_LOGGER: NativeBridgeLogger = NativeBridgeLogger;
 struct NativeBridgeLogger;
 
 impl Log for NativeBridgeLogger {
-    fn enabled(&self, _metadata: &Metadata) -> bool {
+    fn enabled(&self, metadata: &Metadata) -> bool {
+        // Suppress verbose third-party MP3/codec demuxer warnings (e.g. skipping junk, bit reservoir underflow on seek)
+        if metadata.target().starts_with("symphonia") {
+            return metadata.level() <= log::Level::Error;
+        }
         true
     }
 

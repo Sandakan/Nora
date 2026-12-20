@@ -276,6 +276,43 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     }
   },
   {
+    trigger: ['AUDIO_FEATURE_INDEXING_PROGRESS', 'AUDIO_FEATURE_INDEXING_FAST_PROGRESS'],
+    id: 'AUDIO_FEATURE_INDEXING_PROGRESS',
+    duration: 10000,
+    iconName: 'graphic_eq',
+    iconClassName: 'material-icons-round-outlined',
+    type: 'WITH_PROGRESS_BAR',
+    validate({ data }) {
+      if (data) return 'total' in data && 'value' in data;
+      return false;
+    },
+    update({ data, messageCode }) {
+      const total = (data?.total as number) || 0;
+      const value = (data?.value as number) || 0;
+      const isFast = messageCode === 'AUDIO_FEATURE_INDEXING_FAST_PROGRESS';
+      const isComplete = total > 0 && value >= total;
+
+      this.progressBarData = { total, value };
+      this.iconName = isComplete ? 'check_circle' : isFast ? 'bolt' : 'graphic_eq';
+      this.duration = isComplete ? 5000 : 10000;
+      this.buttons =
+        isFast || isComplete
+          ? undefined
+          : [
+              {
+                label: i18n.t('settingsPage.indexQuickly', 'Index quickly'),
+                iconName: 'bolt',
+                className: defaultButtonStyles,
+                clickHandler: () => {
+                  void window.api.recommendations.setFastIndexing(true);
+                }
+              }
+            ];
+
+      return this;
+    }
+  },
+  {
     trigger: ['APP_UPDATE_NOT_AVAILABLE'],
     duration: 5000,
     iconName: 'check_circle',
