@@ -1,5 +1,3 @@
-import os from 'os';
-
 import { getSongById } from '@main/db/queries/songs';
 import {
   app,
@@ -23,9 +21,8 @@ import {
 } from 'electron';
 import sharp from 'sharp';
 
-import { version, appPreferences } from '../../package.json';
+import { appPreferences } from '../../package.json';
 import noraAppIcon from '../../resources/logo_light_mode.png?asset';
-import roundTo from '../common/roundTo';
 import audioEngine, { clearSmtcCoversFolder } from './core/audioEngine';
 import changeAppTheme from './core/changeAppTheme';
 import checkForStartUpSongs from './core/checkForStartUpSongs';
@@ -137,20 +134,6 @@ saveAbortController('main', abortController);
 // });
 // ? / / / / / / / / / / / / / / / / / / / / / / /
 // debug();
-const BYTES_TO_GB = 1024 * 1024 * 1024;
-const APP_INFO = {
-  environment: IS_DEVELOPMENT ? 'DEV' : 'PRODUCTION',
-  appVersion: `v${version}`,
-  systemInfo: {
-    cpu: os.cpus()[0].model.trim(),
-    os: os.release(),
-    architechture: os.arch(),
-    platform: os.platform(),
-    totalMemory: `${os.totalmem()} (${roundTo(os.totalmem() / BYTES_TO_GB, 2)} GB)`
-  }
-};
-
-logger.info(`Starting up Nora`, { APP_INFO });
 
 function launchExtensionBackgroundWorkers(session = electronSession.defaultSession) {
   return Promise.all(

@@ -3,6 +3,8 @@ import path from 'path';
 
 import { app, dialog, protocol } from 'electron';
 
+import { getAppInfo } from './utils/getAppInfo';
+
 const IS_DEVELOPMENT = !app.isPackaged || process.env.NODE_ENV === 'development';
 
 if (IS_DEVELOPMENT) {
@@ -26,7 +28,7 @@ const logFatalBootstrapError = (error: unknown): void => {
   try {
     mkdirSync(path.dirname(logPath), { recursive: true });
     const entry = JSON.stringify({
-      data: { error: { message, stack } },
+      data: { APP_INFO: getAppInfo(), error: { message, stack } },
       level: 'error',
       message: 'Fatal error during main process bootstrap',
       process: 'MAIN',

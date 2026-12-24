@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   app: {
     getPath: vi.fn(() => os.tmpdir()),
+    getVersion: vi.fn(() => '4.0.0-alpha.10'),
+    isPackaged: false,
     whenReady: vi.fn(() => Promise.resolve())
   },
   dialog: {

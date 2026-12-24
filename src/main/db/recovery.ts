@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 
 import logger from '@main/logger';
+import { getAppInfo } from '@main/utils/getAppInfo';
 import { app, dialog } from 'electron';
 
 import {
@@ -132,6 +133,8 @@ const startFreshDatabase = async (): Promise<boolean> => {
  * `true` when the database is ready, or `false` when the user chose to quit (or fatal error).
  */
 export const initializeDatabaseWithRecovery = async (): Promise<boolean> => {
+  logger.info('Starting up Nora', { APP_INFO: getAppInfo() });
+
   try {
     await initDatabase();
     await tryCreateStartupBackup();
