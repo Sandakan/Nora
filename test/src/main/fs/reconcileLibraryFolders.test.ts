@@ -35,6 +35,7 @@ const {
 }));
 
 vi.mock('@main/db/db', () => ({
+  checkpointDatabase: vi.fn(),
   db: {
     select: () => ({ from: mockDbFrom })
   }

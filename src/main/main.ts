@@ -32,8 +32,10 @@ import changeAppTheme from './core/changeAppTheme';
 import checkForStartUpSongs from './core/checkForStartUpSongs';
 import manageTaskbarPlaybackButtonControls from './core/manageTaskbarPlaybackButtonControls';
 // import { fileURLToPath, pathToFileURL } from 'url';
-import { closeDatabaseInstance } from './db/db';
+import { createDatabaseBackup } from './db/backup';
+import { closeDatabaseInstance, getPGliteInstance, isDatabaseInitialized } from './db/db';
 import { getUserSettings, saveUserSettings } from './db/queries/settings';
+import { initializeDatabaseWithRecovery } from './db/recovery';
 import { closeAllAbortControllers, saveAbortController } from './fs/controlAbortControllers';
 import { startWatchingAllRoots, stopAllFolderWatchers } from './fs/folderWatcherManager';
 import { reconcileLibraryFolders } from './fs/reconcileLibraryFolders';
@@ -119,12 +121,8 @@ let currentWindowZoomFactor = MAIN_WINDOW_DEFAULT_ZOOM_FACTOR;
 
 // / / / / / / INITIALIZATION / / / / / / /
 
-// Behaviour on second instance for parent process
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
-if (!hasSingleInstanceLock) {
-  logger.warn('Another app instance is currently active. Quitting this instance.');
-  app.quit();
-} else app.on('second-instance', handleSecondInstances);
+// Single-instance lock and dev userData isolation are handled in src/main/index.ts before importing this module.
+app.on('second-instance', handleSecondInstances);
 
 export const IS_DEVELOPMENT = !app.isPackaged || process.env.NODE_ENV === 'development';
 
@@ -369,210 +367,211 @@ const createWindow = async () => {
   // });
 };
 
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: 'nora',
-    privileges: {
-      standard: true,
-      secure: true,
-      supportFetchAPI: true,
-      stream: true,
-      corsEnabled: true
-    }
-  }
-]);
-
-if (process.platform === 'win32') {
-  app.setAppUserModelId('com.sandakannipunajith.nora');
-}
-
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling');
-
-if (IS_DEVELOPMENT && process.env.REMOTE_DEBUGGING_PORT) {
-  app.commandLine.appendSwitch('remote-debugging-port', process.env.REMOTE_DEBUGGING_PORT);
-}
-
 let hideWindowOnClose = false;
 let isAppQuitting = false;
+let hasBootstrapRun = false;
 
 export function updateHideWindowOnClose(value: boolean) {
   hideWindowOnClose = value;
 }
 
-app
-  .whenReady()
-  .then(async () => {
-    const {
-      windowState,
-      zoomFactor,
-      traySingleClickTogglesWindow = false,
-      hideWindowOnClose: userHideWindowOnClose = false
-    } = await getUserSettings();
+function requestGracefulQuit(reason: string) {
+  logger.info(`Received ${reason}. Initiating graceful shutdown...`);
+  isAppQuitting = true;
+  app.quit();
+}
 
-    hideWindowOnClose = userHideWindowOnClose;
-    currentWindowZoomFactor = normalizeZoomFactor(zoomFactor);
+export function bootstrapMain(): void {
+  if (hasBootstrapRun) return;
+  hasBootstrapRun = true;
 
-    // protocol.registerFileProtocol('nora', registerFileProtocol);
-    protocol.handle('nora', handleFileProtocol);
+  process.on('SIGINT', () => requestGracefulQuit('SIGINT'));
+  process.on('SIGTERM', () => requestGracefulQuit('SIGTERM'));
 
-    if (BrowserWindow.getAllWindows().length === 0) await createWindow();
+  app
+    .whenReady()
+    .then(async () => {
+      powerMonitor.on('shutdown', () => requestGracefulQuit('system shutdown'));
 
-    if (windowState === 'maximized') mainWindow.maximize();
-
-    if (!app.isDefaultProtocolClient(DEFAULT_APP_PROTOCOL)) {
-      logger.info(
-        'No default protocol registered. Starting the default protocol registration process.'
-      );
-      const res = app.setAsDefaultProtocolClient(DEFAULT_APP_PROTOCOL);
-
-      if (res) logger.info('Default protocol registered successfully.');
-      else logger.warn('Default protocol registration failed.');
-    }
-
-    tray = new Tray(appIcon);
-    trayContextMenu = Menu.buildFromTemplate([
-      {
-        label: 'Show/Hide Nora',
-        type: 'normal',
-        click: () => (mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show()),
-        role: 'hide'
-      },
-      { type: 'separator' },
-      { label: 'Exit', type: 'normal', click: () => app.quit(), role: 'close' }
-    ]);
-
-    tray.setContextMenu(trayContextMenu);
-    tray.setToolTip('Nora');
-
-    if (traySingleClickTogglesWindow) {
-      tray.addListener('click', () => {
-        if (mainWindow.isVisible()) mainWindow.hide();
-        else mainWindow.show();
-      });
-    } else {
-      tray.addListener('click', () => tray.popUpContextMenu(trayContextMenu));
-      tray.addListener('double-click', () => {
-        if (mainWindow.isVisible()) mainWindow.hide();
-        else mainWindow.show();
-      });
-    }
-
-    mainWindow.webContents.once('did-finish-load', manageWindowFinishLoad);
-
-    app.on('before-quit', (event) => {
-      isAppQuitting = true;
-      handleBeforeQuit(event);
-    });
-
-    mainWindow.on('close', (event) => {
-      if (!isAppQuitting && hideWindowOnClose) {
-        event.preventDefault();
-        mainWindow.hide();
+      const dbReady = await initializeDatabaseWithRecovery();
+      if (!dbReady) {
+        app.exit(1);
+        return undefined;
       }
-    });
 
-    mainWindow.on('hide', () => {
-      playbackService.setRendererVisible(false);
-      void clearWindowSessionCache();
-    });
+      const {
+        windowState,
+        zoomFactor,
+        traySingleClickTogglesWindow = false,
+        hideWindowOnClose: userHideWindowOnClose = false
+      } = await getUserSettings();
 
-    mainWindow.on('show', () => {
-      playbackService.setRendererVisible(true);
-      manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
-    });
+      hideWindowOnClose = userHideWindowOnClose;
+      currentWindowZoomFactor = normalizeZoomFactor(zoomFactor);
 
-    mainWindow.on('moved', manageAppMoveEvent);
+      // protocol.registerFileProtocol('nora', registerFileProtocol);
+      protocol.handle('nora', handleFileProtocol);
 
-    mainWindow.on('resized', () => {
-      manageAppMoveEvent();
-      manageAppResizeEvent();
-    });
+      if (BrowserWindow.getAllWindows().length === 0) await createWindow();
 
-    mainWindow.on('maximize', () => recordWindowState('maximized'));
+      if (windowState === 'maximized') mainWindow.maximize();
 
-    mainWindow.on('minimize', () => {
-      playbackService.setRendererVisible(false);
-      recordWindowState('minimized');
-    });
+      if (!app.isDefaultProtocolClient(DEFAULT_APP_PROTOCOL)) {
+        logger.info(
+          'No default protocol registered. Starting the default protocol registration process.'
+        );
+        const res = app.setAsDefaultProtocolClient(DEFAULT_APP_PROTOCOL);
 
-    mainWindow.on('unmaximize', () => recordWindowState('normal'));
+        if (res) logger.info('Default protocol registered successfully.');
+        else logger.warn('Default protocol registration failed.');
+      }
 
-    mainWindow.on('restore', () => {
-      playbackService.setRendererVisible(true);
-      manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
-      recordWindowState('normal');
-    });
+      tray = new Tray(appIcon);
+      trayContextMenu = Menu.buildFromTemplate([
+        {
+          label: 'Show/Hide Nora',
+          type: 'normal',
+          click: () => (mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show()),
+          role: 'hide'
+        },
+        { type: 'separator' },
+        { label: 'Exit', type: 'normal', click: () => app.quit(), role: 'close' }
+      ]);
 
-    // app.setPath('crashDumps', path.join(app.getPath('userData'), 'crashDumps'));
+      tray.setContextMenu(trayContextMenu);
+      tray.setToolTip('Nora');
 
-    app.on('will-finish-launching', () => {
-      crashReporter.start({ uploadToServer: false });
-      logger.debug(`App startup command line arguments`, { args: process.argv });
-    });
+      if (traySingleClickTogglesWindow) {
+        tray.addListener('click', () => {
+          if (mainWindow.isVisible()) mainWindow.hide();
+          else mainWindow.show();
+        });
+      } else {
+        tray.addListener('click', () => tray.popUpContextMenu(trayContextMenu));
+        tray.addListener('double-click', () => {
+          if (mainWindow.isVisible()) mainWindow.hide();
+          else mainWindow.show();
+        });
+      }
 
-    mainWindow.webContents.addListener('zoom-changed', (_, dir) =>
-      logger.debug(`Renderer zoomed ${dir}. ${mainWindow.webContents.getZoomLevel()}`)
-    );
-    mainWindow.on('focus', restoreWindowZoomOnFocus);
-    mainWindow.webContents.on('zoom-changed', () => {
-      void handleZoomFactorChanged();
-    });
+      mainWindow.webContents.once('did-finish-load', manageWindowFinishLoad);
 
-    // ? / / / / / / / / /  IPC RENDERER EVENTS  / / / / / / / / / / / /
-    if (mainWindow) {
-      playbackService.configure({
-        sendToRenderer: (channel, payload) => {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send(channel, payload);
+      app.on('before-quit', (event) => {
+        isAppQuitting = true;
+        handleBeforeQuit(event);
+      });
+
+      mainWindow.on('close', (event) => {
+        if (!isAppQuitting && hideWindowOnClose) {
+          event.preventDefault();
+          mainWindow.hide();
+        }
+      });
+
+      mainWindow.on('hide', () => {
+        playbackService.setRendererVisible(false);
+        void clearWindowSessionCache();
+      });
+
+      mainWindow.on('show', () => {
+        playbackService.setRendererVisible(true);
+        manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
+      });
+
+      mainWindow.on('moved', manageAppMoveEvent);
+
+      mainWindow.on('resized', () => {
+        manageAppMoveEvent();
+        manageAppResizeEvent();
+      });
+
+      mainWindow.on('maximize', () => recordWindowState('maximized'));
+
+      mainWindow.on('minimize', () => {
+        playbackService.setRendererVisible(false);
+        recordWindowState('minimized');
+      });
+
+      mainWindow.on('unmaximize', () => recordWindowState('normal'));
+
+      mainWindow.on('restore', () => {
+        playbackService.setRendererVisible(true);
+        manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
+        recordWindowState('normal');
+      });
+
+      // app.setPath('crashDumps', path.join(app.getPath('userData'), 'crashDumps'));
+
+      app.on('will-finish-launching', () => {
+        crashReporter.start({ uploadToServer: false });
+        logger.debug(`App startup command line arguments`, { args: process.argv });
+      });
+
+      mainWindow.webContents.addListener('zoom-changed', (_, dir) =>
+        logger.debug(`Renderer zoomed ${dir}. ${mainWindow.webContents.getZoomLevel()}`)
+      );
+      mainWindow.on('focus', restoreWindowZoomOnFocus);
+      mainWindow.webContents.on('zoom-changed', () => {
+        void handleZoomFactorChanged();
+      });
+
+      // ? / / / / / / / / /  IPC RENDERER EVENTS  / / / / / / / / / / / /
+      if (mainWindow) {
+        playbackService.configure({
+          sendToRenderer: (channel, payload) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send(channel, payload);
+            }
+          },
+          onPlaybackStateSideEffects: (isPlaying) => {
+            toggleAudioPlayingState(isPlaying);
+          },
+          sendNotification: (messageCode, data) => {
+            sendMessageToRenderer({ messageCode, data });
           }
-        },
-        onPlaybackStateSideEffects: (isPlaying) => {
-          toggleAudioPlayingState(isPlaying);
-        },
-        sendNotification: (messageCode, data) => {
-          sendMessageToRenderer({ messageCode, data });
-        }
-      });
+        });
 
-      initializeIPC(mainWindow, abortController.signal);
-      loadMainWindow();
+        initializeIPC(mainWindow, abortController.signal);
+        loadMainWindow();
 
-      void (async () => {
-        try {
-          await clearSmtcCoversFolder();
-        } catch (error) {
-          logger.warn('Failed to clear SMTC covers folder before playback initialization.', {
-            error
-          });
-        }
+        void (async () => {
+          try {
+            await clearSmtcCoversFolder();
+          } catch (error) {
+            logger.warn('Failed to clear SMTC covers folder before playback initialization.', {
+              error
+            });
+          }
 
-        try {
-          await playbackService.initialize();
-        } catch (error) {
-          logger.error('Failed to initialize playback service.', { error });
-        }
-      })();
+          try {
+            await playbackService.initialize();
+          } catch (error) {
+            logger.error('Failed to initialize playback service.', { error });
+          }
+        })();
 
-      void flushListenBrainzQueue();
-      checkForUpdates();
-      //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
-      // globalShortcut.register('F5', () => {
-      //   const isFocused = mainWindow.isFocused();
-      //   logger('USER REQUESTED RENDERER REFRESH USING GLOBAL SHORTCUT.', {
-      //     isFocused,
-      //   });
-      //   if (isFocused) restartRenderer();
-      // });
+        void flushListenBrainzQueue();
+        checkForUpdates();
+        //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
+        // globalShortcut.register('F5', () => {
+        //   const isFocused = mainWindow.isFocused();
+        //   logger('USER REQUESTED RENDERER REFRESH USING GLOBAL SHORTCUT.', {
+        //     isFocused,
+        //   });
+        //   if (isFocused) restartRenderer();
+        // });
 
-      globalShortcut.register('F12', () => {
-        logger.debug('User requested for devtools using global shortcut. Request wont be served.');
-        // mainWindow.webContents.openDevTools({ mode: 'detach', activate: true });
-      });
-    }
-    return undefined;
-  })
-  .catch((error) => logger.error('Error occurred when starting the app.', { error }));
+        globalShortcut.register('F12', () => {
+          logger.debug(
+            'User requested for devtools using global shortcut. Request wont be served.'
+          );
+          // mainWindow.webContents.openDevTools({ mode: 'detach', activate: true });
+        });
+      }
+      return undefined;
+    })
+    .catch((error) => logger.error('Error occurred when starting the app.', { error }));
+}
 
 app.on('activate', () => {
   if (mainWindow) {
@@ -715,6 +714,13 @@ function handleBeforeQuit(event: Electron.Event) {
 
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('app/beforeQuitEvent');
+      }
+      if (isDatabaseInitialized()) {
+        try {
+          await createDatabaseBackup(getPGliteInstance());
+        } catch (error) {
+          logger.warn('Failed to create database backup during quit.', { error });
+        }
       }
       await closeDatabaseInstance();
 

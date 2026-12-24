@@ -79,7 +79,7 @@ export default defineConfig({
       minify: false,
       rollupOptions: {
         input: {
-          main: resolve(import.meta.dirname, 'src/main/main.ts'),
+          main: resolve(import.meta.dirname, 'src/main/index.ts'),
           songParseWorker: resolve(import.meta.dirname, 'src/main/workers/songParseWorker.ts')
         },
         external: ['sharp', 'audio-engine']

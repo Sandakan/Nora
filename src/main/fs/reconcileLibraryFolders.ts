@@ -1,4 +1,4 @@
-import { db } from '@main/db/db';
+import { checkpointDatabase, db } from '@main/db/db';
 import {
   deleteFoldersByIds,
   getAllFolders,
@@ -78,6 +78,7 @@ export const reconcileLibraryFolders = async (
   );
 
   let hasNewOrModifiedSongs = false;
+  let hasLibraryChanges = false;
 
   for (const root of rootFolders) {
     if (abortSignal?.aborted) break;
@@ -171,6 +172,7 @@ export const reconcileLibraryFolders = async (
     if (deletedSongPaths.length > 0) {
       try {
         await removeSongsFromLibrary(deletedSongPaths, abortSignal ?? new AbortController().signal);
+        hasLibraryChanges = true;
       } catch (error) {
         logger.error('Failed to remove deleted songs during startup reconciliation.', {
           error,
@@ -184,6 +186,7 @@ export const reconcileLibraryFolders = async (
       try {
         await reParseSong(modPath);
         hasNewOrModifiedSongs = true;
+        hasLibraryChanges = true;
       } catch (error) {
         logger.error('Failed to re-parse modified song during startup reconciliation.', {
           error,
@@ -205,10 +208,17 @@ export const reconcileLibraryFolders = async (
           scheduleFallbackPalettes: false
         }
       );
-      if (summary.committed > 0 && summary.songsMissingPalette > 0) {
-        hasNewOrModifiedSongs = true;
+      if (summary.committed > 0) {
+        hasLibraryChanges = true;
+        if (summary.songsMissingPalette > 0) {
+          hasNewOrModifiedSongs = true;
+        }
       }
     }
+  }
+
+  if (hasLibraryChanges) {
+    void checkpointDatabase();
   }
 
   if (hasNewOrModifiedSongs) {

@@ -1,6 +1,7 @@
 import path from 'path';
 
 import getBlacklistData from '@main/core/getBlacklistData';
+import { checkpointDatabase } from '@main/db/db';
 import { ensureFolderHierarchy, getRootFolders } from '@main/db/queries/folders';
 import {
   dismissUnparsableSong,
@@ -201,6 +202,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     powerMonitor.addListener('suspend', () => {
       logger.info('System is suspending. Pausing audio playback...');
       void playbackService.togglePlayback(false);
+      void checkpointDatabase();
     });
 
     // ipcMain.on('app/getSongPosition', (_, position: number) =>
