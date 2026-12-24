@@ -85,10 +85,13 @@ function createDrizzleInstance(client: PGlite) {
   });
 }
 
-type DrizzleDatabase = ReturnType<typeof createDrizzleInstance>;
+export type DrizzleDatabase = ReturnType<typeof createDrizzleInstance>;
 
 let pgliteInstance: PGlite | null = null;
 let drizzleInstance: DrizzleDatabase | null = null;
+let databaseGeneration = 0;
+
+export const getDatabaseGeneration = (): number => databaseGeneration;
 
 function requireDrizzleInstance(): DrizzleDatabase {
   if (!drizzleInstance) {
@@ -146,6 +149,7 @@ export const initDatabase = async (options?: InitDatabaseOptions): Promise<void>
 
   pgliteInstance = instance;
   drizzleInstance = createDrizzleInstance(instance);
+  databaseGeneration += 1;
 
   try {
     instance.onNotification((notification) => {
@@ -170,6 +174,7 @@ export const initDatabase = async (options?: InitDatabaseOptions): Promise<void>
     await instance.close().catch(() => undefined);
     pgliteInstance = null;
     drizzleInstance = null;
+    databaseGeneration += 1;
     throw error;
   }
 };
@@ -196,6 +201,7 @@ export const closeDatabaseInstance = async (): Promise<void> => {
   const instanceToClose = pgliteInstance;
   pgliteInstance = null;
   drizzleInstance = null;
+  databaseGeneration += 1;
 
   await instanceToClose.close();
   logger.debug('Database instance closed.');

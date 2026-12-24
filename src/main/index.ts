@@ -1,12 +1,59 @@
+import { appendFileSync, mkdirSync } from 'fs';
 import path from 'path';
 
-import { app, protocol } from 'electron';
+import { app, dialog, protocol } from 'electron';
 
 const IS_DEVELOPMENT = !app.isPackaged || process.env.NODE_ENV === 'development';
 
 if (IS_DEVELOPMENT) {
   app.setPath('userData', path.join(app.getPath('appData'), 'nora-dev'));
 }
+
+const padTwo = (value: number): string => (value >= 10 ? String(value) : `0${value}`);
+
+const getDailyLogFilePath = (): string => {
+  const now = new Date();
+  const datePart = `${now.getFullYear()}-${padTwo(now.getMonth() + 1)}-${padTwo(now.getDate())}`;
+  const state = IS_DEVELOPMENT ? 'dev' : 'prod';
+  return path.join(app.getPath('userData'), 'logs', `${datePart}.${state}.log.txt`);
+};
+
+const logFatalBootstrapError = (error: unknown): void => {
+  const message = error instanceof Error ? error.message : String(error);
+  const stack = error instanceof Error ? error.stack : undefined;
+  const logPath = getDailyLogFilePath();
+
+  try {
+    mkdirSync(path.dirname(logPath), { recursive: true });
+    const entry = JSON.stringify({
+      data: { error: { message, stack } },
+      level: 'error',
+      message: 'Fatal error during main process bootstrap',
+      process: 'MAIN',
+      timestamp: new Date().toISOString()
+    });
+    appendFileSync(logPath, `${entry}\n`, 'utf8');
+  } catch (writeError) {
+    console.error('[Nora] Failed to write fatal bootstrap error to log file:', writeError);
+  }
+
+  console.error('[Nora] Fatal error during main process bootstrap:', error);
+
+  try {
+    dialog.showErrorBox(
+      'Nora — Startup Error',
+      [
+        'Nora encountered a fatal error during startup and had to close.',
+        '',
+        message,
+        '',
+        `Log file: ${logPath}`
+      ].join('\n')
+    );
+  } catch (dialogError) {
+    console.error('[Nora] Failed to display fatal error dialog:', dialogError);
+  }
+};
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
@@ -37,10 +84,25 @@ if (!hasSingleInstanceLock) {
     app.commandLine.appendSwitch('remote-debugging-port', process.env.REMOTE_DEBUGGING_PORT);
   }
 
-  void import('./main')
-    .then(({ bootstrapMain }) => bootstrapMain())
-    .catch((error) => {
-      console.error('[Nora] Fatal error during main process bootstrap:', error);
+  void (async () => {
+    try {
+      const [, dbReady] = await Promise.all([
+        app.whenReady(),
+        import('./db/recovery').then(({ initializeDatabaseWithRecovery }) =>
+          initializeDatabaseWithRecovery()
+        )
+      ]);
+
+      if (!dbReady) {
+        app.exit(1);
+        return;
+      }
+
+      const { bootstrapMain } = await import('./main');
+      bootstrapMain();
+    } catch (error) {
+      logFatalBootstrapError(error);
       app.exit(1);
-    });
+    }
+  })();
 }

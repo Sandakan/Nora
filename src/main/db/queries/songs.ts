@@ -1,7 +1,8 @@
 import { db } from '@db/db';
+import { createPreparedQuery } from '@db/prepared';
 import { albums, albumsSongs, artists, artistsSongs, playEvents, songs } from '@db/schema';
 import { timeEnd, timeStart } from '@main/utils/measureTimeUsage';
-import { asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { asc, count, desc, eq, inArray, sql, type Placeholder, type SQL } from 'drizzle-orm';
 
 type SongsTable = typeof songs;
 
@@ -72,14 +73,36 @@ export const buildSongOrderBy = (
   return trailingOrders;
 };
 
-export const isSongWithPathAvailable = async (path: string, trx: DB | DBTransaction = db) => {
-  const count = await trx.$count(songs, eq(songs.path, path));
+const buildIsSongWithPathAvailable = (client: DB | DBTransaction, path: string | Placeholder) =>
+  client.select({ count: count() }).from(songs).where(eq(songs.path, path));
 
-  return count > 0;
+const isSongWithPathAvailablePrepared = createPreparedQuery((client) =>
+  buildIsSongWithPathAvailable(client, sql.placeholder('path')).prepare(
+    'songs_is_with_path_available'
+  )
+);
+
+export const isSongWithPathAvailable = async (path: string, trx: DB | DBTransaction = db) => {
+  const rows =
+    trx === db
+      ? await isSongWithPathAvailablePrepared().execute({ path })
+      : await buildIsSongWithPathAvailable(trx, path);
+
+  return (rows[0]?.count ?? 0) > 0;
 };
 
+const buildGetExistingSongPaths = (client: DB | DBTransaction) =>
+  client.select({ path: songs.path }).from(songs);
+
+const getExistingSongPathsPrepared = createPreparedQuery((client) =>
+  buildGetExistingSongPaths(client).prepare('songs_get_existing_paths')
+);
+
 export const getExistingSongPaths = async (trx: DB | DBTransaction = db): Promise<Set<string>> => {
-  const rows = await trx.select({ path: songs.path }).from(songs);
+  const rows =
+    trx === db
+      ? await getExistingSongPathsPrepared().execute()
+      : await buildGetExistingSongPaths(trx);
   return new Set(rows.map((row) => row.path));
 };
 
@@ -106,13 +129,60 @@ export const updateSongBasicFields = async (
   return res[0];
 };
 
+const buildUpdateSongMbid = (
+  client: DB | DBTransaction,
+  songId: number | Placeholder,
+  mbid: string | Placeholder
+) => client.update(songs).set({ mbid }).where(eq(songs.id, songId));
+
+const updateSongMbidPrepared = createPreparedQuery((client) =>
+  buildUpdateSongMbid(client, sql.placeholder('songId'), sql.placeholder('mbid')).prepare(
+    'songs_update_mbid'
+  )
+);
+
 export const updateSongMbid = async (
   songId: number,
   mbid: string,
   trx: DB | DBTransaction = db
 ) => {
-  return trx.update(songs).set({ mbid }).where(eq(songs.id, songId));
+  return trx === db
+    ? updateSongMbidPrepared().execute({ songId, mbid })
+    : buildUpdateSongMbid(trx, songId, mbid);
 };
+
+const folderSongsSelect = {
+  columns: { id: true, isBlacklisted: true },
+  with: {
+    songs: {
+      columns: { id: true, path: true, isBlacklisted: true }
+    }
+  }
+} as const;
+
+const buildGetFolderByPathForSongs = (client: DB | DBTransaction, path: string | Placeholder) =>
+  client.query.musicFolders.findFirst({
+    where: { path },
+    ...folderSongsSelect
+  });
+
+const buildGetFolderByIdForSongs = (client: DB | DBTransaction, id: number | Placeholder) =>
+  client.query.musicFolders.findFirst({
+    where: { id },
+    ...folderSongsSelect
+  });
+
+const getFolderByPathForSongsPrepared = createPreparedQuery((client) =>
+  buildGetFolderByPathForSongs(client, sql.placeholder('path')).prepare(
+    'songs_get_relative_to_folder_by_path'
+  )
+);
+
+const getFolderByIdForSongsPrepared = createPreparedQuery((client) =>
+  buildGetFolderByIdForSongs(client, sql.placeholder('id')).prepare(
+    'songs_get_relative_to_folder_by_id'
+  )
+);
 
 export const getSongsRelativeToFolder = async (
   folderPathOrId: string | number,
@@ -122,15 +192,14 @@ export const getSongsRelativeToFolder = async (
   },
   trx: DB | DBTransaction = db
 ) => {
-  const folder = await trx.query.musicFolders.findFirst({
-    where: typeof folderPathOrId === 'string' ? { path: folderPathOrId } : { id: folderPathOrId },
-    columns: { id: true, isBlacklisted: true },
-    with: {
-      songs: {
-        columns: { id: true, path: true, isBlacklisted: true }
-      }
-    }
-  });
+  const folder =
+    typeof folderPathOrId === 'string'
+      ? trx === db
+        ? await getFolderByPathForSongsPrepared().execute({ path: folderPathOrId })
+        : await buildGetFolderByPathForSongs(trx, folderPathOrId)
+      : trx === db
+        ? await getFolderByIdForSongsPrepared().execute({ id: folderPathOrId })
+        : await buildGetFolderByIdForSongs(trx, folderPathOrId);
 
   if (!folder) return [];
 
@@ -303,9 +372,8 @@ export const getAllSongs = async (
   };
 };
 
-export type GetNonNullSongReturnType = NonNullable<Awaited<ReturnType<typeof getSongById>>>;
-export const getSongById = async (songId: number, trx: DB | DBTransaction = db) => {
-  const song = await trx.query.songs.findFirst({
+const buildGetSongById = (client: DB | DBTransaction, songId: number | Placeholder) =>
+  client.query.songs.findFirst({
     where: { id: songId },
     with: {
       artists: {
@@ -361,67 +429,82 @@ export const getSongById = async (songId: number, trx: DB | DBTransaction = db) 
       }
     }
   });
-  return song;
+
+const getSongByIdPrepared = createPreparedQuery((client) =>
+  buildGetSongById(client, sql.placeholder('songId')).prepare('songs_get_by_id')
+);
+
+export type GetNonNullSongReturnType = NonNullable<Awaited<ReturnType<typeof getSongById>>>;
+export const getSongById = async (songId: number, trx: DB | DBTransaction = db) => {
+  return trx === db ? getSongByIdPrepared().execute({ songId }) : buildGetSongById(trx, songId);
 };
 
-export const getSongByPath = async (path: string, trx: DB | DBTransaction = db) => {
-  const song = await trx.query.songs.findFirst({
-    where: { path },
+const songDefaultRelations = {
+  artists: {
     with: {
-      artists: {
+      artist: {
+        columns: { id: true, name: true }
+      }
+    }
+  },
+  albums: {
+    with: {
+      album: {
+        columns: { id: true, title: true },
         with: {
-          artist: {
-            columns: { id: true, name: true }
-          }
-        }
-      },
-      albums: {
-        with: {
-          album: {
-            columns: { id: true, title: true },
+          artists: {
             with: {
-              artists: {
-                with: {
-                  artist: {
-                    columns: { id: true, name: true }
-                  }
-                }
+              artist: {
+                columns: { id: true, name: true }
               }
             }
-          }
-        }
-      },
-      genres: {
-        with: {
-          genre: {
-            columns: { id: true, name: true }
-          }
-        }
-      },
-      artworks: {
-        with: {
-          artwork: {
-            with: {
-              palette: {
-                columns: { id: true },
-                with: {
-                  swatches: true
-                }
-              }
-            }
-          }
-        }
-      },
-      playlists: {
-        with: {
-          playlist: {
-            columns: { id: true, name: true }
           }
         }
       }
     }
+  },
+  genres: {
+    with: {
+      genre: {
+        columns: { id: true, name: true }
+      }
+    }
+  },
+  artworks: {
+    with: {
+      artwork: {
+        with: {
+          palette: {
+            columns: { id: true },
+            with: {
+              swatches: true
+            }
+          }
+        }
+      }
+    }
+  },
+  playlists: {
+    with: {
+      playlist: {
+        columns: { id: true, name: true }
+      }
+    }
+  }
+} as const;
+
+const buildGetSongByPath = (client: DB | DBTransaction, path: string | Placeholder) =>
+  client.query.songs.findFirst({
+    where: { path },
+    with: songDefaultRelations
   });
-  return song;
+
+const getSongByPathPrepared = createPreparedQuery((client) =>
+  buildGetSongByPath(client, sql.placeholder('path')).prepare('songs_get_by_path')
+);
+
+export const getSongByPath = async (path: string, trx: DB | DBTransaction = db) => {
+  return trx === db ? getSongByPathPrepared().execute({ path }) : buildGetSongByPath(trx, path);
 };
 
 export const updateSongByPath = async (
@@ -433,64 +516,19 @@ export const updateSongByPath = async (
   return updatedSong;
 };
 
-export const searchSongs = async (keyword: string, trx: DB | DBTransaction = db) => {
-  const data = await trx.query.songs.findMany({
-    where: { title: { ilike: `%${keyword}%` } },
-    with: {
-      artists: {
-        with: {
-          artist: {
-            columns: { id: true, name: true }
-          }
-        }
-      },
-      albums: {
-        with: {
-          album: {
-            columns: { id: true, title: true },
-            with: {
-              artists: {
-                with: {
-                  artist: {
-                    columns: { id: true, name: true }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      genres: {
-        with: {
-          genre: {
-            columns: { id: true, name: true }
-          }
-        }
-      },
-      artworks: {
-        with: {
-          artwork: {
-            with: {
-              palette: {
-                columns: { id: true },
-                with: {
-                  swatches: true
-                }
-              }
-            }
-          }
-        }
-      },
-      playlists: {
-        with: {
-          playlist: {
-            columns: { id: true, name: true }
-          }
-        }
-      }
-    }
+const buildSearchSongs = (client: DB | DBTransaction, pattern: string | Placeholder) =>
+  client.query.songs.findMany({
+    where: { title: { ilike: pattern } },
+    with: songDefaultRelations
   });
-  return data;
+
+const searchSongsPrepared = createPreparedQuery((client) =>
+  buildSearchSongs(client, sql.placeholder('pattern')).prepare('songs_search_by_title')
+);
+
+export const searchSongs = async (keyword: string, trx: DB | DBTransaction = db) => {
+  const pattern = `%${keyword}%`;
+  return trx === db ? searchSongsPrepared().execute({ pattern }) : buildSearchSongs(trx, pattern);
 };
 
 export const getSongsByNames = async (songNames: string[], trx: DB | DBTransaction = db) => {
@@ -579,8 +617,8 @@ export const updateSongReactions = async (
   return data;
 };
 
-export const getPlayableSongById = async (songId: number, trx: DB | DBTransaction = db) => {
-  const song = await trx.query.songs.findFirst({
+const buildGetPlayableSongById = (client: DB | DBTransaction, songId: number | Placeholder) =>
+  client.query.songs.findFirst({
     where: { id: songId },
     with: {
       artists: {
@@ -620,7 +658,15 @@ export const getPlayableSongById = async (songId: number, trx: DB | DBTransactio
       }
     }
   });
-  return song;
+
+const getPlayableSongByIdPrepared = createPreparedQuery((client) =>
+  buildGetPlayableSongById(client, sql.placeholder('songId')).prepare('songs_get_playable_by_id')
+);
+
+export const getPlayableSongById = async (songId: number, trx: DB | DBTransaction = db) => {
+  return trx === db
+    ? getPlayableSongByIdPrepared().execute({ songId })
+    : buildGetPlayableSongById(trx, songId);
 };
 
 export const getSongsInPathList = async (songPaths: string[], trx: DB | DBTransaction = db) => {
@@ -733,16 +779,29 @@ export const getSongArtworksBySongIds = async (songIds: number[], trx: DB | DBTr
   return data;
 };
 
-export const getSongIdFromSongPath = async (path: string, trx: DB | DBTransaction = db) => {
-  const song = await trx.query.songs.findFirst({
+const buildGetSongIdFromSongPath = (client: DB | DBTransaction, path: string | Placeholder) =>
+  client.query.songs.findFirst({
     where: { path },
     columns: { id: true }
   });
+
+const getSongIdFromSongPathPrepared = createPreparedQuery((client) =>
+  buildGetSongIdFromSongPath(client, sql.placeholder('path')).prepare('songs_get_id_from_path')
+);
+
+export const getSongIdFromSongPath = async (path: string, trx: DB | DBTransaction = db) => {
+  const song =
+    trx === db
+      ? await getSongIdFromSongPathPrepared().execute({ path })
+      : await buildGetSongIdFromSongPath(trx, path);
   return song?.id ?? null;
 };
 
-export const getSongByIdForSongMetadata = async (songId: number, trx: DB | DBTransaction = db) => {
-  const song = await trx.query.songs.findFirst({
+const buildGetSongByIdForSongMetadata = (
+  client: DB | DBTransaction,
+  songId: number | Placeholder
+) =>
+  client.query.songs.findFirst({
     where: { id: songId },
     with: {
       artists: {
@@ -817,17 +876,54 @@ export const getSongByIdForSongMetadata = async (songId: number, trx: DB | DBTra
       }
     }
   });
-  return song;
+
+const getSongByIdForSongMetadataPrepared = createPreparedQuery((client) =>
+  buildGetSongByIdForSongMetadata(client, sql.placeholder('songId')).prepare(
+    'songs_get_by_id_for_metadata'
+  )
+);
+
+export const getSongByIdForSongMetadata = async (songId: number, trx: DB | DBTransaction = db) => {
+  return trx === db
+    ? getSongByIdForSongMetadataPrepared().execute({ songId })
+    : buildGetSongByIdForSongMetadata(trx, songId);
 };
 
+const buildRemoveSongById = (client: DB | DBTransaction, songId: number | Placeholder) =>
+  client.delete(songs).where(eq(songs.id, songId));
+
+const removeSongByIdPrepared = createPreparedQuery((client) =>
+  buildRemoveSongById(client, sql.placeholder('songId')).prepare('songs_remove_by_id')
+);
+
 export const removeSongById = async (songId: number, trx: DB | DBTransaction = db) => {
-  await trx.delete(songs).where(eq(songs.id, songId));
+  if (trx === db) await removeSongByIdPrepared().execute({ songId });
+  else await buildRemoveSongById(trx, songId);
 };
+
+const buildUpdateSongModifiedAtByPath = (
+  client: DB | DBTransaction,
+  path: string | Placeholder,
+  fileModifiedAt: Date | Placeholder
+) => client.update(songs).set({ fileModifiedAt }).where(eq(songs.path, path));
+
+const updateSongModifiedAtByPathPrepared = createPreparedQuery((client) =>
+  buildUpdateSongModifiedAtByPath(
+    client,
+    sql.placeholder('path'),
+    sql.placeholder('fileModifiedAt')
+  ).prepare('songs_update_modified_at_by_path')
+);
 
 export const updateSongModifiedAtByPath = async (
   songPath: string,
   modifiedAt: Date,
   trx: DB | DBTransaction = db
 ) => {
-  await trx.update(songs).set({ fileModifiedAt: modifiedAt }).where(eq(songs.path, songPath));
+  if (trx === db)
+    await updateSongModifiedAtByPathPrepared().execute({
+      path: songPath,
+      fileModifiedAt: modifiedAt
+    });
+  else await buildUpdateSongModifiedAtByPath(trx, songPath, modifiedAt);
 };

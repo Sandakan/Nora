@@ -16,7 +16,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({
   app: {
-    getPath: vi.fn(() => os.tmpdir())
+    getPath: vi.fn(() => os.tmpdir()),
+    whenReady: vi.fn(() => Promise.resolve())
   },
   dialog: {
     showMessageBox: mocks.showMessageBox

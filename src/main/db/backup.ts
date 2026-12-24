@@ -218,6 +218,32 @@ const pruneOldCorruptArchives = async (
   );
 };
 
+const RENAME_FALLBACK_ERROR_CODES = new Set(['EPERM', 'EBUSY', 'EXDEV']);
+
+const moveDirectoryWithFallback = async (sourcePath: string, destPath: string): Promise<void> => {
+  try {
+    await fs.rename(sourcePath, destPath);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (!code || !RENAME_FALLBACK_ERROR_CODES.has(code)) {
+      throw error;
+    }
+
+    // On Windows, a failed PGlite.create() can leave FILE_SHARE_DELETE handles open inside
+    // base/pg_wal; NTFS rejects directory rename with EPERM while cp + rm still succeeds.
+    logger.warn(
+      'Directory rename failed while archiving database; falling back to copy + remove.',
+      {
+        code,
+        sourcePath,
+        destPath
+      }
+    );
+    await fs.cp(sourcePath, destPath, { recursive: true, force: true });
+    await fs.rm(sourcePath, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  }
+};
+
 export const archiveCorruptedDatabase = async (
   dbPath: string,
   options?: ArchiveCorruptOptions
@@ -230,7 +256,7 @@ export const archiveCorruptedDatabase = async (
   const baseName = path.basename(dbPath);
   const archivePath = path.join(parentDir, `${baseName}.corrupt-${formatBackupTimestamp(now)}`);
 
-  await fs.rename(dbPath, archivePath);
+  await moveDirectoryWithFallback(dbPath, archivePath);
   logger.warn('Archived corrupted database directory.', { archivePath });
 
   await pruneOldCorruptArchives(parentDir, baseName, maxArchives);

@@ -1,6 +1,6 @@
 import path, { basename } from 'path';
 
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql, type Placeholder } from 'drizzle-orm';
 
 import {
   buildFolderTree,
@@ -9,27 +9,83 @@ import {
   normalizeFolderPath
 } from '../../fs/folderPathUtils';
 import { db } from '../db';
+import { createPreparedQuery } from '../prepared';
 import { musicFolders } from '../schema';
 
 export type MusicFolderRow = typeof musicFolders.$inferSelect;
 
+const buildGetAllFolders = (client: DB | DBTransaction) => client.select().from(musicFolders);
+
+const getAllFoldersPrepared = createPreparedQuery((client) =>
+  buildGetAllFolders(client).prepare('folders_get_all')
+);
+
 export const getAllFolders = async (trx: DB | DBTransaction = db): Promise<MusicFolderRow[]> => {
-  return trx.select().from(musicFolders);
+  return trx === db ? getAllFoldersPrepared().execute() : buildGetAllFolders(trx);
 };
 
+const buildGetRootFolders = (client: DB | DBTransaction) =>
+  client.select().from(musicFolders).where(eq(musicFolders.isRoot, true));
+
+const getRootFoldersPrepared = createPreparedQuery((client) =>
+  buildGetRootFolders(client).prepare('folders_get_root')
+);
+
 export const getRootFolders = async (trx: DB | DBTransaction = db): Promise<MusicFolderRow[]> => {
-  return trx.select().from(musicFolders).where(eq(musicFolders.isRoot, true));
+  return trx === db ? getRootFoldersPrepared().execute() : buildGetRootFolders(trx);
 };
+
+const buildGetFolderFromPath = (client: DB | DBTransaction, folderPath: string | Placeholder) =>
+  client.select().from(musicFolders).where(eq(musicFolders.path, folderPath));
+
+const getFolderFromPathPrepared = createPreparedQuery((client) =>
+  buildGetFolderFromPath(client, sql.placeholder('path')).prepare('folders_get_from_path')
+);
 
 export const getFolderFromPath = async (
   folderPath: string,
   trx: DB | DBTransaction = db
 ): Promise<MusicFolderRow | undefined> => {
   const normalized = normalizeFolderPath(folderPath);
-  const data = await trx.select().from(musicFolders).where(eq(musicFolders.path, normalized));
+  const data =
+    trx === db
+      ? await getFolderFromPathPrepared().execute({ path: normalized })
+      : await buildGetFolderFromPath(trx, normalized);
 
   return data.at(0);
 };
+
+const buildMarkFolderAsRoot = (client: DB | DBTransaction, id: number | Placeholder) =>
+  client.update(musicFolders).set({ isRoot: true }).where(eq(musicFolders.id, id)).returning();
+
+const markFolderAsRootPrepared = createPreparedQuery((client) =>
+  buildMarkFolderAsRoot(client, sql.placeholder('id')).prepare('folders_mark_as_root')
+);
+
+const buildInsertFolderIgnoreConflict = (
+  client: DB | DBTransaction,
+  folderPath: string | Placeholder,
+  name: string | Placeholder,
+  isRoot: boolean | Placeholder
+) =>
+  client
+    .insert(musicFolders)
+    .values({
+      path: folderPath,
+      name,
+      isRoot
+    })
+    .onConflictDoNothing()
+    .returning();
+
+const insertFolderIgnoreConflictPrepared = createPreparedQuery((client) =>
+  buildInsertFolderIgnoreConflict(
+    client,
+    sql.placeholder('path'),
+    sql.placeholder('name'),
+    sql.placeholder('isRoot')
+  ).prepare('folders_insert_ignore_conflict')
+);
 
 export const upsertFolder = async (
   folderPath: string,
@@ -41,25 +97,20 @@ export const upsertFolder = async (
 
   if (existing) {
     if (isRoot && !existing.isRoot) {
-      const [updated] = await trx
-        .update(musicFolders)
-        .set({ isRoot: true })
-        .where(eq(musicFolders.id, existing.id))
-        .returning();
+      const [updated] =
+        trx === db
+          ? await markFolderAsRootPrepared().execute({ id: existing.id })
+          : await buildMarkFolderAsRoot(trx, existing.id);
       return updated;
     }
     return existing;
   }
 
-  const [inserted] = await trx
-    .insert(musicFolders)
-    .values({
-      path: normalized,
-      name: basename(normalized) || normalized,
-      isRoot
-    })
-    .onConflictDoNothing()
-    .returning();
+  const name = basename(normalized) || normalized;
+  const [inserted] =
+    trx === db
+      ? await insertFolderIgnoreConflictPrepared().execute({ path: normalized, name, isRoot })
+      : await buildInsertFolderIgnoreConflict(trx, normalized, name, isRoot);
 
   if (inserted) return inserted;
 
@@ -147,7 +198,7 @@ export const deleteFoldersByIds = async (
 export const getAllFolderStructures = async (
   trx: DB | DBTransaction = db
 ): Promise<FolderStructure[]> => {
-  const allFolders = await trx.select().from(musicFolders);
+  const allFolders = await getAllFolders(trx);
 
   return buildFolderTree(allFolders, (folder) => ({
     path: folder.path,
@@ -155,14 +206,22 @@ export const getAllFolderStructures = async (
   }));
 };
 
-export const getAllMusicFolders = async (trx: DB | DBTransaction = db): Promise<MusicFolder[]> => {
-  const allFolders = await trx.query.musicFolders.findMany({
+const buildGetAllMusicFolders = (client: DB | DBTransaction) =>
+  client.query.musicFolders.findMany({
     with: {
       songs: {
         columns: { id: true }
       }
     }
   });
+
+const getAllMusicFoldersPrepared = createPreparedQuery((client) =>
+  buildGetAllMusicFolders(client).prepare('folders_get_all_with_songs')
+);
+
+export const getAllMusicFolders = async (trx: DB | DBTransaction = db): Promise<MusicFolder[]> => {
+  const allFolders =
+    trx === db ? await getAllMusicFoldersPrepared().execute() : await buildGetAllMusicFolders(trx);
 
   return buildFolderTree(allFolders, (folder) => ({
     path: folder.path,
@@ -188,29 +247,45 @@ export const getFoldersByPaths = async (paths: string[], trx: DB | DBTransaction
   return folders;
 };
 
-export const getBlacklistedFolders = async () => {
-  const data = await db.query.musicFolders.findMany({
-    where: { isBlacklisted: true }
-  });
+const getBlacklistedFoldersPrepared = createPreparedQuery((client) =>
+  client.query.musicFolders
+    .findMany({
+      where: { isBlacklisted: true }
+    })
+    .prepare('folders_get_blacklisted')
+);
 
-  return data;
+export const getBlacklistedFolders = async () => {
+  return getBlacklistedFoldersPrepared().execute();
 };
 
+const getBlacklistedFolderPathsPrepared = createPreparedQuery((client) =>
+  client.query.musicFolders
+    .findMany({
+      columns: {
+        path: true
+      },
+      where: { isBlacklisted: true }
+    })
+    .prepare('folders_get_blacklisted_paths')
+);
+
 export const getBlacklistedFolderPaths = async () => {
-  const data = await db.query.musicFolders.findMany({
-    columns: {
-      path: true
-    },
-    where: { isBlacklisted: true }
-  });
+  const data = await getBlacklistedFolderPathsPrepared().execute();
 
   return data.map((folder) => folder.path);
 };
 
+const isFolderBlacklistedPrepared = createPreparedQuery((client) =>
+  client.query.musicFolders
+    .findFirst({
+      where: { id: sql.placeholder('folderId'), isBlacklisted: true }
+    })
+    .prepare('folders_is_blacklisted')
+);
+
 export const isFolderBlacklisted = async (folderId: number) => {
-  const data = await db.query.musicFolders.findFirst({
-    where: { id: folderId, isBlacklisted: true }
-  });
+  const data = await isFolderBlacklistedPrepared().execute({ folderId });
   return !!data;
 };
 

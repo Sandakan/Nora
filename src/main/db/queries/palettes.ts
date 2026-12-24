@@ -1,10 +1,11 @@
 import { db } from '@db/db';
+import { createPreparedQuery } from '@db/prepared';
 import { and, eq, lte, isNull } from 'drizzle-orm';
 
 import { artworks, palettes, paletteSwatches } from '../schema';
 
-export const getLowResArtworksWithoutPalettes = async (trx: DB | DBTransaction = db) => {
-  const res = await trx
+const buildGetLowResArtworksWithoutPalettes = (client: DB | DBTransaction) =>
+  client
     .select({
       id: artworks.id,
       path: artworks.path,
@@ -25,7 +26,16 @@ export const getLowResArtworksWithoutPalettes = async (trx: DB | DBTransaction =
       )
     );
 
-  return res;
+const getLowResArtworksWithoutPalettesPrepared = createPreparedQuery((client) =>
+  buildGetLowResArtworksWithoutPalettes(client).prepare(
+    'palettes_get_low_res_artworks_without_palettes'
+  )
+);
+
+export const getLowResArtworksWithoutPalettes = async (trx: DB | DBTransaction = db) => {
+  return trx === db
+    ? getLowResArtworksWithoutPalettesPrepared().execute()
+    : buildGetLowResArtworksWithoutPalettes(trx);
 };
 
 export const createArtworkPalette = async (

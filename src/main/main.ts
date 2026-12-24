@@ -35,7 +35,6 @@ import manageTaskbarPlaybackButtonControls from './core/manageTaskbarPlaybackBut
 import { createDatabaseBackup } from './db/backup';
 import { closeDatabaseInstance, getPGliteInstance, isDatabaseInitialized } from './db/db';
 import { getUserSettings, saveUserSettings } from './db/queries/settings';
-import { initializeDatabaseWithRecovery } from './db/recovery';
 import { closeAllAbortControllers, saveAbortController } from './fs/controlAbortControllers';
 import { startWatchingAllRoots, stopAllFolderWatchers } from './fs/folderWatcherManager';
 import { reconcileLibraryFolders } from './fs/reconcileLibraryFolders';
@@ -392,12 +391,6 @@ export function bootstrapMain(): void {
     .whenReady()
     .then(async () => {
       powerMonitor.on('shutdown', () => requestGracefulQuit('system shutdown'));
-
-      const dbReady = await initializeDatabaseWithRecovery();
-      if (!dbReady) {
-        app.exit(1);
-        return undefined;
-      }
 
       const {
         windowState,

@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 
 import logger from '@main/logger';
-import { dialog } from 'electron';
+import { app, dialog } from 'electron';
 
 import {
   archiveCorruptedDatabase,
@@ -41,7 +41,9 @@ const restoreFromBackups = async (backups: DatabaseBackupInfo[]): Promise<boolea
         fileName: backup.fileName,
         error
       });
-      await fs.rm(DB_PATH, { recursive: true, force: true }).catch(() => undefined);
+      await fs
+        .rm(DB_PATH, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })
+        .catch(() => undefined);
     }
   }
   return false;
@@ -106,7 +108,7 @@ const promptBackupRestoreFailed = async (): Promise<'reset' | 'quit'> => {
 
 const startFreshDatabase = async (): Promise<boolean> => {
   try {
-    await fs.rm(DB_PATH, { recursive: true, force: true });
+    await fs.rm(DB_PATH, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
     await initDatabase();
     return true;
   } catch (error) {
@@ -136,6 +138,8 @@ export const initializeDatabaseWithRecovery = async (): Promise<boolean> => {
     return true;
   } catch (error) {
     logger.error('Database failed to initialize on startup.', { error });
+    // If PGlite failed before Electron finished booting, wait before opening native dialogs.
+    await app.whenReady();
     const backups = await listDatabaseBackups().catch(() => [] as DatabaseBackupInfo[]);
     const choice = await promptRecoveryChoice(error, backups);
 

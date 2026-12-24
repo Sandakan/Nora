@@ -195,5 +195,29 @@ describe('backup', () => {
         `nora.pglite.db.corrupt-${formatBackupTimestamp(new Date(baseMs + 3 * 60_000))}`
       ]);
     });
+
+    it('falls back to copy + remove when fs.rename fails with EPERM', async () => {
+      const dbPath = path.join(tempDir, 'nora.pglite.db');
+      await fs.mkdir(path.join(dbPath, 'pg_wal'), { recursive: true });
+      await fs.writeFile(path.join(dbPath, 'pg_wal', 'segment'), 'corrupt-wal');
+
+      const epermError = Object.assign(new Error('EPERM: operation not permitted'), {
+        code: 'EPERM'
+      });
+      const renameSpy = vi.spyOn(fs, 'rename').mockRejectedValueOnce(epermError);
+
+      try {
+        const archived = await archiveCorruptedDatabase(dbPath, {
+          now: new Date('2026-12-24T18:53:35.880Z')
+        });
+        expect(archived).not.toBeNull();
+        expect(existsSync(dbPath)).toBe(false);
+        expect(await fs.readFile(path.join(archived!, 'pg_wal', 'segment'), 'utf8')).toBe(
+          'corrupt-wal'
+        );
+      } finally {
+        renameSpy.mockRestore();
+      }
+    });
   });
 });
