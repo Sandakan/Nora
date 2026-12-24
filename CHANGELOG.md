@@ -10,9 +10,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added automatic rolling database backups (up to 3 recent snapshots) and a startup recovery dialog allowing you to restore from a backup or start fresh without affecting your music files if the local database becomes damaged.
+- Added startup error logging and a visible error dialog if Nora encounters a fatal issue before opening its window, ensuring version and system details are captured for troubleshooting.
+- Added a **Song parsing workers** slider in **Settings → Performance** (spanning up to your PC's thread count, with live estimated songs/minute and memory guidance) so you can tune import speed versus RAM usage.
+- Added an **Index quickly** / **Normal speed** toggle and a live progress bar notification (with a one-click **Index quickly** action) for audio feature indexing.
+
 ### Changed
 
 - Updated npm and Rust Cargo dependencies to latest compatible versions (including Electron 45.6.2, Vite 8.4.2, TanStack Router/Query, PGlite 0.6.3, and Material Symbols 0.50.0).
+- Improved database query performance and durability by preparing common queries, flushing pending changes on system sleep and after library updates, and shutting down cleanly on system exit signals.
+- Isolated development builds into a separate data folder so development sessions cannot interfere with your installed Nora library or settings.
+- Significantly sped up music library imports (over **4× faster** for first-time imports and **7.7× faster** when cover art is already cached) by moving song parsing, cover art encoding, and color palette extraction to background worker threads, deduplicating identical album covers across songs, and batching database writes — see the [README Performance section](README.md#-performance) for details.
+- Sped up background audio feature indexing by more than **2×** in gentle mode and up to **4×** faster in **Index quickly** mode while keeping the app responsive during playback.
+
+### Fixed
+
+- Fixed database corruption that could occur when launching a second Nora instance while the app was already running by enforcing the single-instance lock before opening the database and exiting duplicate instances immediately.
+- Fixed Windows database recovery failing when archiving a damaged database folder held open after a failed startup attempt.
+- Fixed an issue where removing an ignored duplicate song could affect other duplicate groups containing the same song.
+- Fixed the **Save verbose logs** setting in **Settings → Advanced** not taking effect on startup or when toggled.
+- Fixed excessive audio decoder warnings flooding production log files during audio feature indexing.
+- Fixed the worker count reported in song import logs not matching your selected **Song parsing workers** setting.
+- Fixed a bundling warning so the Release Notes dialog properly lazy-loads when opened.
 
 ## [4.0.0-alpha.10] - 2026-12-07
 

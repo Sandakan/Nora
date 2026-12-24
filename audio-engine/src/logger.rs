@@ -31,6 +31,9 @@ impl Log for NativeBridgeLogger {
     }
 
     fn log(&self, record: &Record) {
+        if !self.enabled(record.metadata()) {
+            return;
+        }
         if let Ok(guard) = LOG_CALLBACK.lock() {
             if let Some(ref cb) = *guard {
                 let level_str = match record.level() {
