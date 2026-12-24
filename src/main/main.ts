@@ -1,5 +1,4 @@
 import os from 'os';
-import path, { join } from 'path';
 
 import { getSongById } from '@main/db/queries/songs';
 import {
@@ -54,6 +53,7 @@ import { savePendingSongLyrics } from './saveLyricsToSong';
 import checkForUpdates from './update';
 import { savePendingMetadataUpdates } from './updateSong/updateSongId3Tags';
 import logMemoryCheckpoint from './utils/memoryProfiler';
+import { resolvePreloadPath, resolveRendererHtmlPath } from './utils/resolveAppPaths';
 import { setWorkerCountProvider, shutdownWorkerPool } from './workers/songParseWorkerPool';
 
 sharp.cache({ memory: 25, files: 0, items: 50 });
@@ -270,7 +270,7 @@ const loadMainWindow = () => {
   if (IS_DEVELOPMENT && process.env['ELECTRON_RENDERER_URL']) {
     void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
   } else {
-    void mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+    void mainWindow.loadFile(resolveRendererHtmlPath());
   }
 };
 
@@ -285,7 +285,7 @@ const createWindow = async () => {
     title: 'Nora',
     webPreferences: {
       zoomFactor: currentWindowZoomFactor,
-      preload: path.resolve(import.meta.dirname, '../preload/index.mjs')
+      preload: resolvePreloadPath()
     },
     visualEffectState: 'followWindow',
     roundedCorners: true,

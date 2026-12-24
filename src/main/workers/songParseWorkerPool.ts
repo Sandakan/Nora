@@ -1,10 +1,8 @@
-import fsSync from 'fs';
 import os from 'os';
-import path from 'path';
-import { pathToFileURL } from 'url';
 import { Worker } from 'worker_threads';
 
 import logger from '../logger';
+import { resolveSongParseWorkerUrl } from '../utils/resolveAppPaths';
 import type {
   GeneratePaletteWorkerPayload,
   ParsedSongWorkerPayload,
@@ -96,18 +94,7 @@ const toError = (serialized: SerializedWorkerError): Error => {
 
 const resolveWorkerEntryUrl = (): URL => {
   const currentDir = typeof import.meta.dirname === 'string' ? import.meta.dirname : __dirname;
-  const builtJsPath = path.resolve(currentDir, 'songParseWorker.js');
-  if (fsSync.existsSync(builtJsPath)) {
-    return pathToFileURL(builtJsPath);
-  }
-
-  const outMainJsPath = path.resolve(process.cwd(), 'out', 'main', 'songParseWorker.js');
-  if (fsSync.existsSync(outMainJsPath)) {
-    return pathToFileURL(outMainJsPath);
-  }
-
-  const sourceTsPath = path.resolve(currentDir, 'songParseWorker.ts');
-  return pathToFileURL(sourceTsPath);
+  return resolveSongParseWorkerUrl(currentDir);
 };
 
 const clearIdleTimer = (entry: PoolWorkerEntry): void => {

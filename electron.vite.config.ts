@@ -82,6 +82,9 @@ export default defineConfig({
           main: resolve(import.meta.dirname, 'src/main/index.ts'),
           songParseWorker: resolve(import.meta.dirname, 'src/main/workers/songParseWorker.ts')
         },
+        output: {
+          chunkFileNames: '[name]-[hash].js'
+        },
         external: ['sharp', 'audio-engine']
       }
     },
