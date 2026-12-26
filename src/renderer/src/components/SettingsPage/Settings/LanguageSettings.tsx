@@ -34,7 +34,6 @@ const LanguageSettings = () => {
             onChange={(e) => {
               const val = e.currentTarget.value as LanguageCodes;
 
-              i18n.reloadResources();
               // if (i18n.languages.includes(val))
               return i18n
                 .changeLanguage(val, (err) => {

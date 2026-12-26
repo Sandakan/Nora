@@ -327,22 +327,25 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       const ignoredVersion = getCachedUiPreferences().noUpdateNotificationForNewUpdate;
       return Boolean(data?.version && ignoredVersion === data.version);
     },
-    buttons: [
-      {
-        label: i18n.t('common.updateNow', 'Update now'),
-        iconName: 'download',
-        className: defaultButtonStyles,
-        clickHandler: () => {
-          void window.api.appUpdates.downloadUpdate();
+    update() {
+      this.buttons = [
+        {
+          label: i18n.t('common.updateNow', 'Update now'),
+          iconName: 'download',
+          className: defaultButtonStyles,
+          clickHandler: () => {
+            void window.api.appUpdates.downloadUpdate();
+          }
+        },
+        {
+          label: i18n.t('common.viewChangelog', 'View changelog'),
+          iconName: 'notes',
+          className: defaultButtonStyles,
+          clickHandler: () => openReleaseNotesPrompt()
         }
-      },
-      {
-        label: i18n.t('common.viewChangelog', 'View changelog'),
-        iconName: 'notes',
-        className: defaultButtonStyles,
-        clickHandler: () => openReleaseNotesPrompt()
-      }
-    ]
+      ];
+      return this;
+    }
   },
   {
     trigger: ['APP_UPDATE_PROGRESS'],
@@ -372,16 +375,19 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     duration: 30000,
     iconName: 'system_update',
     iconClassName: 'material-icons-round-outlined',
-    buttons: [
-      {
-        label: i18n.t('common.restartAndInstall', 'Restart & Install'),
-        iconName: 'restart_alt',
-        className: defaultButtonStyles,
-        clickHandler: () => {
-          void window.api.appUpdates.quitAndInstallUpdate();
+    update() {
+      this.buttons = [
+        {
+          label: i18n.t('common.restartAndInstall', 'Restart & Install'),
+          iconName: 'restart_alt',
+          className: defaultButtonStyles,
+          clickHandler: () => {
+            void window.api.appUpdates.quitAndInstallUpdate();
+          }
         }
-      }
-    ]
+      ];
+      return this;
+    }
   }
 ];
 
