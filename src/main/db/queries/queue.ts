@@ -1,101 +1,128 @@
-import { db } from '../db';
-export const getSongRelatedQueueInfo = async (songId: number) => {
-  const data = await db.query.songs.findFirst({
-    where: { id: songId },
-    columns: {
-      title: true
-    },
-    with: {
-      artworks: {
-        with: {
-          artwork: true
+import { sql } from 'drizzle-orm';
+
+import { createPreparedQuery } from '../prepared';
+
+const getSongRelatedQueueInfoPrepared = createPreparedQuery((client) =>
+  client.query.songs
+    .findFirst({
+      where: { id: sql.placeholder('songId') },
+      columns: {
+        title: true
+      },
+      with: {
+        artworks: {
+          with: {
+            artwork: true
+          }
         }
       }
-    }
-  });
+    })
+    .prepare('queue_get_song_related_info')
+);
 
-  return data;
+export const getSongRelatedQueueInfo = async (songId: number) => {
+  return getSongRelatedQueueInfoPrepared().execute({ songId });
 };
+
+const getArtistRelatedQueueInfoPrepared = createPreparedQuery((client) =>
+  client.query.artists
+    .findFirst({
+      where: { id: sql.placeholder('artistId') },
+      columns: {
+        name: true
+      },
+      with: {
+        artworks: {
+          with: {
+            artwork: true
+          }
+        }
+      }
+    })
+    .prepare('queue_get_artist_related_info')
+);
 
 export const getArtistRelatedQueueInfo = async (artistId: number) => {
-  const data = await db.query.artists.findFirst({
-    where: { id: artistId },
-    columns: {
-      name: true
-    },
-    with: {
-      artworks: {
-        with: {
-          artwork: true
+  return getArtistRelatedQueueInfoPrepared().execute({ artistId });
+};
+
+const getAlbumRelatedQueueInfoPrepared = createPreparedQuery((client) =>
+  client.query.albums
+    .findFirst({
+      where: { id: sql.placeholder('albumId') },
+      columns: {
+        title: true
+      },
+      with: {
+        artworks: {
+          with: {
+            artwork: true
+          }
         }
       }
-    }
-  });
-
-  return data;
-};
+    })
+    .prepare('queue_get_album_related_info')
+);
 
 export const getAlbumRelatedQueueInfo = async (albumId: number) => {
-  const data = await db.query.albums.findFirst({
-    where: { id: albumId },
-    columns: {
-      title: true
-    },
-    with: {
-      artworks: {
-        with: {
-          artwork: true
+  return getAlbumRelatedQueueInfoPrepared().execute({ albumId });
+};
+
+const getPlaylistRelatedQueueInfoPrepared = createPreparedQuery((client) =>
+  client.query.playlists
+    .findFirst({
+      where: { id: sql.placeholder('playlistId') },
+      columns: {
+        name: true
+      },
+      with: {
+        artworks: {
+          with: {
+            artwork: true
+          }
         }
       }
-    }
-  });
-
-  return data;
-};
+    })
+    .prepare('queue_get_playlist_related_info')
+);
 
 export const getPlaylistRelatedQueueInfo = async (playlistId: number) => {
-  const data = await db.query.playlists.findFirst({
-    where: { id: playlistId },
-    columns: {
-      name: true
-    },
-    with: {
-      artworks: {
-        with: {
-          artwork: true
+  return getPlaylistRelatedQueueInfoPrepared().execute({ playlistId });
+};
+
+const getGenreRelatedQueueInfoPrepared = createPreparedQuery((client) =>
+  client.query.genres
+    .findFirst({
+      where: { id: sql.placeholder('genreId') },
+      columns: {
+        name: true
+      },
+      with: {
+        artworks: {
+          with: {
+            artwork: true
+          }
         }
       }
-    }
-  });
-
-  return data;
-};
+    })
+    .prepare('queue_get_genre_related_info')
+);
 
 export const getGenreRelatedQueueInfo = async (genreId: number) => {
-  const data = await db.query.genres.findFirst({
-    where: { id: genreId },
-    columns: {
-      name: true
-    },
-    with: {
-      artworks: {
-        with: {
-          artwork: true
-        }
-      }
-    }
-  });
-
-  return data;
+  return getGenreRelatedQueueInfoPrepared().execute({ genreId });
 };
 
-export const getFolderRelatedQueueInfo = async (folderId: number) => {
-  const data = await db.query.musicFolders.findFirst({
-    where: { id: folderId },
-    columns: {
-      name: true
-    }
-  });
+const getFolderRelatedQueueInfoPrepared = createPreparedQuery((client) =>
+  client.query.musicFolders
+    .findFirst({
+      where: { id: sql.placeholder('folderId') },
+      columns: {
+        name: true
+      }
+    })
+    .prepare('queue_get_folder_related_info')
+);
 
-  return data;
+export const getFolderRelatedQueueInfo = async (folderId: number) => {
+  return getFolderRelatedQueueInfoPrepared().execute({ folderId });
 };

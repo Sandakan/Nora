@@ -1,7 +1,7 @@
 import type { db } from '@main/db/db';
 import type { GetAllSongListeningDataReturnType } from '@main/db/queries/listens';
 import { ReactElement, ReactNode } from 'react';
-import { resources } from 'src/renderer/src/i18n';
+import type { SupportedLanguageCode } from 'src/renderer/src/i18n';
 
 import { api } from '../preload';
 import { ButtonProps } from '../renderer/src/components/Button';
@@ -96,6 +96,7 @@ declare global {
     | 'app/recommendations/getIndexingStatus'
     | 'app/recommendations/pauseIndexing'
     | 'app/recommendations/resumeIndexing'
+    | 'app/recommendations/setFastIndexing'
     | 'app/recommendations/reindex'
     | 'app/recommendations/indexingProgress'
     | 'app/listenBrainz/connect'
@@ -182,6 +183,7 @@ declare global {
     indexedSongs: number;
     remainingSongs: number;
     percentage: number;
+    isFastMode?: boolean;
     currentSong?: {
       songId: number;
       title: string;
@@ -577,7 +579,7 @@ declare global {
 
   interface UserData extends UserSettings {}
 
-  type LanguageCodes = NoInfer<keyof typeof resources>;
+  type LanguageCodes = NoInfer<SupportedLanguageCode>;
 
   interface AppThemeData {
     isDarkMode: boolean;
@@ -645,6 +647,7 @@ declare global {
     enableImageBasedDynamicThemes: boolean;
     autoTranslateLyrics: boolean;
     autoConvertLyrics: boolean;
+    parsingWorkerCount: number;
   }
 
   interface CurrentSong {
@@ -1144,6 +1147,8 @@ declare global {
     | 'PLAYBACK_FROM_UNKNOWN_SOURCE'
     | 'AUDIO_PARSING_PROCESS_UPDATE'
     | 'SONG_PALETTE_GENERATING_PROCESS_UPDATE'
+    | 'AUDIO_FEATURE_INDEXING_PROGRESS'
+    | 'AUDIO_FEATURE_INDEXING_FAST_PROGRESS'
     | 'GENRE_PALETTE_GENERATING_PROCESS_UPDATE'
     | 'SONG_REMOVE_PROCESS_UPDATE'
     | 'NO_MORE_SONG_PALETTES'

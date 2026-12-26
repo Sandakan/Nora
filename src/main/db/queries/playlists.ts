@@ -1,7 +1,8 @@
 import { SpecialPlaylists } from '@common/playlists.enum';
 import { db } from '@db/db';
+import { createPreparedQuery } from '@db/prepared';
 import { timeEnd, timeStart } from '@main/utils/measureTimeUsage';
-import { and, asc, desc, eq, inArray, EmptyFilter, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, EmptyFilter, sql, type Placeholder } from 'drizzle-orm';
 
 import { playlistsSongs, playlists, songs, playHistory } from '../schema';
 
@@ -64,78 +65,57 @@ export const getAllPlaylists = async (
   };
 };
 
-export const getPlaylistById = async (id: number, trx: DB | DBTransaction = db) => {
-  const data = await trx.query.playlists.findFirst({
-    where: { id },
+const playlistWithDetailsRelations = {
+  songs: { with: { song: { columns: { id: true } } } },
+  artworks: {
     with: {
-      songs: { with: { song: { columns: { id: true } } } },
-      artworks: {
+      artwork: {
         with: {
-          artwork: {
+          palette: {
+            columns: { id: true },
             with: {
-              palette: {
-                columns: { id: true },
-                with: {
-                  swatches: true
-                }
-              }
+              swatches: true
             }
           }
         }
       }
     }
+  }
+} as const;
+
+const buildGetPlaylistById = (client: DB | DBTransaction, id: number | Placeholder) =>
+  client.query.playlists.findFirst({
+    where: { id },
+    with: playlistWithDetailsRelations
   });
 
-  return data;
+const getPlaylistByIdPrepared = createPreparedQuery((client) =>
+  buildGetPlaylistById(client, sql.placeholder('id')).prepare('playlists_get_by_id')
+);
+
+export const getPlaylistById = async (id: number, trx: DB | DBTransaction = db) => {
+  return trx === db ? getPlaylistByIdPrepared().execute({ id }) : buildGetPlaylistById(trx, id);
 };
 
-export const getPlaylistByName = async (name: string, trx: DB | DBTransaction = db) => {
-  const data = await trx.query.playlists.findFirst({
+const buildGetPlaylistByName = (client: DB | DBTransaction, name: string | Placeholder) =>
+  client.query.playlists.findFirst({
     where: { name },
-    with: {
-      songs: { with: { song: { columns: { id: true } } } },
-      artworks: {
-        with: {
-          artwork: {
-            with: {
-              palette: {
-                columns: { id: true },
-                with: {
-                  swatches: true
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+    with: playlistWithDetailsRelations
   });
 
-  return data;
+const getPlaylistByNamePrepared = createPreparedQuery((client) =>
+  buildGetPlaylistByName(client, sql.placeholder('name')).prepare('playlists_get_by_name')
+);
+
+export const getPlaylistByName = async (name: string, trx: DB | DBTransaction = db) => {
+  return trx === db
+    ? getPlaylistByNamePrepared().execute({ name })
+    : buildGetPlaylistByName(trx, name);
 };
 
 export const getFavoritesPlaylist = async (trx: DB | DBTransaction = db) => {
   const timer = timeStart();
-  const data = await trx.query.playlists.findFirst({
-    where: { name: 'Favorites' },
-    with: {
-      songs: { with: { song: { columns: { id: true } } } },
-      artworks: {
-        with: {
-          artwork: {
-            with: {
-              palette: {
-                columns: { id: true },
-                with: {
-                  swatches: true
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  });
+  const data = await getPlaylistByName('Favorites', trx);
   timeEnd(timer, 'Time taken to fetch favorites playlist');
 
   return data;
@@ -143,26 +123,7 @@ export const getFavoritesPlaylist = async (trx: DB | DBTransaction = db) => {
 
 export const getHistoryPlaylist = async (trx: DB | DBTransaction = db) => {
   const timer = timeStart();
-  const data = await trx.query.playlists.findFirst({
-    where: { name: 'History' },
-    with: {
-      songs: { with: { song: { columns: { id: true } } } },
-      artworks: {
-        with: {
-          artwork: {
-            with: {
-              palette: {
-                columns: { id: true },
-                with: {
-                  swatches: true
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  });
+  const data = await getPlaylistByName('History', trx);
   timeEnd(timer, 'Time taken to fetch history playlist');
 
   return data;
@@ -191,28 +152,50 @@ export const unlinkSongsFromPlaylist = async (
     .where(and(inArray(playlistsSongs.songId, songIds), eq(playlistsSongs.playlistId, playlistId)));
 };
 
-export const getPlaylistWithSongPaths = async (
-  playlistId: number,
-  trx: DB | DBTransaction = db
-) => {
-  const playlist = await trx.query.playlists.findFirst({
+const buildGetPlaylistWithSongPaths = (
+  client: DB | DBTransaction,
+  playlistId: number | Placeholder
+) =>
+  client.query.playlists.findFirst({
     where: { id: playlistId },
     with: {
       songs: { with: { song: { columns: { path: true } } } }
     }
   });
 
-  return playlist;
+const getPlaylistWithSongPathsPrepared = createPreparedQuery((client) =>
+  buildGetPlaylistWithSongPaths(client, sql.placeholder('playlistId')).prepare(
+    'playlists_get_with_song_paths'
+  )
+);
+
+export const getPlaylistWithSongPaths = async (
+  playlistId: number,
+  trx: DB | DBTransaction = db
+) => {
+  return trx === db
+    ? getPlaylistWithSongPathsPrepared().execute({ playlistId })
+    : buildGetPlaylistWithSongPaths(trx, playlistId);
 };
 
-export const getFavoritesPlaylistWithSongPaths = async (trx: DB | DBTransaction = db) => {
-  const timer = timeStart();
-  const favoriteSongs = await trx
+const buildGetFavoritesPlaylistWithSongPaths = (client: DB | DBTransaction) =>
+  client
     .select({
       path: songs.path
     })
     .from(songs)
     .where(eq(songs.reaction, 'liked'));
+
+const getFavoritesPlaylistWithSongPathsPrepared = createPreparedQuery((client) =>
+  buildGetFavoritesPlaylistWithSongPaths(client).prepare('playlists_get_favorites_with_song_paths')
+);
+
+export const getFavoritesPlaylistWithSongPaths = async (trx: DB | DBTransaction = db) => {
+  const timer = timeStart();
+  const favoriteSongs =
+    trx === db
+      ? await getFavoritesPlaylistWithSongPathsPrepared().execute()
+      : await buildGetFavoritesPlaylistWithSongPaths(trx);
 
   timeEnd(timer, 'Time taken to fetch favorites playlist with song paths');
 
@@ -225,15 +208,25 @@ export const getFavoritesPlaylistWithSongPaths = async (trx: DB | DBTransaction 
   };
 };
 
-export const getHistoryPlaylistWithSongPaths = async (trx: DB | DBTransaction = db) => {
-  const timer = timeStart();
-  const historySongs = await trx
+const buildGetHistoryPlaylistWithSongPaths = (client: DB | DBTransaction) =>
+  client
     .select({
       path: songs.path
     })
     .from(playHistory)
     .innerJoin(songs, eq(playHistory.songId, songs.id))
     .orderBy(desc(playHistory.createdAt));
+
+const getHistoryPlaylistWithSongPathsPrepared = createPreparedQuery((client) =>
+  buildGetHistoryPlaylistWithSongPaths(client).prepare('playlists_get_history_with_song_paths')
+);
+
+export const getHistoryPlaylistWithSongPaths = async (trx: DB | DBTransaction = db) => {
+  const timer = timeStart();
+  const historySongs =
+    trx === db
+      ? await getHistoryPlaylistWithSongPathsPrepared().execute()
+      : await buildGetHistoryPlaylistWithSongPaths(trx);
 
   timeEnd(timer, 'Time taken to fetch history playlist with song paths');
 
@@ -246,18 +239,42 @@ export const getHistoryPlaylistWithSongPaths = async (trx: DB | DBTransaction = 
   };
 };
 
+const buildCreatePlaylist = (client: DB | DBTransaction, name: string | Placeholder) =>
+  client.insert(playlists).values({ name }).returning();
+
+const createPlaylistPrepared = createPreparedQuery((client) =>
+  buildCreatePlaylist(client, sql.placeholder('name')).prepare('playlists_create')
+);
+
 export const createPlaylist = async (name: string, trx: DB | DBTransaction = db) => {
-  const [newPlaylist] = await trx.insert(playlists).values({ name }).returning();
+  const [newPlaylist] =
+    trx === db
+      ? await createPlaylistPrepared().execute({ name })
+      : await buildCreatePlaylist(trx, name);
 
   return newPlaylist;
 };
+
+const buildUpdatePlaylistName = (
+  client: DB | DBTransaction,
+  playlistId: number | Placeholder,
+  name: string | Placeholder
+) => client.update(playlists).set({ name }).where(eq(playlists.id, playlistId));
+
+const updatePlaylistNamePrepared = createPreparedQuery((client) =>
+  buildUpdatePlaylistName(client, sql.placeholder('playlistId'), sql.placeholder('name')).prepare(
+    'playlists_update_name'
+  )
+);
 
 export const updatePlaylistName = async (
   playlistId: number,
   newName: string,
   trx: DB | DBTransaction = db
 ) => {
-  return await trx.update(playlists).set({ name: newName }).where(eq(playlists.id, playlistId));
+  return trx === db
+    ? updatePlaylistNamePrepared().execute({ playlistId, name: newName })
+    : buildUpdatePlaylistName(trx, playlistId, newName);
 };
 
 export const deletePlaylists = async (playlistIds: number[], trx: DB | DBTransaction = db) => {

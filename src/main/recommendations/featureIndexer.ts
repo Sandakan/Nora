@@ -6,6 +6,8 @@ import {
   resolveSongFilePath
 } from '@main/fs/resolveFilePaths';
 import logger from '@main/logger';
+import { sendMessageToRenderer } from '@main/main';
+import { getEffectivePoolSize } from '@main/workers/songParseWorkerPool';
 import { and, eq, sql } from 'drizzle-orm';
 import { BrowserWindow } from 'electron';
 
@@ -248,14 +250,22 @@ export const indexSongOnPlayback = async (songId: number, filePath: string): Pro
   }
 };
 
+const GENTLE_YIELD_MS = 100;
+const FAST_BATCH_SIZE = 25;
+
 let isIndexerRunning = false;
 let isPaused = false;
+let isFastMode = false;
+let fastModeStartMs: number | null = null;
+let fastModeIndexedCount = 0;
 let stopRequested = false;
 let currentSongInfo: {
   songId: number;
   title: string;
   artists?: string;
 } | null = null;
+
+let wasIndexingActive = false;
 
 export const broadcastIndexingStatus = async (customStatus?: FeatureIndexingStatus) => {
   try {
@@ -266,6 +276,30 @@ export const broadcastIndexingStatus = async (customStatus?: FeatureIndexingStat
     if (win && !win.isDestroyed() && win.webContents) {
       const status = customStatus ?? (await getFeatureIndexingStatus());
       win.webContents.send('app/recommendations/indexingProgress', status);
+
+      if (typeof sendMessageToRenderer === 'function' && status.totalSongs > 0) {
+        if (status.status === 'indexing') {
+          wasIndexingActive = true;
+          sendMessageToRenderer({
+            messageCode: status.isFastMode
+              ? 'AUDIO_FEATURE_INDEXING_FAST_PROGRESS'
+              : 'AUDIO_FEATURE_INDEXING_PROGRESS',
+            data: {
+              total: status.totalSongs,
+              value: status.indexedSongs
+            }
+          });
+        } else if (wasIndexingActive && status.status === 'complete') {
+          wasIndexingActive = false;
+          sendMessageToRenderer({
+            messageCode: 'AUDIO_FEATURE_INDEXING_PROGRESS',
+            data: {
+              total: status.totalSongs,
+              value: status.totalSongs
+            }
+          });
+        }
+      }
     }
   } catch {
     // Ignore error in environments without BrowserWindow
@@ -312,6 +346,7 @@ export const getFeatureIndexingStatus = async (): Promise<FeatureIndexingStatus>
       indexedSongs,
       remainingSongs,
       percentage,
+      isFastMode,
       currentSong: status === 'indexing' ? currentSongInfo : null
     };
   } catch (error) {
@@ -322,13 +357,48 @@ export const getFeatureIndexingStatus = async (): Promise<FeatureIndexingStatus>
       indexedSongs: 0,
       remainingSongs: 0,
       percentage: 0,
+      isFastMode,
       currentSong: null
     };
   }
 };
 
+export const setFeatureIndexingFastMode = async (enabled: boolean) => {
+  isFastMode = enabled;
+  if (enabled) {
+    isPaused = false;
+    fastModeStartMs = performance.now();
+    fastModeIndexedCount = 0;
+    const concurrency = await getEffectivePoolSize();
+    logger.info('Fast audio feature indexing enabled.', { concurrency });
+    if (!isIndexerRunning) {
+      startBackgroundFeatureIndexer().catch((err) => {
+        logger.error('Failed to start background feature indexer in fast mode.', { error: err });
+      });
+    } else {
+      await broadcastIndexingStatus();
+    }
+  } else {
+    if (fastModeStartMs !== null) {
+      const elapsedMs = Math.round(performance.now() - fastModeStartMs);
+      logger.info('Fast audio feature indexing disabled.', {
+        indexedInFastMode: fastModeIndexedCount,
+        elapsedMs
+      });
+      fastModeStartMs = null;
+      fastModeIndexedCount = 0;
+    }
+    await broadcastIndexingStatus();
+  }
+};
+
 export const pauseBackgroundFeatureIndexer = () => {
   isPaused = true;
+  if (isFastMode) {
+    isFastMode = false;
+    fastModeStartMs = null;
+    fastModeIndexedCount = 0;
+  }
   currentSongInfo = null;
   broadcastIndexingStatus().catch((err) => {
     logger.debug('Failed to broadcast indexing status on pause.', { error: err });
@@ -382,12 +452,17 @@ export const startBackgroundFeatureIndexer = async () => {
         continue;
       }
 
-      // Find up to 3 unindexed songs
+      // Fetch a larger batch in fast mode so Tokio threads stay saturated without idle gaps.
+      const batchLimit = isFastMode ? FAST_BATCH_SIZE : 3;
       const unindexed = await db
         .select({
           id: songs.id,
           title: songs.title,
-          path: songs.path
+          path: songs.path,
+          duration: songs.duration,
+          bpm: songs.bpm,
+          replayGainTrackGain: songs.replayGainTrackGain,
+          year: songs.year
         })
         .from(songs)
         .leftJoin(songAudioFeatures, eq(songs.id, songAudioFeatures.songId))
@@ -397,18 +472,95 @@ export const startBackgroundFeatureIndexer = async () => {
             sql`(${songAudioFeatures.songId} IS NULL OR ${songAudioFeatures.featureVersion} < ${CURRENT_FEATURE_VERSION})`
           )
         )
-        .limit(3);
+        .limit(batchLimit);
 
       if (unindexed.length === 0) {
         currentSongInfo = null;
+        if (isFastMode) {
+          const elapsedMs =
+            fastModeStartMs !== null ? Math.round(performance.now() - fastModeStartMs) : 0;
+          logger.info('Fast audio feature indexing completed.', {
+            indexedInFastMode: fastModeIndexedCount,
+            elapsedMs
+          });
+          isFastMode = false;
+          fastModeStartMs = null;
+          fastModeIndexedCount = 0;
+        }
         await broadcastIndexingStatus();
         // All songs indexed, sleep for 30s before checking again
         await new Promise((resolve) => setTimeout(resolve, 30000));
         continue;
       }
 
+      if (isFastMode) {
+        const concurrency = await getEffectivePoolSize();
+        const results: Array<{
+          record: typeof songAudioFeatures.$inferInsert;
+        }> = [];
+        let cursor = 0;
+
+        const runSlot = async () => {
+          while (cursor < unindexed.length && !stopRequested && !isPaused && isFastMode) {
+            const item = unindexed[cursor];
+            cursor += 1;
+            try {
+              const dsp = await audioEngine.analyzeAudioFeatures(item.path);
+              const meta: VectorMetaInputs = {
+                bpm: item.bpm,
+                replayGainTrackGain: item.replayGainTrackGain,
+                durationSecs: Number(item.duration),
+                year: item.year
+              };
+              results.push({
+                record: {
+                  songId: item.id,
+                  rmsEnergy: dsp.rmsEnergy,
+                  crestFactor: dsp.crestFactor,
+                  zeroCrossingRate: dsp.zeroCrossingRate,
+                  spectralCentroid: dsp.spectralCentroid,
+                  lowEnergyRatio: dsp.lowEnergyRatio,
+                  midEnergyRatio: dsp.midEnergyRatio,
+                  highEnergyRatio: dsp.highEnergyRatio,
+                  estimatedBpm: dsp.estimatedBpm,
+                  pulseClarity: dsp.pulseClarity,
+                  featureVector: build14DVector(dsp, meta),
+                  featureVersion: CURRENT_FEATURE_VERSION,
+                  updatedAt: new Date()
+                }
+              });
+            } catch (err) {
+              // Delegate retry / fallback-record handling to single-song helper
+              await indexSongAudioFeatures(item.id, item.path);
+              logger.debug('Fast indexing fell back to single-song handler.', {
+                songId: item.id,
+                error: String(err)
+              });
+            }
+          }
+        };
+
+        await Promise.all(Array.from({ length: Math.min(concurrency, unindexed.length) }, runSlot));
+
+        if (results.length > 0) {
+          await db.transaction(async (trx) => {
+            for (const entry of results) {
+              await trx.insert(songAudioFeatures).values(entry.record).onConflictDoUpdate({
+                target: songAudioFeatures.songId,
+                set: entry.record
+              });
+            }
+          });
+          fastModeIndexedCount += results.length;
+        }
+
+        currentSongInfo = null;
+        await broadcastIndexingStatus();
+        continue;
+      }
+
       for (const item of unindexed) {
-        if (stopRequested || isPaused) break;
+        if (stopRequested || isPaused || isFastMode) break;
 
         let artistsString = '';
         try {
@@ -435,8 +587,8 @@ export const startBackgroundFeatureIndexer = async () => {
         currentSongInfo = null;
         await broadcastIndexingStatus();
 
-        // Yield between songs
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        // Gentle yield between songs so background indexing stays invisible during playback.
+        await new Promise((resolve) => setTimeout(resolve, GENTLE_YIELD_MS));
       }
     }
   } catch (err) {

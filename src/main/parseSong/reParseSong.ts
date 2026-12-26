@@ -2,7 +2,12 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import { db } from '@main/db/db';
-import { linkArtworksToSong } from '@main/db/queries/artworks';
+import {
+  deleteUnreferencedArtworks,
+  getArtworkIdsOfSong,
+  linkArtworksToSong,
+  unlinkAllArtworksFromSong
+} from '@main/db/queries/artworks';
 import { getSongByPath, updateSongByPath } from '@main/db/queries/songs';
 import type { songs } from '@main/db/schema';
 import { convertToSongData } from '@main/utils/convert';
@@ -16,14 +21,12 @@ import {
   cleanupPreparedArtworks,
   persistPreparedArtworks,
   prepareArtworkFiles,
-  removeArtwork
+  removeManagedArtworkFilesByPaths
 } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
-import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import {
   removeDeletedAlbumDataOfSong,
   removeDeletedArtistDataOfSong,
-  removeDeletedArtworkDataOfSong,
   removeDeletedGenreDataOfSong
 } from '../removeSongsFromLibrary';
 import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
@@ -128,25 +131,34 @@ const runReParseSong = async (
           metadata.pictures?.at(0) ? metadata.pictures[0].data.toByteArray() : undefined
         );
 
+        let deletedOrphanedArtworks: { path: string }[] = [];
         try {
-          await db.transaction(async (trx) => {
+          deletedOrphanedArtworks = await db.transaction(async (trx) => {
             await removeDeletedArtistDataOfSong(song, trx);
             await removeDeletedAlbumDataOfSong(song, trx);
             await removeDeletedGenreDataOfSong(song, trx);
-            await removeDeletedArtworkDataOfSong(song, trx);
 
             // No need to delete playlists, play events, seek events, or skip events as they will be the same even after re-parsing.
 
             await updateSongByPath(songPath, updatedSong, trx);
 
-            const artworkData = await persistPreparedArtworks(preparedArtworks, trx);
+            const oldArtworkIdRows = await getArtworkIdsOfSong(songData.id, trx);
+            await unlinkAllArtworksFromSong(songData.id, trx);
 
-            const linkedArtworks = await linkArtworksToSong(
+            const artworkData = await persistPreparedArtworks(preparedArtworks, trx);
+            const newArtworkIds = new Set(artworkData.map((a) => a.id));
+            const orphanedCandidates = oldArtworkIdRows
+              .map((row) => row.artworkId)
+              .filter((id) => !newArtworkIds.has(id));
+
+            await linkArtworksToSong(
               artworkData.map((artwork) => ({ songId: songData.id, artworkId: artwork.id })),
               trx
             );
 
-            const { relevantAlbum, newAlbum } = await manageAlbumsOfParsedSong(
+            const orphaned = await deleteUnreferencedArtworks(orphanedCandidates, trx);
+
+            const { relevantAlbum } = await manageAlbumsOfParsedSong(
               {
                 songId: songData.id,
                 artworkId: artworkData[0].id,
@@ -159,7 +171,7 @@ const runReParseSong = async (
               trx
             );
 
-            const { newArtists, relevantArtists } = await manageArtistsOfParsedSong(
+            await manageArtistsOfParsedSong(
               {
                 artworkId: artworkData[0].id,
                 songId: songData.id,
@@ -169,50 +181,36 @@ const runReParseSong = async (
               trx
             );
 
-            const { newAlbumArtists, relevantAlbumArtists } = await manageAlbumArtistOfParsedSong(
+            await manageAlbumArtistOfParsedSong(
               { albumArtists: albumArtistsData, albumId: relevantAlbum?.id },
               trx
             );
 
-            const { newGenres, relevantGenres } = await manageGenresOfParsedSong(
+            await manageGenresOfParsedSong(
               { artworkId: artworkData[0].id, songId: songData.id, songGenres: genresData },
               trx
             );
 
-            return {
-              songData,
-              linkedArtworks,
-              relevantAlbum,
-              newAlbum,
-              newArtists,
-              relevantArtists,
-              newGenres,
-              relevantGenres,
-              relevantAlbumArtists,
-              newAlbumArtists
-            };
+            return orphaned;
           });
         } catch (error) {
           await cleanupPreparedArtworks(preparedArtworks);
           throw error;
         }
 
-        // Delete previous artwork files only after the new artwork and DB transaction commit
-        // so a transient Windows lock never leaves the song pointing at deleted artwork.
-        if (isArtworkAvailable && !oldArtworkPaths.isDefaultArtwork) {
-          await removeArtwork(oldArtworkPaths).catch((err) => {
-            logger.warn('Failed to remove previous artwork files after reparsing song.', {
-              err,
-              songPath,
-              oldArtworkPaths
-            });
-          });
+        // Delete previous artwork files only when no other entity references them (shared
+        // content-addressed artworks must survive updates to an individual song).
+        if (deletedOrphanedArtworks.length > 0 && isArtworkAvailable) {
+          await removeManagedArtworkFilesByPaths(deletedOrphanedArtworks.map((a) => a.path)).catch(
+            (err) => {
+              logger.warn('Failed to remove orphaned artwork files after reparsing song.', {
+                err,
+                songPath,
+                oldArtworkPaths
+              });
+            }
+          );
         }
-
-        // Trigger background audio feature extraction
-        indexSongAudioFeatures(songData.id, songPath).catch((err) => {
-          logger.debug('Background feature extraction deferred/failed on reparse', { err });
-        });
 
         logger.debug(`Song reparsed successfully.`, {
           songPath: song?.path

@@ -1,4 +1,4 @@
-import ReleaseNotesPrompt from '../components/ReleaseNotesPrompt/ReleaseNotesPrompt';
+import { ReleaseNotesPrompt } from '../components/LazyPrompts';
 import { dispatch, store } from '../store/store';
 
 export function openReleaseNotesPrompt(): void {

@@ -16,7 +16,6 @@ import {
   prepareArtworkFiles
 } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
-import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
 import manageAlbumsOfParsedSong from './manageAlbumsOfParsedSong';
 import manageArtistsOfParsedSong from './manageArtistsOfParsedSong';
@@ -394,11 +393,6 @@ export const parseSong = async (
         await cleanupPreparedArtworks(preparedArtworks);
         throw error;
       }
-
-      // Asynchronously trigger acoustic feature extraction
-      indexSongAudioFeatures(res.songData.id, absoluteFilePath).catch((err) => {
-        logger.debug('Background feature extraction deferred/failed', { err });
-      });
 
       logger.debug(`Song parsing completed successfully.`, {
         songId: res.songData.id,

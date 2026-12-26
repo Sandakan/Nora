@@ -8,6 +8,9 @@ import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { timeEnd, timeStart } from '../utils/measureTimeUsage';
 import { generateRandomId } from '../utils/randomId';
+import { generatePaletteInWorker } from '../workers/songParseWorkerPool';
+
+const PALETTE_COMMIT_BATCH_SIZE = 50;
 
 export const DEFAULT_SONG_PALETTE: PaletteData = {
   paletteId: 'DEFAULT_PALETTE',
@@ -94,43 +97,75 @@ const generatePalette = async (artwork?: Buffer | string): Promise<PaletteData |
 const generatePalettesForSongs = async () => {
   const artworks = await getLowResArtworksWithoutPalettes();
 
-  if (artworks.length > 0) {
-    let x = 0;
-    const noOfNoPaletteArtworks = artworks.reduce(
-      (acc, artwork) => (!artwork.paletteId ? acc + 1 : acc),
-      0
-    );
+  if (artworks.length === 0) return;
 
-    if (noOfNoPaletteArtworks > 0) {
-      const start = timeStart();
+  const missingPalettes = artworks.filter((artwork) => !artwork.paletteId);
+  const noOfNoPaletteArtworks = missingPalettes.length;
 
-      await db.transaction(async (trx) => {
-        for (let i = 0; i < artworks.length; i += 1) {
-          const artwork = artworks[i];
-
-          if (!artwork.paletteId) {
-            const buffer = await generateCoverBuffer(artwork.path, false);
-            const palette = await generatePalette(buffer);
-
-            await savePalette(artwork.id, palette, trx);
-            x += 1;
-
-            sendMessageToRenderer({
-              messageCode: 'SONG_PALETTE_GENERATING_PROCESS_UPDATE',
-              data: { total: noOfNoPaletteArtworks, value: x }
-            });
-          }
-        }
-      });
-
-      timeEnd(start, 'Time to finish generating palettes');
-
-      dataUpdateEvent('songs/palette');
-    } else sendMessageToRenderer({ messageCode: 'NO_MORE_SONG_PALETTES' });
+  if (noOfNoPaletteArtworks === 0) {
+    sendMessageToRenderer({ messageCode: 'NO_MORE_SONG_PALETTES' });
+    return;
   }
+
+  const start = timeStart();
+  let completedCount = 0;
+  let pendingCommits: { artworkId: number; palette: PaletteData }[] = [];
+
+  const flushPendingPalettes = async () => {
+    if (pendingCommits.length === 0) return;
+    const batch = pendingCommits;
+    pendingCommits = [];
+
+    await db.transaction(async (trx) => {
+      for (const entry of batch) {
+        await savePalette(entry.artworkId, entry.palette, trx);
+      }
+    });
+
+    sendMessageToRenderer({
+      messageCode: 'SONG_PALETTE_GENERATING_PROCESS_UPDATE',
+      data: { total: noOfNoPaletteArtworks, value: completedCount }
+    });
+  };
+
+  // Compute all palettes in parallel across worker threads without holding a PGlite transaction open.
+  const results = await Promise.allSettled(
+    missingPalettes.map(async (artwork) => {
+      let palette: PaletteData | undefined;
+      try {
+        const res = await generatePaletteInWorker(artwork.path);
+        palette = res.palette;
+      } catch (error) {
+        logger.debug('Worker palette generation failed; falling back to main thread.', {
+          error,
+          artworkPath: artwork.path
+        });
+        const buffer = await generateCoverBuffer(artwork.path, false);
+        palette = await generatePalette(buffer);
+      }
+      return { artworkId: artwork.id, palette };
+    })
+  );
+
+  for (const result of results) {
+    completedCount += 1;
+    if (result.status === 'fulfilled' && result.value.palette) {
+      pendingCommits.push({
+        artworkId: result.value.artworkId,
+        palette: result.value.palette
+      });
+    }
+    if (pendingCommits.length >= PALETTE_COMMIT_BATCH_SIZE) {
+      await flushPendingPalettes();
+    }
+  }
+  await flushPendingPalettes();
+
+  timeEnd(start, 'Time to finish generating palettes');
+  dataUpdateEvent('songs/palette');
 };
 
-const savePalette = async (
+export const savePalette = async (
   artworkId: number,
   palette: PaletteData | undefined,
   trx: DBTransaction

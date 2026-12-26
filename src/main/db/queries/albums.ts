@@ -1,15 +1,40 @@
 import { db } from '@db/db';
+import { createPreparedQuery } from '@db/prepared';
 import { albumsArtists, albums, albumsSongs } from '@db/schema';
-import { and, asc, desc, eq, EmptyFilter, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, EmptyFilter, sql, type Placeholder } from 'drizzle-orm';
+
+const buildIsAlbumWithIdAvailable = (client: DB | DBTransaction, albumId: number | Placeholder) =>
+  client.select({}).from(albums).where(eq(albums.id, albumId));
+
+const isAlbumWithIdAvailablePrepared = createPreparedQuery((client) =>
+  buildIsAlbumWithIdAvailable(client, sql.placeholder('albumId')).prepare(
+    'albums_is_with_id_available'
+  )
+);
 
 export const isAlbumWithIdAvailable = async (albumId: number, trx: DB | DBTransaction = db) => {
-  const data = await trx.select({}).from(albums).where(eq(albums.id, albumId));
+  const data =
+    trx === db
+      ? await isAlbumWithIdAvailablePrepared().execute({ albumId })
+      : await buildIsAlbumWithIdAvailable(trx, albumId);
 
   return data.length > 0;
 };
 
+const buildIsAlbumWithTitleAvailable = (client: DB | DBTransaction, title: string | Placeholder) =>
+  client.select({}).from(albums).where(eq(albums.title, title));
+
+const isAlbumWithTitleAvailablePrepared = createPreparedQuery((client) =>
+  buildIsAlbumWithTitleAvailable(client, sql.placeholder('title')).prepare(
+    'albums_is_with_title_available'
+  )
+);
+
 export const isAlbumWithTitleAvailable = async (title: string, trx: DB | DBTransaction = db) => {
-  const data = await trx.select({}).from(albums).where(eq(albums.title, title));
+  const data =
+    trx === db
+      ? await isAlbumWithTitleAvailablePrepared().execute({ title })
+      : await buildIsAlbumWithTitleAvailable(trx, title);
 
   return data.length > 0;
 };
@@ -73,8 +98,8 @@ export const getAllAlbums = async (
   };
 };
 
-export const getAlbumById = async (albumId: number, trx: DB | DBTransaction = db) => {
-  const data = await trx.query.albums.findFirst({
+const buildGetAlbumById = (client: DB | DBTransaction, albumId: number | Placeholder) =>
+  client.query.albums.findFirst({
     where: { id: albumId },
     with: {
       artists: {
@@ -96,24 +121,65 @@ export const getAlbumById = async (albumId: number, trx: DB | DBTransaction = db
     }
   });
 
-  return data;
+const getAlbumByIdPrepared = createPreparedQuery((client) =>
+  buildGetAlbumById(client, sql.placeholder('albumId')).prepare('albums_get_by_id')
+);
+
+export const getAlbumById = async (albumId: number, trx: DB | DBTransaction = db) => {
+  return trx === db ? getAlbumByIdPrepared().execute({ albumId }) : buildGetAlbumById(trx, albumId);
 };
 
-export const getAlbumWithTitle = async (title: string, trx: DB | DBTransaction = db) => {
-  const data = await trx.query.albums.findFirst({
+const buildGetAlbumWithTitle = (client: DB | DBTransaction, title: string | Placeholder) =>
+  client.query.albums.findFirst({
     where: { titleCI: title } // citext column for case-insensitive match
   });
 
-  return data;
+const getAlbumWithTitlePrepared = createPreparedQuery((client) =>
+  buildGetAlbumWithTitle(client, sql.placeholder('title')).prepare('albums_get_with_title')
+);
+
+export const getAlbumWithTitle = async (title: string, trx: DB | DBTransaction = db) => {
+  return trx === db
+    ? getAlbumWithTitlePrepared().execute({ title })
+    : buildGetAlbumWithTitle(trx, title);
 };
+
+const buildLinkSongToAlbum = (
+  client: DB | DBTransaction,
+  albumId: number | Placeholder,
+  songId: number | Placeholder
+) => client.insert(albumsSongs).values({ albumId, songId });
+
+const linkSongToAlbumPrepared = createPreparedQuery((client) =>
+  buildLinkSongToAlbum(client, sql.placeholder('albumId'), sql.placeholder('songId')).prepare(
+    'albums_link_song'
+  )
+);
 
 export const linkSongToAlbum = async (
   albumId: number,
   songId: number,
   trx: DB | DBTransaction = db
 ) => {
-  return trx.insert(albumsSongs).values({ albumId, songId });
+  return trx === db
+    ? linkSongToAlbumPrepared().execute({ albumId, songId })
+    : buildLinkSongToAlbum(trx, albumId, songId);
 };
+
+const buildUnlinkSongFromAlbum = (
+  client: DB | DBTransaction,
+  albumId: number | Placeholder,
+  songId: number | Placeholder
+) =>
+  client
+    .delete(albumsSongs)
+    .where(and(eq(albumsSongs.albumId, albumId), eq(albumsSongs.songId, songId)));
+
+const unlinkSongFromAlbumPrepared = createPreparedQuery((client) =>
+  buildUnlinkSongFromAlbum(client, sql.placeholder('albumId'), sql.placeholder('songId')).prepare(
+    'albums_unlink_song'
+  )
+);
 
 /**
  * Unlinks a song from an album by deleting the relationship in the albumsSongs table. This does NOT
@@ -129,17 +195,31 @@ export const unlinkSongFromAlbum = async (
   songId: number,
   trx: DB | DBTransaction = db
 ) => {
-  return trx
-    .delete(albumsSongs)
-    .where(and(eq(albumsSongs.albumId, albumId), eq(albumsSongs.songId, songId)));
+  return trx === db
+    ? unlinkSongFromAlbumPrepared().execute({ albumId, songId })
+    : buildUnlinkSongFromAlbum(trx, albumId, songId);
 };
+
+const buildLinkArtistToAlbum = (
+  client: DB | DBTransaction,
+  albumId: number | Placeholder,
+  artistId: number | Placeholder
+) => client.insert(albumsArtists).values({ albumId, artistId });
+
+const linkArtistToAlbumPrepared = createPreparedQuery((client) =>
+  buildLinkArtistToAlbum(client, sql.placeholder('albumId'), sql.placeholder('artistId')).prepare(
+    'albums_link_artist'
+  )
+);
 
 export const linkArtistToAlbum = async (
   albumId: number,
   artistId: number,
   trx: DB | DBTransaction = db
 ) => {
-  return trx.insert(albumsArtists).values({ albumId, artistId });
+  return trx === db
+    ? linkArtistToAlbumPrepared().execute({ albumId, artistId })
+    : buildLinkArtistToAlbum(trx, albumId, artistId);
 };
 
 export const createAlbum = async (
@@ -151,36 +231,83 @@ export const createAlbum = async (
   return data[0];
 };
 
+const buildUpdateAlbumMbid = (
+  client: DB | DBTransaction,
+  albumId: number | Placeholder,
+  mbid: string | Placeholder
+) => client.update(albums).set({ mbid }).where(eq(albums.id, albumId));
+
+const updateAlbumMbidPrepared = createPreparedQuery((client) =>
+  buildUpdateAlbumMbid(client, sql.placeholder('albumId'), sql.placeholder('mbid')).prepare(
+    'albums_update_mbid'
+  )
+);
+
 export const updateAlbumMbid = async (
   albumId: number,
   mbid: string,
   trx: DB | DBTransaction = db
 ) => {
-  return trx.update(albums).set({ mbid }).where(eq(albums.id, albumId));
+  return trx === db
+    ? updateAlbumMbidPrepared().execute({ albumId, mbid })
+    : buildUpdateAlbumMbid(trx, albumId, mbid);
 };
+
+const buildGetLinkedAlbumSong = (
+  client: DB | DBTransaction,
+  albumId: number | Placeholder,
+  songId: number | Placeholder
+) =>
+  client
+    .select()
+    .from(albumsSongs)
+    .where(and(eq(albumsSongs.albumId, albumId), eq(albumsSongs.songId, songId)))
+    .limit(1);
+
+const getLinkedAlbumSongPrepared = createPreparedQuery((client) =>
+  buildGetLinkedAlbumSong(client, sql.placeholder('albumId'), sql.placeholder('songId')).prepare(
+    'albums_get_linked_song'
+  )
+);
 
 export const getLinkedAlbumSong = async (
   albumId: number,
   songId: number,
   trx: DB | DBTransaction = db
 ) => {
-  const data = await trx
-    .select()
-    .from(albumsSongs)
-    .where(and(eq(albumsSongs.albumId, albumId), eq(albumsSongs.songId, songId)))
-    .limit(1);
+  const data =
+    trx === db
+      ? await getLinkedAlbumSongPrepared().execute({ albumId, songId })
+      : await buildGetLinkedAlbumSong(trx, albumId, songId);
 
   return data.at(0);
 };
 
-export const getAlbumSongIds = async (albumId: number, trx: DB | DBTransaction = db) => {
-  const data = await trx
+const buildGetAlbumSongIds = (client: DB | DBTransaction, albumId: number | Placeholder) =>
+  client
     .select({ songId: albumsSongs.songId })
     .from(albumsSongs)
     .where(eq(albumsSongs.albumId, albumId));
 
+const getAlbumSongIdsPrepared = createPreparedQuery((client) =>
+  buildGetAlbumSongIds(client, sql.placeholder('albumId')).prepare('albums_get_song_ids')
+);
+
+export const getAlbumSongIds = async (albumId: number, trx: DB | DBTransaction = db) => {
+  const data =
+    trx === db
+      ? await getAlbumSongIdsPrepared().execute({ albumId })
+      : await buildGetAlbumSongIds(trx, albumId);
+
   return data.map((row) => row.songId);
 };
+
+const buildDeleteAlbum = (client: DB | DBTransaction, albumId: number | Placeholder) =>
+  client.delete(albums).where(eq(albums.id, albumId));
+
+const deleteAlbumPrepared = createPreparedQuery((client) =>
+  buildDeleteAlbum(client, sql.placeholder('albumId')).prepare('albums_delete')
+);
 
 /**
  * Deletes an album from the database.
@@ -202,5 +329,5 @@ export const getAlbumSongIds = async (albumId: number, trx: DB | DBTransaction =
  * @returns Promise that resolves when the album is deleted
  */
 export const deleteAlbum = async (albumId: number, trx: DB | DBTransaction = db) => {
-  return trx.delete(albums).where(eq(albums.id, albumId));
+  return trx === db ? deleteAlbumPrepared().execute({ albumId }) : buildDeleteAlbum(trx, albumId);
 };

@@ -10,6 +10,10 @@ const {
   mockPersistPreparedArtworks,
   mockCleanupPreparedArtworks,
   mockRemoveArtwork,
+  mockRemoveManagedArtworkFilesByPaths,
+  mockGetArtworkIdsOfSong,
+  mockUnlinkAllArtworksFromSong,
+  mockDeleteUnreferencedArtworks,
   mockLinkArtworksToSong,
   mockSendMessageToRenderer,
   mockDataUpdateEvent,
@@ -32,6 +36,10 @@ const {
   mockPersistPreparedArtworks: vi.fn(),
   mockCleanupPreparedArtworks: vi.fn(),
   mockRemoveArtwork: vi.fn(),
+  mockRemoveManagedArtworkFilesByPaths: vi.fn(),
+  mockGetArtworkIdsOfSong: vi.fn(),
+  mockUnlinkAllArtworksFromSong: vi.fn(),
+  mockDeleteUnreferencedArtworks: vi.fn(),
   mockLinkArtworksToSong: vi.fn(),
   mockSendMessageToRenderer: vi.fn(),
   mockDataUpdateEvent: vi.fn(),
@@ -70,7 +78,10 @@ vi.mock('@main/db/queries/songs', () => ({
 }));
 
 vi.mock('@main/db/queries/artworks', () => ({
-  linkArtworksToSong: mockLinkArtworksToSong
+  linkArtworksToSong: mockLinkArtworksToSong,
+  getArtworkIdsOfSong: mockGetArtworkIdsOfSong,
+  unlinkAllArtworksFromSong: mockUnlinkAllArtworksFromSong,
+  deleteUnreferencedArtworks: mockDeleteUnreferencedArtworks
 }));
 
 vi.mock('@main/utils/convert', () => ({
@@ -79,6 +90,7 @@ vi.mock('@main/utils/convert', () => ({
 
 vi.mock('../../../../src/main/other/artworks', () => ({
   removeArtwork: mockRemoveArtwork,
+  removeManagedArtworkFilesByPaths: mockRemoveManagedArtworkFilesByPaths,
   prepareArtworkFiles: mockPrepareArtworkFiles,
   persistPreparedArtworks: mockPersistPreparedArtworks,
   cleanupPreparedArtworks: mockCleanupPreparedArtworks
@@ -235,8 +247,13 @@ describe('reParseSong', () => {
       callOrder.push('persistPreparedArtworks');
       return [{ id: 99, path: '/cache/new.webp' }];
     });
-    mockRemoveArtwork.mockImplementation(async () => {
-      callOrder.push('removeArtwork');
+    mockGetArtworkIdsOfSong.mockResolvedValue([{ artworkId: 50 }]);
+    mockUnlinkAllArtworksFromSong.mockResolvedValue(undefined);
+    mockDeleteUnreferencedArtworks.mockImplementation(async () => [
+      { id: 50, path: '/cache/old.webp' }
+    ]);
+    mockRemoveManagedArtworkFilesByPaths.mockImplementation(async () => {
+      callOrder.push('removeManagedArtworkFilesByPaths');
       throw new Error('EBUSY: resource busy or locked');
     });
 
@@ -247,7 +264,7 @@ describe('reParseSong', () => {
       'prepareArtworkFiles',
       'updateSongByPath',
       'persistPreparedArtworks',
-      'removeArtwork'
+      'removeManagedArtworkFilesByPaths'
     ]);
     expect(mockSendMessageToRenderer).toHaveBeenCalledWith({
       messageCode: 'SONG_REPARSE_SUCCESS',
@@ -279,6 +296,10 @@ describe('reParseSong', () => {
         throw new Error('MPEG audio header not found');
       })
       .mockReturnValue(validTagFile);
+
+    mockGetArtworkIdsOfSong.mockResolvedValue([{ artworkId: 50 }]);
+    mockUnlinkAllArtworksFromSong.mockResolvedValue(undefined);
+    mockDeleteUnreferencedArtworks.mockResolvedValue([]);
 
     const promise = reParseSong(songPath);
     await vi.advanceTimersByTimeAsync(500);

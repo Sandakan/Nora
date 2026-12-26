@@ -1,4 +1,5 @@
 import { db } from '@main/db/db';
+import { createPreparedQuery } from '@main/db/prepared';
 import { listenBrainzQueue } from '@main/db/schema';
 import logger from '@main/logger';
 import { and, asc, count, eq, inArray, lt, ne, sql } from 'drizzle-orm';
@@ -101,24 +102,44 @@ export async function markItemsPermanentFailed(ids: number[], errorMessage: stri
     .where(inArray(listenBrainzQueue.id, ids));
 }
 
-export async function resetStuckSending(): Promise<void> {
-  const cutoff = new Date(Date.now() - STUCK_SENDING_THRESHOLD_MS);
-  await db
+const resetStuckSendingPrepared = createPreparedQuery((client) =>
+  client
     .update(listenBrainzQueue)
-    .set({ status: 'pending', updatedAt: new Date() })
-    .where(and(eq(listenBrainzQueue.status, 'sending'), lt(listenBrainzQueue.updatedAt, cutoff)));
+    .set({ status: 'pending', updatedAt: sql.placeholder('updatedAt') })
+    .where(
+      and(
+        eq(listenBrainzQueue.status, 'sending'),
+        lt(listenBrainzQueue.updatedAt, sql.placeholder('cutoff'))
+      )
+    )
+    .prepare('lb_queue_reset_stuck_sending')
+);
+
+const countPendingQueueItemsPrepared = createPreparedQuery((client) =>
+  client
+    .select({ total: count() })
+    .from(listenBrainzQueue)
+    .where(ne(listenBrainzQueue.status, 'failed'))
+    .prepare('lb_queue_count_pending')
+);
+
+const countFailedQueueItemsPrepared = createPreparedQuery((client) =>
+  client
+    .select({ total: count() })
+    .from(listenBrainzQueue)
+    .where(eq(listenBrainzQueue.status, 'failed'))
+    .prepare('lb_queue_count_failed')
+);
+
+export async function resetStuckSending(): Promise<void> {
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - STUCK_SENDING_THRESHOLD_MS);
+  await resetStuckSendingPrepared().execute({ updatedAt: now, cutoff });
 }
 
 export async function getQueueStats(): Promise<{ pending: number; failed: number }> {
-  const [pendingRow] = await db
-    .select({ total: count() })
-    .from(listenBrainzQueue)
-    .where(ne(listenBrainzQueue.status, 'failed'));
-
-  const [failedRow] = await db
-    .select({ total: count() })
-    .from(listenBrainzQueue)
-    .where(eq(listenBrainzQueue.status, 'failed'));
+  const [pendingRow] = await countPendingQueueItemsPrepared().execute();
+  const [failedRow] = await countFailedQueueItemsPrepared().execute();
 
   return {
     pending: pendingRow?.total ?? 0,

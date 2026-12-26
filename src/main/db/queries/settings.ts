@@ -6,10 +6,29 @@ import {
 } from '@common/userSettingsDefaults';
 
 import { db } from '../db';
+import { createPreparedQuery } from '../prepared';
 import { userSettings } from '../schema';
 
+const getUserSettingsPrepared = createPreparedQuery((client) =>
+  client.query.userSettings.findFirst().prepare('settings_get_user_settings')
+);
+
+const buildGetSettingsJsonFields = (client: DB | DBTransaction) =>
+  client.query.userSettings.findFirst({
+    columns: {
+      uiPreferences: true,
+      sortingStates: true,
+      filteringStates: true,
+      lyricsEditorSettings: true
+    }
+  });
+
+const getSettingsJsonFieldsPrepared = createPreparedQuery((client) =>
+  buildGetSettingsJsonFields(client).prepare('settings_get_json_fields')
+);
+
 export const getUserSettings = async () => {
-  const settings = await db.query.userSettings.findFirst();
+  const settings = await getUserSettingsPrepared().execute();
 
   if (!settings) throw new Error('User settings not found');
 
@@ -46,14 +65,10 @@ export const saveUserSettings = async (
   };
 
   if (uiPreferences || sortingStates || filteringStates || lyricsEditorSettings) {
-    const current = await trx.query.userSettings.findFirst({
-      columns: {
-        uiPreferences: true,
-        sortingStates: true,
-        filteringStates: true,
-        lyricsEditorSettings: true
-      }
-    });
+    const current =
+      trx === db
+        ? await getSettingsJsonFieldsPrepared().execute()
+        : await buildGetSettingsJsonFields(trx);
 
     if (uiPreferences) {
       updatePayload.uiPreferences = {

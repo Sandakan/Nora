@@ -4,8 +4,11 @@ const {
   mockStat,
   mockMkdir,
   mockUnlink,
+  mockAccess,
+  mockRename,
   mockSaveArtworks,
   mockDeleteArtworks,
+  mockGetArtworksByPaths,
   mockSharpInstance,
   mockSharp,
   mockToFile
@@ -25,8 +28,11 @@ const {
     mockStat: vi.fn(),
     mockMkdir: vi.fn(),
     mockUnlink: vi.fn(),
+    mockAccess: vi.fn(),
+    mockRename: vi.fn(),
     mockSaveArtworks: vi.fn(),
     mockDeleteArtworks: vi.fn(),
+    mockGetArtworksByPaths: vi.fn(),
     mockSharpInstance: instance,
     mockSharp: vi.fn(() => instance),
     mockToFile: toFile
@@ -37,7 +43,9 @@ vi.mock('fs/promises', () => ({
   default: {
     stat: mockStat,
     mkdir: mockMkdir,
-    unlink: mockUnlink
+    unlink: mockUnlink,
+    access: mockAccess,
+    rename: mockRename
   }
 }));
 
@@ -59,7 +67,8 @@ vi.mock('@main/db/db', () => ({
 
 vi.mock('@main/db/queries/artworks', () => ({
   saveArtworks: mockSaveArtworks,
-  deleteArtworks: mockDeleteArtworks
+  deleteArtworks: mockDeleteArtworks,
+  getArtworksByPaths: mockGetArtworksByPaths
 }));
 
 vi.mock('../../../../src/main/filesystem', () => ({
@@ -117,7 +126,10 @@ describe('artworks', () => {
     mockStat.mockResolvedValue({});
     mockMkdir.mockResolvedValue(undefined);
     mockUnlink.mockResolvedValue(undefined);
+    mockAccess.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    mockRename.mockResolvedValue(undefined);
     mockSaveArtworks.mockImplementation(async (entries) => entries);
+    mockGetArtworksByPaths.mockResolvedValue([]);
     mockDeleteArtworks.mockResolvedValue([]);
     mockToFile.mockResolvedValue(undefined);
     mockSharpInstance.clone.mockReturnValue(mockSharpInstance);
@@ -163,7 +175,7 @@ describe('artworks', () => {
 
     const saved = await storeArtworks('songs', Buffer.from([1, 2, 3]));
 
-    expect(mockUnlink).toHaveBeenCalledWith(expect.stringContaining('art123-optimized.webp'));
+    expect(mockUnlink).toHaveBeenCalledWith(expect.stringContaining('-optimized.tmp.webp'));
     expect(saved[0].path).toBe('/defaults/song.webp');
     expect(saved[1].path).toBe('/defaults/song.webp');
   });
