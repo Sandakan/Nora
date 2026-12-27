@@ -27,12 +27,22 @@ describe('i18n lazy locale loading', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps only en bundled synchronously at startup and exposes all 8 supported languages', async () => {
+  it('keeps only en bundled synchronously at startup and exposes all 9 supported languages', async () => {
     const instance = await createIsolatedI18n();
 
-    expect(supportedLanguageCodes).toEqual(['en', 'tr', 'vi', 'pt-BR', 'pt-PT', 'fr', 'as', 'pl']);
+    expect(supportedLanguageCodes).toEqual([
+      'en',
+      'tr',
+      'vi',
+      'pt-BR',
+      'pt-PT',
+      'fr',
+      'as',
+      'pl',
+      'zh'
+    ]);
     expect(supportedLanguagesDropdownOptions.map((o) => o.value)).toEqual(
-      expect.arrayContaining(['en', 'tr', 'vi', 'pt-BR', 'pt-PT', 'fr', 'as', 'pl'])
+      expect.arrayContaining(['en', 'tr', 'vi', 'pt-BR', 'pt-PT', 'fr', 'as', 'pl', 'zh'])
     );
     expect(instance.hasResourceBundle('en', 'translation')).toBe(true);
     for (const code of supportedLanguageCodes.filter((c) => c !== 'en')) {

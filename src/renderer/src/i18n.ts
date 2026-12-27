@@ -12,7 +12,8 @@ export const supportedLanguageCodes = [
   'pt-PT',
   'fr',
   'as',
-  'pl'
+  'pl',
+  'zh'
 ] as const;
 
 export type SupportedLanguageCode = (typeof supportedLanguageCodes)[number];
@@ -29,6 +30,7 @@ const lazyLocaleLoaders: Record<LazyLocaleCode, () => Promise<LocaleResourceModu
   'pt-PT': () => import('./assets/locales/pt-PT/pt-PT.json'),
   fr: () => import('./assets/locales/fr/fr.json'),
   as: () => import('./assets/locales/as/as.json'),
+  zh: () => import('./assets/locales/zh/zh.json'),
   pl: () => import('./assets/locales/pl/pl.json')
 };
 
@@ -44,7 +46,8 @@ export const supportedLanguagesDropdownOptions: DropdownOption<SupportedLanguage
   { label: 'Português (Portugal)', value: 'pt-PT' },
   { label: 'Français', value: 'fr' },
   { label: 'Polski', value: 'pl' },
-  { label: 'অসমীয়া', value: 'as' }
+  { label: 'অসমীয়া', value: 'as' },
+  { label: '简体中文', value: 'zh' }
 ];
 
 export function createLazyLocaleBackend(
