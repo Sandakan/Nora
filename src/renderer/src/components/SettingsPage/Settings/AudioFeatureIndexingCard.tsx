@@ -33,6 +33,7 @@ const AudioFeatureIndexingCard = () => {
   const percentage =
     statusData?.percentage ?? (totalSongs > 0 ? Math.round((indexedSongs / totalSongs) * 100) : 0);
   const currentSong = statusData?.currentSong;
+  const isFastMode = Boolean(statusData?.isFastMode);
 
   return (
     <div className="audio-feature-indexing-card w-full">
@@ -85,7 +86,11 @@ const AudioFeatureIndexingCard = () => {
             ) : (
               <div className="text-font-color-highlight dark:text-dark-font-color-highlight flex items-center gap-1.5">
                 <span className="material-icons-round animate-pulse text-sm">graphic_eq</span>
-                <span>{t('settingsPage.indexingInProgress', 'Analyzing audio features...')}</span>
+                <span>
+                  {isFastMode
+                    ? t('settingsPage.indexingFastInProgress', 'Fast indexing audio features...')
+                    : t('settingsPage.indexingInProgress', 'Analyzing audio features...')}
+                </span>
               </div>
             )
           ) : status === 'paused' ? (
@@ -120,6 +125,31 @@ const AudioFeatureIndexingCard = () => {
         </div>
 
         <div className="flex items-center">
+          {remainingSongs > 0 && (
+            <Button
+              label={
+                isFastMode
+                  ? t('settingsPage.normalSpeed', 'Normal speed')
+                  : t('settingsPage.indexQuickly', 'Index quickly')
+              }
+              iconName={isFastMode ? 'slow_motion_video' : 'bolt'}
+              className="mr-3! px-3! py-1!"
+              clickHandler={async (_, setIsDisabled, setIsPending) => {
+                setIsDisabled(true);
+                setIsPending(true);
+                try {
+                  await window.api.recommendations.setFastIndexing(!isFastMode);
+                  await queryClient.invalidateQueries({
+                    queryKey: recommendationQuery.indexingStatus.queryKey
+                  });
+                } finally {
+                  setIsDisabled(false);
+                  setIsPending(false);
+                }
+              }}
+            />
+          )}
+
           {remainingSongs > 0 &&
             (status === 'indexing' ? (
               <Button

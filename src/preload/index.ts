@@ -611,6 +611,9 @@ const recommendations = {
 
   resumeIndexing: (): Promise<void> => ipcRenderer.invoke('app/recommendations/resumeIndexing'),
 
+  setFastIndexing: (enabled: boolean): Promise<void> =>
+    ipcRenderer.invoke('app/recommendations/setFastIndexing', enabled),
+
   reindex: (mode: 'missing' | 'all'): Promise<void> =>
     ipcRenderer.invoke('app/recommendations/reindex', mode),
 

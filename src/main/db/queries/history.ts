@@ -1,22 +1,40 @@
 import { db } from '@db/db';
-import { asc, desc, eq, max } from 'drizzle-orm';
+import { createPreparedQuery } from '@db/prepared';
+import { asc, desc, eq, max, sql, type Placeholder } from 'drizzle-orm';
 
 import { playHistory } from '../schema';
 import { buildSongOrderBy } from './songs';
 
+const buildAddSongToPlayHistory = (client: DB | DBTransaction, songId: number | Placeholder) =>
+  client.insert(playHistory).values({ songId });
+
+const addSongToPlayHistoryPrepared = createPreparedQuery((client) =>
+  buildAddSongToPlayHistory(client, sql.placeholder('songId')).prepare('history_add_song')
+);
+
 export const addSongToPlayHistory = async (songId: number, trx: DB | DBTransaction = db) => {
-  const data = await trx.insert(playHistory).values({ songId });
-  return data;
+  return trx === db
+    ? addSongToPlayHistoryPrepared().execute({ songId })
+    : buildAddSongToPlayHistory(trx, songId);
 };
 
-export const getSongPlayHistory = async (songId: number, trx: DB | DBTransaction = db) => {
-  const data = await trx
+const buildGetSongPlayHistory = (client: DB | DBTransaction, songId: number | Placeholder) =>
+  client
     .select()
     .from(playHistory)
     .where(eq(playHistory.songId, songId))
     .orderBy(desc(playHistory.createdAt));
 
-  return data;
+const getSongPlayHistoryPrepared = createPreparedQuery((client) =>
+  buildGetSongPlayHistory(client, sql.placeholder('songId')).prepare(
+    'history_get_song_play_history'
+  )
+);
+
+export const getSongPlayHistory = async (songId: number, trx: DB | DBTransaction = db) => {
+  return trx === db
+    ? getSongPlayHistoryPrepared().execute({ songId })
+    : buildGetSongPlayHistory(trx, songId);
 };
 
 export const getAllSongsInHistory = async (
@@ -207,7 +225,12 @@ export const getAllSongsInHistory = async (
   };
 };
 
+const buildClearFullSongHistory = (client: DB | DBTransaction) => client.delete(playHistory);
+
+const clearFullSongHistoryPrepared = createPreparedQuery((client) =>
+  buildClearFullSongHistory(client).prepare('history_clear_all')
+);
+
 export const clearFullSongHistory = async (trx: DB | DBTransaction = db) => {
-  const data = await trx.delete(playHistory);
-  return data;
+  return trx === db ? clearFullSongHistoryPrepared().execute() : buildClearFullSongHistory(trx);
 };

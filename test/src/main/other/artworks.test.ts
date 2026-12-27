@@ -4,8 +4,12 @@ const {
   mockStat,
   mockMkdir,
   mockUnlink,
+  mockAccess,
+  mockRename,
+  mockReaddir,
   mockSaveArtworks,
   mockDeleteArtworks,
+  mockGetArtworksByPaths,
   mockSharpInstance,
   mockSharp,
   mockToFile
@@ -25,8 +29,12 @@ const {
     mockStat: vi.fn(),
     mockMkdir: vi.fn(),
     mockUnlink: vi.fn(),
+    mockAccess: vi.fn(),
+    mockRename: vi.fn(),
+    mockReaddir: vi.fn(),
     mockSaveArtworks: vi.fn(),
     mockDeleteArtworks: vi.fn(),
+    mockGetArtworksByPaths: vi.fn(),
     mockSharpInstance: instance,
     mockSharp: vi.fn(() => instance),
     mockToFile: toFile
@@ -37,7 +45,10 @@ vi.mock('fs/promises', () => ({
   default: {
     stat: mockStat,
     mkdir: mockMkdir,
-    unlink: mockUnlink
+    readdir: mockReaddir,
+    unlink: mockUnlink,
+    access: mockAccess,
+    rename: mockRename
   }
 }));
 
@@ -59,7 +70,8 @@ vi.mock('@main/db/db', () => ({
 
 vi.mock('@main/db/queries/artworks', () => ({
   saveArtworks: mockSaveArtworks,
-  deleteArtworks: mockDeleteArtworks
+  deleteArtworks: mockDeleteArtworks,
+  getArtworksByPaths: mockGetArtworksByPaths
 }));
 
 vi.mock('../../../../src/main/filesystem', () => ({
@@ -104,10 +116,13 @@ vi.mock('../../../../src/renderer/src/assets/images/webp/song_cover_default.webp
 
 import {
   cleanupPreparedArtworks,
+  cleanupStaleArtworkTempFiles,
   persistPreparedArtworks,
   prepareArtworkFiles,
+  releaseArtworkPaths,
   removeArtwork,
   removeArtworks,
+  retainArtworkPaths,
   storeArtworks
 } from '../../../../src/main/other/artworks';
 
@@ -117,7 +132,10 @@ describe('artworks', () => {
     mockStat.mockResolvedValue({});
     mockMkdir.mockResolvedValue(undefined);
     mockUnlink.mockResolvedValue(undefined);
+    mockAccess.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    mockRename.mockResolvedValue(undefined);
     mockSaveArtworks.mockImplementation(async (entries) => entries);
+    mockGetArtworksByPaths.mockResolvedValue([]);
     mockDeleteArtworks.mockResolvedValue([]);
     mockToFile.mockResolvedValue(undefined);
     mockSharpInstance.clone.mockReturnValue(mockSharpInstance);
@@ -163,7 +181,7 @@ describe('artworks', () => {
 
     const saved = await storeArtworks('songs', Buffer.from([1, 2, 3]));
 
-    expect(mockUnlink).toHaveBeenCalledWith(expect.stringContaining('art123-optimized.webp'));
+    expect(mockUnlink).toHaveBeenCalledWith(expect.stringContaining('-optimized.tmp.webp'));
     expect(saved[0].path).toBe('/defaults/song.webp');
     expect(saved[1].path).toBe('/defaults/song.webp');
   });
@@ -256,5 +274,34 @@ describe('artworks', () => {
     await removeArtworks([1, 2]);
 
     expect(mockUnlink).not.toHaveBeenCalled();
+  });
+
+  test('cleanupPreparedArtworks skips files held by active pending refs or committed DB rows', async () => {
+    const prepared = await prepareArtworkFiles('songs', Buffer.from([7, 8, 9]));
+    mockUnlink.mockClear();
+
+    retainArtworkPaths([prepared.realArtworkPath]);
+    mockGetArtworksByPaths.mockResolvedValueOnce([{ path: prepared.realOptimizedArtworkPath }]);
+
+    try {
+      await cleanupPreparedArtworks(prepared);
+      expect(mockUnlink).not.toHaveBeenCalled();
+    } finally {
+      releaseArtworkPaths([prepared.realArtworkPath]);
+    }
+  });
+
+  test('cleanupStaleArtworkTempFiles preserves current-PID temp files', async () => {
+    mockReaddir.mockResolvedValueOnce([
+      `abc.${process.pid}.1.tmp.webp`,
+      'def.999999.2.tmp.webp',
+      'keep.webp'
+    ]);
+    mockUnlink.mockClear();
+
+    const removed = await cleanupStaleArtworkTempFiles('/cache/song_covers');
+    expect(removed).toBe(1);
+    expect(mockUnlink).toHaveBeenCalledTimes(1);
+    expect(mockUnlink).toHaveBeenCalledWith(expect.stringContaining('def.999999.2.tmp.webp'));
   });
 });

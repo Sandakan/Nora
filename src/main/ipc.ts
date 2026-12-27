@@ -1,6 +1,7 @@
 import path from 'path';
 
 import getBlacklistData from '@main/core/getBlacklistData';
+import { checkpointDatabase } from '@main/db/db';
 import { ensureFolderHierarchy, getRootFolders } from '@main/db/queries/folders';
 import {
   dismissUnparsableSong,
@@ -80,7 +81,7 @@ import {
 } from './db/queries/userPreferences';
 import { isPathInside } from './fs/folderPathUtils';
 import { removeDefaultAppProtocolFromFilePath } from './fs/resolveFilePaths';
-import logger, { logFilePath } from './logger';
+import logger, { logFilePath, toggleVerboseLogs } from './logger';
 import {
   allowScreenSleeping,
   changePlayerType,
@@ -122,6 +123,7 @@ import {
   getSongAudioFeatures,
   pauseBackgroundFeatureIndexer,
   resumeBackgroundFeatureIndexer,
+  setFeatureIndexingFastMode,
   reindexAudioFeatures
 } from './recommendations/featureIndexer';
 import {
@@ -200,6 +202,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     powerMonitor.addListener('suspend', () => {
       logger.info('System is suspending. Pausing audio playback...');
       void playbackService.togglePlayback(false);
+      void checkpointDatabase();
     });
 
     // ipcMain.on('app/getSongPosition', (_, position: number) =>
@@ -258,6 +261,9 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       if (settings.enableDiscordRPC === false) {
         void clearDiscordRpcActivity(true);
       }
+      if (typeof settings.saveVerboseLogs === 'boolean') {
+        toggleVerboseLogs(settings.saveVerboseLogs);
+      }
       return saveUserSettings(settings);
     });
 
@@ -287,6 +293,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/recommendations/pauseIndexing', () => pauseBackgroundFeatureIndexer());
 
     ipcMain.handle('app/recommendations/resumeIndexing', () => resumeBackgroundFeatureIndexer());
+
+    ipcMain.handle('app/recommendations/setFastIndexing', (_, enabled: boolean) =>
+      setFeatureIndexingFastMode(Boolean(enabled))
+    );
 
     ipcMain.handle('app/recommendations/reindex', (_, mode: 'missing' | 'all') =>
       reindexAudioFeatures(mode)

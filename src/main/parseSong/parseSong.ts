@@ -16,14 +16,13 @@ import {
   prepareArtworkFiles
 } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
-import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
+import { releaseSongPath, tryReserveSongPath } from './inFlightSongPaths';
 import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
 import manageAlbumsOfParsedSong from './manageAlbumsOfParsedSong';
 import manageArtistsOfParsedSong from './manageArtistsOfParsedSong';
 import manageGenresOfParsedSong from './manageGenresOfParsedSong';
 // import { timeEnd, timeStart } from './utils/measureTimeUsage';
 
-const pathsQueue = new Set<string>();
 export const ARTIST_SEPARATOR_REGEX = /[,&]/gm;
 
 const TRANSIENT_ERROR_CODES = new Set(['EBUSY', 'EAGAIN', 'EACCES', 'EPERM', 'EMFILE', 'ENFILE']);
@@ -77,13 +76,12 @@ export const tryToParseSong = (
   options?: TryToParseSongOptions
 ) => {
   const songFileName = path.basename(songPath);
-  const isSongInPathsQueue = pathsQueue.has(songPath);
+  const reserved = tryReserveSongPath(songPath);
+  const isSongInPathsQueue = !reserved;
   const retryIncompleteFile = options?.retryIncompleteFile ?? false;
 
   // Here paths queue is used to prevent parsing the same song multiple times due to the event being fired multiple times for the same song even before they are parsed. So if the same is going to start the parsing process, it will stop the process if the song path is in the songPaths queue.
-  if (!isSongInPathsQueue) {
-    pathsQueue.add(songPath);
-
+  if (reserved) {
     const runWithRetry = async (): Promise<void> => {
       try {
         for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
@@ -158,7 +156,7 @@ export const tryToParseSong = (
           }
         }
       } finally {
-        pathsQueue.delete(songPath);
+        releaseSongPath(songPath);
       }
     };
 
@@ -394,11 +392,6 @@ export const parseSong = async (
         await cleanupPreparedArtworks(preparedArtworks);
         throw error;
       }
-
-      // Asynchronously trigger acoustic feature extraction
-      indexSongAudioFeatures(res.songData.id, absoluteFilePath).catch((err) => {
-        logger.debug('Background feature extraction deferred/failed', { err });
-      });
 
       logger.debug(`Song parsing completed successfully.`, {
         songId: res.songData.id,

@@ -1,9 +1,10 @@
+import crypto from 'crypto';
 import fsSync from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
 
 import { db } from '@main/db/db';
-import { deleteArtworks, saveArtworks } from '@main/db/queries/artworks';
+import { deleteArtworks, getArtworksByPaths, saveArtworks } from '@main/db/queries/artworks';
 import type { artworks } from '@main/db/schema';
 import { app } from 'electron';
 import sharp from 'sharp';
@@ -18,20 +19,48 @@ import logger from '../logger';
 import { isAnErrorWithCode } from '../utils/isAnErrorWithCode';
 import { generateRandomId } from '../utils/randomId';
 
-const OPTIMIZED_ARTWORK_SIZE = 50;
-const OPTIMIZED_ARTWORK_WEBP_OPTIONS = { quality: 50, effort: 0 } as const;
-const FULL_RES_ARTWORK_MAX_SIZE = 1000;
-const FULL_RES_ARTWORK_WEBP_OPTIONS = { effort: 0 } as const;
+export const OPTIMIZED_ARTWORK_SIZE = 50;
+export const OPTIMIZED_ARTWORK_WEBP_OPTIONS = { quality: 50, effort: 0 } as const;
+export const FULL_RES_ARTWORK_MAX_SIZE = 1000;
+export const FULL_RES_ARTWORK_WEBP_OPTIONS = { effort: 0 } as const;
+const ARTWORK_HASH_LENGTH = 16;
+
+export const computeArtworkHash = (buffer: Buffer | Uint8Array): string =>
+  crypto.createHash('sha256').update(buffer).digest('hex').slice(0, ARTWORK_HASH_LENGTH);
 
 export interface PreparedArtworkFiles {
   isDefaultArtwork: boolean;
+  wasNewlyWritten?: boolean;
+  newlyWrittenPaths?: string[];
+  hash?: string;
   artworkPath: string;
   optimizedArtworkPath: string;
   realArtworkPath: string;
   realOptimizedArtworkPath: string;
 }
 
-const getDefaultArtworkPaths = (artworkType: QueueTypes): PreparedArtworkFiles => {
+const pendingArtworkPathRefs = new Map<string, number>();
+
+export const retainArtworkPaths = (filePaths: readonly string[]): void => {
+  for (const filePath of new Set(filePaths)) {
+    if (!filePath) continue;
+    pendingArtworkPathRefs.set(filePath, (pendingArtworkPathRefs.get(filePath) ?? 0) + 1);
+  }
+};
+
+export const releaseArtworkPaths = (filePaths: readonly string[]): void => {
+  for (const filePath of new Set(filePaths)) {
+    if (!filePath) continue;
+    const count = pendingArtworkPathRefs.get(filePath) ?? 0;
+    if (count <= 1) {
+      pendingArtworkPathRefs.delete(filePath);
+    } else {
+      pendingArtworkPathRefs.set(filePath, count - 1);
+    }
+  }
+};
+
+export const getDefaultArtworkPaths = (artworkType: QueueTypes): PreparedArtworkFiles => {
   const realDefaultPath =
     artworkType === 'playlist'
       ? playlistCoverImage
@@ -42,6 +71,7 @@ const getDefaultArtworkPaths = (artworkType: QueueTypes): PreparedArtworkFiles =
 
   return {
     isDefaultArtwork: true,
+    wasNewlyWritten: false,
     artworkPath: defaultPath,
     optimizedArtworkPath: defaultPath,
     realArtworkPath: realDefaultPath,
@@ -49,10 +79,39 @@ const getDefaultArtworkPaths = (artworkType: QueueTypes): PreparedArtworkFiles =
   };
 };
 
+const fileExists = async (filePath: string): Promise<boolean> => {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const writeFileAtomically = async (tempPath: string, finalPath: string): Promise<boolean> => {
+  try {
+    await fs.rename(tempPath, finalPath);
+    return true;
+  } catch (error) {
+    // On Windows, concurrent writers racing on the same content-addressed hash can hit EEXIST/EPERM.
+    if (
+      isAnErrorWithCode(error) &&
+      (error.code === 'EEXIST' || error.code === 'EPERM' || error.code === 'EBUSY') &&
+      (await fileExists(finalPath))
+    ) {
+      await fs.unlink(tempPath).catch(() => undefined);
+      return false;
+    }
+    await fs.unlink(tempPath).catch(() => undefined);
+    throw error;
+  }
+};
+
 const createArtworks = async (
   id: string,
   artworkType: QueueTypes,
-  artwork?: Buffer | Uint8Array | string
+  artwork?: Buffer | Uint8Array | string,
+  hash?: string
 ): Promise<PreparedArtworkFiles> => {
   const defaultArtworkPaths = getDefaultArtworkPaths(artworkType);
   if (!artwork) return defaultArtworkPaths;
@@ -62,22 +121,56 @@ const createArtworks = async (
   const imgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}.webp`);
   const optimizedImgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}-optimized.webp`);
 
+  let fullExists = false;
+  let optExists = false;
+
+  // Skip Sharp encoding when content-addressed artwork files already exist on disk.
+  if (hash) {
+    [fullExists, optExists] = await Promise.all([
+      fileExists(imgPath),
+      fileExists(optimizedImgPath)
+    ]);
+    if (fullExists && optExists) {
+      return {
+        isDefaultArtwork: false,
+        wasNewlyWritten: false,
+        newlyWrittenPaths: [],
+        hash,
+        artworkPath: path.join(DEFAULT_FILE_URL, imgPath),
+        optimizedArtworkPath: path.join(DEFAULT_FILE_URL, optimizedImgPath),
+        realArtworkPath: imgPath,
+        realOptimizedArtworkPath: optimizedImgPath
+      };
+    }
+  }
+
+  const uniqueSuffix = `${process.pid}.${generateRandomId()}`;
+  const tempImgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}.${uniqueSuffix}.tmp.webp`);
+  const tempOptimizedImgPath = path.join(
+    DEFAULT_ARTWORK_SAVE_LOCATION,
+    `${id}.${uniqueSuffix}-optimized.tmp.webp`
+  );
+
   try {
     const pipeline = sharp(artwork, { animated: true });
-    const optimizedWrite = pipeline
-      .clone()
-      .resize(OPTIMIZED_ARTWORK_SIZE, OPTIMIZED_ARTWORK_SIZE)
-      .webp(OPTIMIZED_ARTWORK_WEBP_OPTIONS)
-      .toFile(optimizedImgPath);
+    const optimizedWrite = optExists
+      ? Promise.resolve(null)
+      : pipeline
+          .clone()
+          .resize(OPTIMIZED_ARTWORK_SIZE, OPTIMIZED_ARTWORK_SIZE)
+          .webp(OPTIMIZED_ARTWORK_WEBP_OPTIONS)
+          .toFile(tempOptimizedImgPath);
 
-    const fullResWrite = pipeline
-      .clone()
-      .resize(FULL_RES_ARTWORK_MAX_SIZE, FULL_RES_ARTWORK_MAX_SIZE, {
-        fit: 'inside',
-        withoutEnlargement: true
-      })
-      .webp(FULL_RES_ARTWORK_WEBP_OPTIONS)
-      .toFile(imgPath);
+    const fullResWrite = fullExists
+      ? Promise.resolve(null)
+      : pipeline
+          .clone()
+          .resize(FULL_RES_ARTWORK_MAX_SIZE, FULL_RES_ARTWORK_MAX_SIZE, {
+            fit: 'inside',
+            withoutEnlargement: true
+          })
+          .webp(FULL_RES_ARTWORK_WEBP_OPTIONS)
+          .toFile(tempImgPath);
 
     const [optimizedResult, fullResResult] = await Promise.allSettled([
       optimizedWrite,
@@ -98,23 +191,39 @@ const createArtworks = async (
         });
       }
 
-      if (optimizedResult.status === 'fulfilled') {
-        await fs.unlink(optimizedImgPath).catch(() => undefined);
-      }
-      if (fullResResult.status === 'fulfilled') {
-        await fs.unlink(imgPath).catch(() => undefined);
-      }
+      await Promise.allSettled([
+        fs.unlink(tempOptimizedImgPath).catch(() => undefined),
+        fs.unlink(tempImgPath).catch(() => undefined)
+      ]);
       return defaultArtworkPaths;
     }
 
+    const [wroteOpt, wroteFull] = await Promise.all([
+      optExists
+        ? Promise.resolve(false)
+        : writeFileAtomically(tempOptimizedImgPath, optimizedImgPath),
+      fullExists ? Promise.resolve(false) : writeFileAtomically(tempImgPath, imgPath)
+    ]);
+
+    const newlyWrittenPaths: string[] = [];
+    if (wroteFull) newlyWrittenPaths.push(imgPath);
+    if (wroteOpt) newlyWrittenPaths.push(optimizedImgPath);
+
     return {
       isDefaultArtwork: false,
+      wasNewlyWritten: newlyWrittenPaths.length > 0,
+      newlyWrittenPaths,
+      hash,
       artworkPath: path.join(DEFAULT_FILE_URL, imgPath),
       optimizedArtworkPath: path.join(DEFAULT_FILE_URL, optimizedImgPath),
       realArtworkPath: imgPath,
       realOptimizedArtworkPath: optimizedImgPath
     };
   } catch (error) {
+    await Promise.allSettled([
+      fs.unlink(tempOptimizedImgPath).catch(() => undefined),
+      fs.unlink(tempImgPath).catch(() => undefined)
+    ]);
     logger.error('Failed to create a song artwork.', { error });
     return defaultArtworkPaths;
   }
@@ -133,49 +242,146 @@ const checkForDefaultArtworkSaveLocation = async () => {
 };
 
 /**
- * Generates artwork files on disk (or returns default asset metadata when no artwork buffer is
- * provided). Safe to run before opening a database transaction.
+ * Generates content-addressed artwork files on disk (or returns default asset metadata when no
+ * artwork buffer is provided). Safe to run before opening a database transaction.
  */
 export const prepareArtworkFiles = async (
   artworkType: QueueTypes,
   artwork?: Buffer | Uint8Array | string
 ): Promise<PreparedArtworkFiles> => {
+  if (artwork && typeof artwork !== 'string') {
+    const hash = computeArtworkHash(artwork);
+    return createArtworks(hash, artworkType, artwork, hash);
+  }
   const id = generateRandomId();
   return createArtworks(id, artworkType, artwork);
 };
 
-/** Persists prepared artwork paths into the `artworks` table inside a database transaction. */
+/**
+ * Persists prepared artwork paths into the `artworks` table inside a database transaction. Reuses
+ * existing rows when content-addressed paths are already present.
+ */
 export const persistPreparedArtworks = async (
   prepared: PreparedArtworkFiles,
   trx: DB | DBTransaction = db
 ): Promise<(typeof artworks.$inferSelect)[]> => {
-  return saveArtworks(
-    [
-      {
-        path: prepared.realArtworkPath,
-        width: FULL_RES_ARTWORK_MAX_SIZE,
-        height: FULL_RES_ARTWORK_MAX_SIZE,
-        source: 'LOCAL'
-      },
-      {
-        path: prepared.realOptimizedArtworkPath,
-        width: OPTIMIZED_ARTWORK_SIZE,
-        height: OPTIMIZED_ARTWORK_SIZE,
-        source: 'LOCAL'
-      }
-    ],
+  const fullKey = `${prepared.realArtworkPath}:${FULL_RES_ARTWORK_MAX_SIZE}x${FULL_RES_ARTWORK_MAX_SIZE}`;
+  const optKey = `${prepared.realOptimizedArtworkPath}:${OPTIMIZED_ARTWORK_SIZE}x${OPTIMIZED_ARTWORK_SIZE}`;
+  const artworkKey = (row: typeof artworks.$inferSelect) =>
+    `${row.path}:${row.width}x${row.height}`;
+
+  const existing = await getArtworksByPaths(
+    Array.from(new Set([prepared.realArtworkPath, prepared.realOptimizedArtworkPath])),
     trx
+  );
+  const existingByKey = new Map(existing.map((row) => [artworkKey(row), row]));
+  const fullExisting = existingByKey.get(fullKey);
+  const optExisting = existingByKey.get(optKey);
+
+  if (fullExisting && optExisting) {
+    return [fullExisting, optExisting];
+  }
+
+  const missingToInsert: {
+    path: string;
+    width: number;
+    height: number;
+    source: 'LOCAL';
+  }[] = [];
+
+  if (!fullExisting) {
+    missingToInsert.push({
+      path: prepared.realArtworkPath,
+      width: FULL_RES_ARTWORK_MAX_SIZE,
+      height: FULL_RES_ARTWORK_MAX_SIZE,
+      source: 'LOCAL'
+    });
+  }
+  if (!optExisting) {
+    missingToInsert.push({
+      path: prepared.realOptimizedArtworkPath,
+      width: OPTIMIZED_ARTWORK_SIZE,
+      height: OPTIMIZED_ARTWORK_SIZE,
+      source: 'LOCAL'
+    });
+  }
+
+  const inserted = await saveArtworks(missingToInsert, trx);
+  const byKey = new Map([
+    ...existing.map((row) => [artworkKey(row), row] as const),
+    ...inserted.map((row) => [artworkKey(row), row] as const)
+  ]);
+
+  const fullRow = byKey.get(fullKey);
+  const optRow = byKey.get(optKey);
+  return [fullRow, optRow].filter((row): row is typeof artworks.$inferSelect => Boolean(row));
+};
+
+/**
+ * Cleans up newly generated non-default artwork files on disk when a DB transaction fails. Never
+ * deletes pre-existing shared content-addressed files, files held by concurrent in-flight writes,
+ * or files already referenced by committed rows in the `artworks` table.
+ */
+export const cleanupPreparedArtworks = async (prepared: PreparedArtworkFiles): Promise<void> => {
+  if (prepared.isDefaultArtwork || prepared.wasNewlyWritten === false) return;
+
+  const candidatePaths = Array.from(
+    new Set(
+      (
+        prepared.newlyWrittenPaths ?? [prepared.realArtworkPath, prepared.realOptimizedArtworkPath]
+      ).filter((filePath) => Boolean(filePath) && (pendingArtworkPathRefs.get(filePath) ?? 0) === 0)
+    )
+  );
+  if (candidatePaths.length === 0) return;
+
+  let committedPaths = new Set<string>();
+  try {
+    const existingRows = await getArtworksByPaths(candidatePaths);
+    committedPaths = new Set(existingRows.map((row) => row.path));
+  } catch (error) {
+    logger.debug('Skipping DB artwork-reference check during rollback cleanup.', { error });
+  }
+
+  const exclusivelyOwnedPaths = candidatePaths.filter(
+    (filePath) => !committedPaths.has(filePath) && (pendingArtworkPathRefs.get(filePath) ?? 0) === 0
+  );
+  if (exclusivelyOwnedPaths.length === 0) return;
+
+  await Promise.allSettled(
+    exclusivelyOwnedPaths.map((filePath) => fs.unlink(filePath).catch(() => undefined))
   );
 };
 
-/** Cleans up generated non-default artwork files on disk when a DB transaction fails. */
-export const cleanupPreparedArtworks = async (prepared: PreparedArtworkFiles): Promise<void> => {
-  if (prepared.isDefaultArtwork) return;
+export const removeManagedArtworkFilesByPaths = async (rawPaths: string[]): Promise<void> => {
+  await Promise.allSettled(rawPaths.map((rawPath) => removeManagedArtworkFile(rawPath)));
+};
 
-  await Promise.allSettled([
-    fs.unlink(prepared.realArtworkPath).catch(() => undefined),
-    fs.unlink(prepared.realOptimizedArtworkPath).catch(() => undefined)
-  ]);
+const CURRENT_PID_TEMP_MARKER = `.${process.pid}.`;
+
+/**
+ * Removes leftover `*.tmp.webp` artwork temp files left by a prior sudden crash while preserving
+ * temp files written by the current running process and its worker threads.
+ */
+export const cleanupStaleArtworkTempFiles = async (
+  artworkDir: string = DEFAULT_ARTWORK_SAVE_LOCATION
+): Promise<number> => {
+  try {
+    const entries = await fs.readdir(artworkDir);
+    const tmpFiles = entries.filter(
+      (name) => name.endsWith('.tmp.webp') && !name.includes(CURRENT_PID_TEMP_MARKER)
+    );
+    await Promise.allSettled(
+      tmpFiles.map((name) => fs.unlink(path.join(artworkDir, name)).catch(() => undefined))
+    );
+    if (tmpFiles.length > 0) {
+      logger.debug(`Cleaned up ${tmpFiles.length} stale artwork temp file(s).`, { artworkDir });
+    }
+    return tmpFiles.length;
+  } catch (error) {
+    if (isAnErrorWithCode(error) && error.code === 'ENOENT') return 0;
+    logger.debug('Failed to clean up stale artwork temp files.', { error, artworkDir });
+    return 0;
+  }
 };
 
 export const storeArtworks = async (

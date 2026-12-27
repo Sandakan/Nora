@@ -84,7 +84,8 @@ describe('Manual Folder Import Benchmark', () => {
 
     // Stage 0: Database initialization (PGlite + Drizzle migrations + seed)
     const dbInitStart = performance.now();
-    const { db, closeDatabaseInstance } = await import('@main/db/db');
+    const { db, initDatabase, closeDatabaseInstance } = await import('@main/db/db');
+    await initDatabase();
     closeDb = closeDatabaseInstance;
     const dbInitMs = Number((performance.now() - dbInitStart).toFixed(2));
     memoryCheckpoints.push(captureMemorySnapshot('after-db-init'));

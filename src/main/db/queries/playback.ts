@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 
 import { db } from '../db';
+import { createPreparedQuery } from '../prepared';
 import { playbackPreferences, playbackQueue, playbackSession } from '../schema';
 
 export type PlaybackPreferencesRow = typeof playbackPreferences.$inferSelect;
@@ -18,18 +19,32 @@ export type PlaybackQueuePatch = Partial<
   Omit<typeof playbackQueue.$inferInsert, 'id' | 'updatedAt'>
 >;
 
+const getPlaybackPreferencesPrepared = createPreparedQuery((client) =>
+  client.query.playbackPreferences.findFirst().prepare('playback_get_preferences')
+);
+const insertDefaultPlaybackPreferencesPrepared = createPreparedQuery((client) =>
+  client
+    .insert(playbackPreferences)
+    .values({})
+    .returning()
+    .prepare('playback_insert_default_preferences')
+);
+const getPlaybackPreferencesIdPrepared = createPreparedQuery((client) =>
+  client.query.playbackPreferences
+    .findFirst({ columns: { id: true } })
+    .prepare('playback_get_preferences_id')
+);
+
 export const getPlaybackPreferences = async (): Promise<PlaybackPreferencesRow> => {
-  const existing = await db.query.playbackPreferences.findFirst();
+  const existing = await getPlaybackPreferencesPrepared().execute();
   if (existing) return existing;
 
-  const [inserted] = await db.insert(playbackPreferences).values({}).returning();
+  const [inserted] = await insertDefaultPlaybackPreferencesPrepared().execute();
   return inserted;
 };
 
 export const updatePlaybackPreferences = async (patch: PlaybackPreferencesPatch): Promise<void> => {
-  const existing = await db.query.playbackPreferences.findFirst({
-    columns: { id: true }
-  });
+  const existing = await getPlaybackPreferencesIdPrepared().execute();
 
   if (existing) {
     await db
@@ -41,18 +56,28 @@ export const updatePlaybackPreferences = async (patch: PlaybackPreferencesPatch)
   }
 };
 
+const getPlaybackSessionPrepared = createPreparedQuery((client) =>
+  client.query.playbackSession.findFirst().prepare('playback_get_session')
+);
+const insertDefaultPlaybackSessionPrepared = createPreparedQuery((client) =>
+  client.insert(playbackSession).values({}).returning().prepare('playback_insert_default_session')
+);
+const getPlaybackSessionIdPrepared = createPreparedQuery((client) =>
+  client.query.playbackSession
+    .findFirst({ columns: { id: true } })
+    .prepare('playback_get_session_id')
+);
+
 export const getPlaybackSession = async (): Promise<PlaybackSessionRow> => {
-  const existing = await db.query.playbackSession.findFirst();
+  const existing = await getPlaybackSessionPrepared().execute();
   if (existing) return existing;
 
-  const [inserted] = await db.insert(playbackSession).values({}).returning();
+  const [inserted] = await insertDefaultPlaybackSessionPrepared().execute();
   return inserted;
 };
 
 export const updatePlaybackSession = async (patch: PlaybackSessionPatch): Promise<void> => {
-  const existing = await db.query.playbackSession.findFirst({
-    columns: { id: true }
-  });
+  const existing = await getPlaybackSessionIdPrepared().execute();
 
   if (existing) {
     await db
@@ -64,18 +89,30 @@ export const updatePlaybackSession = async (patch: PlaybackSessionPatch): Promis
   }
 };
 
+const getPlaybackQueuePrepared = createPreparedQuery((client) =>
+  client.query.playbackQueue.findFirst().prepare('playback_get_queue')
+);
+const insertDefaultPlaybackQueuePrepared = createPreparedQuery((client) =>
+  client
+    .insert(playbackQueue)
+    .values({ songIds: [] })
+    .returning()
+    .prepare('playback_insert_default_queue')
+);
+const getPlaybackQueueIdPrepared = createPreparedQuery((client) =>
+  client.query.playbackQueue.findFirst({ columns: { id: true } }).prepare('playback_get_queue_id')
+);
+
 export const getPlaybackQueue = async (): Promise<PlaybackQueueRow> => {
-  const existing = await db.query.playbackQueue.findFirst();
+  const existing = await getPlaybackQueuePrepared().execute();
   if (existing) return existing;
 
-  const [inserted] = await db.insert(playbackQueue).values({ songIds: [] }).returning();
+  const [inserted] = await insertDefaultPlaybackQueuePrepared().execute();
   return inserted;
 };
 
 export const updatePlaybackQueue = async (patch: PlaybackQueuePatch): Promise<void> => {
-  const existing = await db.query.playbackQueue.findFirst({
-    columns: { id: true }
-  });
+  const existing = await getPlaybackQueueIdPrepared().execute();
 
   if (existing) {
     await db

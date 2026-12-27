@@ -105,7 +105,16 @@ async function bootstrap() {
     ]);
 
     if (settingsResult.status === 'fulfilled' && settingsResult.value?.language) {
-      await i18n.changeLanguage(settingsResult.value.language);
+      const requestedLanguage = settingsResult.value.language;
+      try {
+        await i18n.changeLanguage(requestedLanguage);
+      } catch (langError) {
+        console.warn(
+          `[i18n] Failed to switch to language '${requestedLanguage}'. Falling back to 'en'.`,
+          langError
+        );
+        await i18n.changeLanguage('en');
+      }
     }
   } catch (error) {
     console.error('Failed during renderer bootstrap preloading:', error);
