@@ -8,7 +8,7 @@ import {
 import logger from '@main/logger';
 import { sendMessageToRenderer } from '@main/main';
 import { getEffectivePoolSize } from '@main/workers/songParseWorkerPool';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { BrowserWindow } from 'electron';
 
 export const CURRENT_FEATURE_VERSION = 1;
@@ -266,6 +266,25 @@ let currentSongInfo: {
 } | null = null;
 
 let wasIndexingActive = false;
+let wakePendingSleep: (() => void) | null = null;
+
+const wakeIndexer = (): void => {
+  const wake = wakePendingSleep;
+  wakePendingSleep = null;
+  wake?.();
+};
+
+const sleepOrWake = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    const onWake = () => {
+      clearTimeout(timer);
+      if (wakePendingSleep === onWake) wakePendingSleep = null;
+      resolve();
+    };
+    const timer = setTimeout(onWake, ms);
+    timer.unref?.();
+    wakePendingSleep = onWake;
+  });
 
 export const broadcastIndexingStatus = async (customStatus?: FeatureIndexingStatus) => {
   try {
@@ -296,6 +315,15 @@ export const broadcastIndexingStatus = async (customStatus?: FeatureIndexingStat
             data: {
               total: status.totalSongs,
               value: status.totalSongs
+            }
+          });
+        } else if (wasIndexingActive && (status.status === 'paused' || status.status === 'idle')) {
+          wasIndexingActive = false;
+          sendMessageToRenderer({
+            messageCode: 'AUDIO_FEATURE_INDEXING_PAUSED',
+            data: {
+              total: status.totalSongs,
+              value: status.indexedSongs
             }
           });
         }
@@ -376,6 +404,7 @@ export const setFeatureIndexingFastMode = async (enabled: boolean) => {
         logger.error('Failed to start background feature indexer in fast mode.', { error: err });
       });
     } else {
+      wakeIndexer();
       await broadcastIndexingStatus();
     }
   } else {
@@ -412,6 +441,7 @@ export const resumeBackgroundFeatureIndexer = () => {
       logger.error('Failed to resume background feature indexer.', { error: err });
     });
   } else {
+    wakeIndexer();
     broadcastIndexingStatus().catch((err) => {
       logger.debug('Failed to broadcast indexing status on resume.', { error: err });
     });
@@ -430,6 +460,8 @@ export const reindexAudioFeatures = async (mode: 'missing' | 'all' = 'missing') 
     startBackgroundFeatureIndexer().catch((err) => {
       logger.error('Failed to start background feature indexer after reindex.', { error: err });
     });
+  } else {
+    wakeIndexer();
   }
 };
 
@@ -448,7 +480,7 @@ export const startBackgroundFeatureIndexer = async () => {
     while (!stopRequested) {
       if (isPaused) {
         currentSongInfo = null;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await sleepOrWake(1000);
         continue;
       }
 
@@ -488,16 +520,14 @@ export const startBackgroundFeatureIndexer = async () => {
           fastModeIndexedCount = 0;
         }
         await broadcastIndexingStatus();
-        // All songs indexed, sleep for 30s before checking again
-        await new Promise((resolve) => setTimeout(resolve, 30000));
+        // All songs indexed, sleep for 30s before checking again (wakeable on fast mode / resume)
+        await sleepOrWake(30000);
         continue;
       }
 
       if (isFastMode) {
         const concurrency = await getEffectivePoolSize();
-        const results: Array<{
-          record: typeof songAudioFeatures.$inferInsert;
-        }> = [];
+        const analyzed: Array<{ songId: number; dsp: JsAudioFeatures }> = [];
         let cursor = 0;
 
         const runSlot = async () => {
@@ -506,29 +536,7 @@ export const startBackgroundFeatureIndexer = async () => {
             cursor += 1;
             try {
               const dsp = await audioEngine.analyzeAudioFeatures(item.path);
-              const meta: VectorMetaInputs = {
-                bpm: item.bpm,
-                replayGainTrackGain: item.replayGainTrackGain,
-                durationSecs: Number(item.duration),
-                year: item.year
-              };
-              results.push({
-                record: {
-                  songId: item.id,
-                  rmsEnergy: dsp.rmsEnergy,
-                  crestFactor: dsp.crestFactor,
-                  zeroCrossingRate: dsp.zeroCrossingRate,
-                  spectralCentroid: dsp.spectralCentroid,
-                  lowEnergyRatio: dsp.lowEnergyRatio,
-                  midEnergyRatio: dsp.midEnergyRatio,
-                  highEnergyRatio: dsp.highEnergyRatio,
-                  estimatedBpm: dsp.estimatedBpm,
-                  pulseClarity: dsp.pulseClarity,
-                  featureVector: build14DVector(dsp, meta),
-                  featureVersion: CURRENT_FEATURE_VERSION,
-                  updatedAt: new Date()
-                }
-              });
+              analyzed.push({ songId: item.id, dsp });
             } catch (err) {
               // Delegate retry / fallback-record handling to single-song helper
               await indexSongAudioFeatures(item.id, item.path);
@@ -542,16 +550,87 @@ export const startBackgroundFeatureIndexer = async () => {
 
         await Promise.all(Array.from({ length: Math.min(concurrency, unindexed.length) }, runSlot));
 
-        if (results.length > 0) {
-          await db.transaction(async (trx) => {
-            for (const entry of results) {
-              await trx.insert(songAudioFeatures).values(entry.record).onConflictDoUpdate({
-                target: songAudioFeatures.songId,
-                set: entry.record
+        if (analyzed.length > 0) {
+          // Re-read current song metadata after DSP analysis so concurrent tag edits are reflected
+          // and songs deleted during analysis are skipped cleanly.
+          const currentRows = await db
+            .select({
+              id: songs.id,
+              duration: songs.duration,
+              bpm: songs.bpm,
+              replayGainTrackGain: songs.replayGainTrackGain,
+              year: songs.year
+            })
+            .from(songs)
+            .where(
+              inArray(
+                songs.id,
+                analyzed.map((entry) => entry.songId)
+              )
+            );
+          const currentById = new Map(currentRows.map((row) => [row.id, row]));
+
+          const recordsToPersist: (typeof songAudioFeatures.$inferInsert)[] = [];
+          for (const { songId, dsp } of analyzed) {
+            const current = currentById.get(songId);
+            if (!current) continue;
+            const meta: VectorMetaInputs = {
+              bpm: current.bpm,
+              replayGainTrackGain: current.replayGainTrackGain,
+              durationSecs: Number(current.duration),
+              year: current.year
+            };
+            recordsToPersist.push({
+              songId,
+              rmsEnergy: dsp.rmsEnergy,
+              crestFactor: dsp.crestFactor,
+              zeroCrossingRate: dsp.zeroCrossingRate,
+              spectralCentroid: dsp.spectralCentroid,
+              lowEnergyRatio: dsp.lowEnergyRatio,
+              midEnergyRatio: dsp.midEnergyRatio,
+              highEnergyRatio: dsp.highEnergyRatio,
+              estimatedBpm: dsp.estimatedBpm,
+              pulseClarity: dsp.pulseClarity,
+              featureVector: build14DVector(dsp, meta),
+              featureVersion: CURRENT_FEATURE_VERSION,
+              updatedAt: new Date()
+            });
+          }
+
+          if (recordsToPersist.length > 0) {
+            try {
+              await db.transaction(async (trx) => {
+                for (const record of recordsToPersist) {
+                  await trx.insert(songAudioFeatures).values(record).onConflictDoUpdate({
+                    target: songAudioFeatures.songId,
+                    set: record
+                  });
+                }
               });
+              fastModeIndexedCount += recordsToPersist.length;
+            } catch (batchWriteErr) {
+              // A song may have been deleted between the metadata re-read and insert; fall back to
+              // per-song upserts so a single FK violation never stops the background indexer loop.
+              logger.debug(
+                'Fast indexing batch insert failed; falling back to per-song persistence.',
+                { error: String(batchWriteErr) }
+              );
+              for (const record of recordsToPersist) {
+                try {
+                  await db.insert(songAudioFeatures).values(record).onConflictDoUpdate({
+                    target: songAudioFeatures.songId,
+                    set: record
+                  });
+                  fastModeIndexedCount += 1;
+                } catch (rowErr) {
+                  logger.debug('Skipped audio-feature write for deleted or unavailable song.', {
+                    songId: record.songId,
+                    error: String(rowErr)
+                  });
+                }
+              }
             }
-          });
-          fastModeIndexedCount += results.length;
+          }
         }
 
         currentSongInfo = null;
@@ -604,6 +683,7 @@ export const startBackgroundFeatureIndexer = async () => {
 
 export const stopBackgroundFeatureIndexer = () => {
   stopRequested = true;
+  wakeIndexer();
 };
 
 /** Retrieves the stored DSP audio features for a specific song, if indexed. */

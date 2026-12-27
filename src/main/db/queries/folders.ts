@@ -55,11 +55,21 @@ export const getFolderFromPath = async (
   return data.at(0);
 };
 
-const buildMarkFolderAsRoot = (client: DB | DBTransaction, id: number | Placeholder) =>
-  client.update(musicFolders).set({ isRoot: true }).where(eq(musicFolders.id, id)).returning();
+const buildMarkFolderAsRoot = (
+  client: DB | DBTransaction,
+  id: number | Placeholder,
+  updatedAt: Date | Placeholder
+) =>
+  client
+    .update(musicFolders)
+    .set({ isRoot: true, updatedAt })
+    .where(eq(musicFolders.id, id))
+    .returning();
 
 const markFolderAsRootPrepared = createPreparedQuery((client) =>
-  buildMarkFolderAsRoot(client, sql.placeholder('id')).prepare('folders_mark_as_root')
+  buildMarkFolderAsRoot(client, sql.placeholder('id'), sql.placeholder('updatedAt')).prepare(
+    'folders_mark_as_root'
+  )
 );
 
 const buildInsertFolderIgnoreConflict = (
@@ -97,10 +107,11 @@ export const upsertFolder = async (
 
   if (existing) {
     if (isRoot && !existing.isRoot) {
+      const updatedAt = new Date();
       const [updated] =
         trx === db
-          ? await markFolderAsRootPrepared().execute({ id: existing.id })
-          : await buildMarkFolderAsRoot(trx, existing.id);
+          ? await markFolderAsRootPrepared().execute({ id: existing.id, updatedAt })
+          : await buildMarkFolderAsRoot(trx, existing.id, updatedAt);
       return updated;
     }
     return existing;

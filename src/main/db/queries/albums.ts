@@ -234,13 +234,17 @@ export const createAlbum = async (
 const buildUpdateAlbumMbid = (
   client: DB | DBTransaction,
   albumId: number | Placeholder,
-  mbid: string | Placeholder
-) => client.update(albums).set({ mbid }).where(eq(albums.id, albumId));
+  mbid: string | Placeholder,
+  updatedAt: Date | Placeholder
+) => client.update(albums).set({ mbid, updatedAt }).where(eq(albums.id, albumId));
 
 const updateAlbumMbidPrepared = createPreparedQuery((client) =>
-  buildUpdateAlbumMbid(client, sql.placeholder('albumId'), sql.placeholder('mbid')).prepare(
-    'albums_update_mbid'
-  )
+  buildUpdateAlbumMbid(
+    client,
+    sql.placeholder('albumId'),
+    sql.placeholder('mbid'),
+    sql.placeholder('updatedAt')
+  ).prepare('albums_update_mbid')
 );
 
 export const updateAlbumMbid = async (
@@ -248,9 +252,10 @@ export const updateAlbumMbid = async (
   mbid: string,
   trx: DB | DBTransaction = db
 ) => {
+  const updatedAt = new Date();
   return trx === db
-    ? updateAlbumMbidPrepared().execute({ albumId, mbid })
-    : buildUpdateAlbumMbid(trx, albumId, mbid);
+    ? updateAlbumMbidPrepared().execute({ albumId, mbid, updatedAt })
+    : buildUpdateAlbumMbid(trx, albumId, mbid, updatedAt);
 };
 
 const buildGetLinkedAlbumSong = (

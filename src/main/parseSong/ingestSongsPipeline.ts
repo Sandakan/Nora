@@ -20,6 +20,7 @@ import {
   commitParsedSongsBatch,
   createBatchImportCache
 } from './batchCommitParsedSongs';
+import { releaseSongPaths, reserveSongPaths } from './inFlightSongPaths';
 import { isTransientParseError, RETRY_DELAYS_MS, waitForDelay } from './parseSong';
 
 const COMMIT_BATCH_SIZE = 25;
@@ -137,181 +138,195 @@ export const ingestSongsWithWorkers = async (
 
   if (inputs.length === 0) return summary;
 
-  // Single batch lookups replace N individual per-song existence & unparsable-clear queries.
-  const [existingPaths, knownUnparsable] = await Promise.all([
-    getExistingSongPaths(),
-    getUnparsableSongs({ includeDismissed: true })
-  ]);
-  const unparsablePathSet = new Set(knownUnparsable.map((entry) => entry.path));
-  const seenInBatch = new Set<string>();
-  const toParse: IngestSongInput[] = [];
+  // Reserve candidate paths synchronously before the first await so concurrent ingestion calls
+  // and legacy `tryToParseSong` runs cannot submit duplicate inserts for the same file.
+  const reservedPaths = reserveSongPaths(inputs.map((input) => input.songPath));
 
-  for (const input of inputs) {
-    if (existingPaths.has(input.songPath) || seenInBatch.has(input.songPath)) {
-      summary.skippedExisting += 1;
-      continue;
+  try {
+    // Single batch lookups replace N individual per-song existence & unparsable-clear queries.
+    const [existingPaths, knownUnparsable] = await Promise.all([
+      getExistingSongPaths(),
+      getUnparsableSongs({ includeDismissed: true })
+    ]);
+    const unparsablePathSet = new Set(knownUnparsable.map((entry) => entry.path));
+    const seenInBatch = new Set<string>();
+    const toParse: IngestSongInput[] = [];
+
+    for (const input of inputs) {
+      if (
+        !reservedPaths.has(input.songPath) ||
+        existingPaths.has(input.songPath) ||
+        seenInBatch.has(input.songPath)
+      ) {
+        summary.skippedExisting += 1;
+        continue;
+      }
+      seenInBatch.add(input.songPath);
+      toParse.push(input);
     }
-    seenInBatch.add(input.songPath);
-    toParse.push(input);
-  }
 
-  if (toParse.length === 0) {
-    if (emitProgress) {
-      sendMessageToRenderer({
-        messageCode: 'AUDIO_PARSING_PROCESS_UPDATE',
-        data: { total: inputs.length, value: inputs.length }
+    if (toParse.length === 0) {
+      if (emitProgress) {
+        sendMessageToRenderer({
+          messageCode: 'AUDIO_PARSING_PROCESS_UPDATE',
+          data: { total: inputs.length, value: inputs.length }
+        });
+      }
+      return summary;
+    }
+
+    const defaultSongCoverPath = getDefaultArtworkPaths('songs').realArtworkPath;
+    const cache = createBatchImportCache();
+    const pending: ParsedSongBatchItem[] = [];
+    let flushTimer: NodeJS.Timeout | null = null;
+    let flushChain: Promise<void> = Promise.resolve();
+    let processedCount = summary.skippedExisting;
+    let anyUnparsableCleared = false;
+    const workerCount = await getEffectivePoolSize();
+    const pipelineStart = performance.now();
+    const inFlightLimit = Math.max(2, workerCount * 2);
+
+    logger.info('Starting song parsing pipeline.', {
+      totalDiscovered: inputs.length,
+      toParse: toParse.length,
+      skippedExisting: summary.skippedExisting,
+      workerCount,
+      inFlightLimit
+    });
+
+    const doFlush = async (): Promise<void> => {
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      if (pending.length === 0) return;
+
+      const batch = pending.splice(0, pending.length);
+      const res = await commitParsedSongsBatch(batch, cache);
+
+      summary.committed += res.committedCount;
+      summary.songsMissingPalette += res.songsMissingPalette;
+      processedCount += res.committedCount;
+
+      const elapsedMs = Math.round(performance.now() - pipelineStart);
+      const songsPerSec =
+        elapsedMs > 0 ? Number(((summary.committed * 1000) / elapsedMs).toFixed(2)) : 0;
+      const percent = Math.round((processedCount / inputs.length) * 100);
+
+      logger.verbose('Song parsing batch committed.', {
+        batchCommitted: res.committedCount,
+        batchFailed: res.failedItems.length,
+        processed: processedCount,
+        total: inputs.length,
+        percent,
+        elapsedMs,
+        songsPerSec,
+        workerCount
       });
+
+      if (res.committedCount > 0) {
+        emitBatchEvents(res);
+      }
+
+      for (const failed of res.failedItems) {
+        summary.failed += 1;
+        processedCount += 1;
+        await recordFailure(failed.item.payload.songPath, failed.error, noRendererMessages);
+      }
+
+      if (emitProgress) {
+        sendMessageToRenderer({
+          messageCode: 'AUDIO_PARSING_PROCESS_UPDATE',
+          data: { total: inputs.length, value: processedCount }
+        });
+      }
+    };
+
+    const scheduleFlush = (force: boolean): Promise<void> => {
+      if (force) {
+        flushChain = flushChain.then(doFlush);
+        return flushChain;
+      }
+      if (!flushTimer) {
+        flushTimer = setTimeout(() => {
+          flushTimer = null;
+          flushChain = flushChain.then(doFlush);
+        }, FLUSH_INTERVAL_MS);
+      }
+      return Promise.resolve();
+    };
+
+    let cursor = 0;
+    // Keep enough in-flight worker tasks to saturate the pool without unbounded memory buildup.
+
+    const runWorkerSlot = async (): Promise<void> => {
+      while (cursor < toParse.length) {
+        if (abortSignal?.aborted) break;
+        const input = toParse[cursor];
+        cursor += 1;
+        const songStart = performance.now();
+
+        try {
+          const payload = await parseWithRetryInWorker(
+            input.songPath,
+            defaultSongCoverPath,
+            abortSignal
+          );
+
+          if (unparsablePathSet.has(input.songPath)) {
+            const removed = await removeUnparsableSongByPath(input.songPath).catch(() => false);
+            if (removed) anyUnparsableCleared = true;
+          }
+
+          pending.push({ payload, folderId: input.folderId });
+          if (pending.length >= COMMIT_BATCH_SIZE) {
+            await scheduleFlush(true);
+          } else {
+            await scheduleFlush(false);
+          }
+
+          onSongTiming?.(input.songPath, performance.now() - songStart);
+        } catch (error) {
+          if (abortSignal?.aborted) break;
+          summary.failed += 1;
+          processedCount += 1;
+          await recordFailure(input.songPath, error, noRendererMessages);
+          onSongTiming?.(input.songPath, performance.now() - songStart);
+        }
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(inFlightLimit, toParse.length) }, runWorkerSlot)
+    );
+    await scheduleFlush(true);
+    await flushChain;
+
+    if (anyUnparsableCleared) {
+      dataUpdateEvent('songs/unparsableSongs');
     }
-    return summary;
-  }
 
-  const defaultSongCoverPath = getDefaultArtworkPaths('songs').realArtworkPath;
-  const cache = createBatchImportCache();
-  const pending: ParsedSongBatchItem[] = [];
-  let flushTimer: NodeJS.Timeout | null = null;
-  let flushChain: Promise<void> = Promise.resolve();
-  let processedCount = summary.skippedExisting;
-  let anyUnparsableCleared = false;
-  const workerCount = await getEffectivePoolSize();
-  const pipelineStart = performance.now();
-  const inFlightLimit = Math.max(2, workerCount * 2);
-
-  logger.info('Starting song parsing pipeline.', {
-    totalDiscovered: inputs.length,
-    toParse: toParse.length,
-    skippedExisting: summary.skippedExisting,
-    workerCount,
-    inFlightLimit
-  });
-
-  const doFlush = async (): Promise<void> => {
-    if (flushTimer) {
-      clearTimeout(flushTimer);
-      flushTimer = null;
+    if (scheduleFallbackPalettes && summary.songsMissingPalette > 0) {
+      setTimeout(generatePalettes, 1500);
     }
-    if (pending.length === 0) return;
 
-    const batch = pending.splice(0, pending.length);
-    const res = await commitParsedSongsBatch(batch, cache);
+    const totalElapsedMs = Math.round(performance.now() - pipelineStart);
+    const totalSongsPerSec =
+      totalElapsedMs > 0 ? Number(((summary.committed * 1000) / totalElapsedMs).toFixed(2)) : 0;
 
-    summary.committed += res.committedCount;
-    summary.songsMissingPalette += res.songsMissingPalette;
-    processedCount += res.committedCount;
-
-    const elapsedMs = Math.round(performance.now() - pipelineStart);
-    const songsPerSec =
-      elapsedMs > 0 ? Number(((summary.committed * 1000) / elapsedMs).toFixed(2)) : 0;
-    const percent = Math.round((processedCount / inputs.length) * 100);
-
-    logger.verbose('Song parsing batch committed.', {
-      batchCommitted: res.committedCount,
-      batchFailed: res.failedItems.length,
-      processed: processedCount,
-      total: inputs.length,
-      percent,
-      elapsedMs,
-      songsPerSec,
+    logger.info('Song parsing pipeline completed.', {
+      totalDiscovered: summary.totalDiscovered,
+      committed: summary.committed,
+      skippedExisting: summary.skippedExisting,
+      failed: summary.failed,
+      songsMissingPalette: summary.songsMissingPalette,
+      elapsedMs: totalElapsedMs,
+      songsPerSec: totalSongsPerSec,
       workerCount
     });
 
-    if (res.committedCount > 0) {
-      emitBatchEvents(res);
-    }
-
-    for (const failed of res.failedItems) {
-      summary.failed += 1;
-      processedCount += 1;
-      await recordFailure(failed.item.payload.songPath, failed.error, noRendererMessages);
-    }
-
-    if (emitProgress) {
-      sendMessageToRenderer({
-        messageCode: 'AUDIO_PARSING_PROCESS_UPDATE',
-        data: { total: inputs.length, value: processedCount }
-      });
-    }
-  };
-
-  const scheduleFlush = (force: boolean): Promise<void> => {
-    if (force) {
-      flushChain = flushChain.then(doFlush);
-      return flushChain;
-    }
-    if (!flushTimer) {
-      flushTimer = setTimeout(() => {
-        flushTimer = null;
-        flushChain = flushChain.then(doFlush);
-      }, FLUSH_INTERVAL_MS);
-    }
-    return Promise.resolve();
-  };
-
-  let cursor = 0;
-  // Keep enough in-flight worker tasks to saturate the pool without unbounded memory buildup.
-
-  const runWorkerSlot = async (): Promise<void> => {
-    while (cursor < toParse.length) {
-      if (abortSignal?.aborted) break;
-      const input = toParse[cursor];
-      cursor += 1;
-      const songStart = performance.now();
-
-      try {
-        const payload = await parseWithRetryInWorker(
-          input.songPath,
-          defaultSongCoverPath,
-          abortSignal
-        );
-
-        if (unparsablePathSet.has(input.songPath)) {
-          const removed = await removeUnparsableSongByPath(input.songPath).catch(() => false);
-          if (removed) anyUnparsableCleared = true;
-        }
-
-        pending.push({ payload, folderId: input.folderId });
-        if (pending.length >= COMMIT_BATCH_SIZE) {
-          await scheduleFlush(true);
-        } else {
-          await scheduleFlush(false);
-        }
-
-        onSongTiming?.(input.songPath, performance.now() - songStart);
-      } catch (error) {
-        if (abortSignal?.aborted) break;
-        summary.failed += 1;
-        processedCount += 1;
-        await recordFailure(input.songPath, error, noRendererMessages);
-        onSongTiming?.(input.songPath, performance.now() - songStart);
-      }
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(inFlightLimit, toParse.length) }, runWorkerSlot));
-  await scheduleFlush(true);
-  await flushChain;
-
-  if (anyUnparsableCleared) {
-    dataUpdateEvent('songs/unparsableSongs');
+    return summary;
+  } finally {
+    releaseSongPaths(reservedPaths);
   }
-
-  if (scheduleFallbackPalettes && summary.songsMissingPalette > 0) {
-    setTimeout(generatePalettes, 1500);
-  }
-
-  const totalElapsedMs = Math.round(performance.now() - pipelineStart);
-  const totalSongsPerSec =
-    totalElapsedMs > 0 ? Number(((summary.committed * 1000) / totalElapsedMs).toFixed(2)) : 0;
-
-  logger.info('Song parsing pipeline completed.', {
-    totalDiscovered: summary.totalDiscovered,
-    committed: summary.committed,
-    skippedExisting: summary.skippedExisting,
-    failed: summary.failed,
-    songsMissingPalette: summary.songsMissingPalette,
-    elapsedMs: totalElapsedMs,
-    songsPerSec: totalSongsPerSec,
-    workerCount
-  });
-
-  return summary;
 };

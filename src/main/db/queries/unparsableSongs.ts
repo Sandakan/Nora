@@ -52,18 +52,31 @@ export const getUnparsableSongByPath = async (
   return rows[0];
 };
 
-const updateUnparsableSongPrepared = createPreparedQuery((client) =>
+const updateUnparsableSongResetDismissalPrepared = createPreparedQuery((client) =>
   client
     .update(unparsableSongs)
     .set({
       errorMessage: sql.placeholder('errorMessage'),
       fileModifiedAt: sql.placeholder('fileModifiedAt'),
-      isDismissed: sql.placeholder('isDismissed'),
+      isDismissed: false,
       updatedAt: sql.placeholder('updatedAt')
     })
     .where(eq(unparsableSongs.id, sql.placeholder('id')))
     .returning()
-    .prepare('unparsable_update')
+    .prepare('unparsable_update_reset_dismissal')
+);
+
+const updateUnparsableSongPreserveDismissalPrepared = createPreparedQuery((client) =>
+  client
+    .update(unparsableSongs)
+    .set({
+      errorMessage: sql.placeholder('errorMessage'),
+      fileModifiedAt: sql.placeholder('fileModifiedAt'),
+      updatedAt: sql.placeholder('updatedAt')
+    })
+    .where(eq(unparsableSongs.id, sql.placeholder('id')))
+    .returning()
+    .prepare('unparsable_update_preserve_dismissal')
 );
 
 const insertUnparsableSongPrepared = createPreparedQuery((client) =>
@@ -92,13 +105,15 @@ export const upsertUnparsableSong = async (
     Math.abs(existing.fileModifiedAt.getTime() - input.fileModifiedAt.getTime()) > 1000;
 
   if (existing) {
-    const [updated] = await updateUnparsableSongPrepared().execute({
+    const params = {
       errorMessage: input.errorMessage,
       fileModifiedAt: input.fileModifiedAt,
-      isDismissed: mtimeChanged ? false : existing.isDismissed,
       updatedAt: new Date(),
       id: existing.id
-    });
+    };
+    const [updated] = mtimeChanged
+      ? await updateUnparsableSongResetDismissalPrepared().execute(params)
+      : await updateUnparsableSongPreserveDismissalPrepared().execute(params);
     return updated;
   }
 

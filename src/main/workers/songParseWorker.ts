@@ -139,34 +139,39 @@ const processArtworkAndPalette = async (
         hash,
         realArtworkPath,
         realOptimizedArtworkPath,
-        wasNewlyWritten: false
+        wasNewlyWritten: false,
+        newlyWrittenPaths: []
       }
     };
   }
 
-  await ensureArtworkDir(artworkSaveDir);
-
-  const uniqueSuffix = `${threadId}.${taskId}`;
+  const uniqueSuffix = `${process.pid}.${threadId}.${taskId}`;
   const tempFullPath = path.join(artworkSaveDir, `${hash}.${uniqueSuffix}.tmp.webp`);
   const tempOptPath = path.join(artworkSaveDir, `${hash}.${uniqueSuffix}-optimized.tmp.webp`);
 
   try {
+    await ensureArtworkDir(artworkSaveDir);
+
     const pipeline = sharp(pictureBytes, { animated: true });
 
-    const optimizedWrite = pipeline
-      .clone()
-      .resize(OPTIMIZED_ARTWORK_SIZE, OPTIMIZED_ARTWORK_SIZE)
-      .webp(OPTIMIZED_ARTWORK_WEBP_OPTIONS)
-      .toFile(tempOptPath);
+    const optimizedWrite = optExists
+      ? Promise.resolve(null)
+      : pipeline
+          .clone()
+          .resize(OPTIMIZED_ARTWORK_SIZE, OPTIMIZED_ARTWORK_SIZE)
+          .webp(OPTIMIZED_ARTWORK_WEBP_OPTIONS)
+          .toFile(tempOptPath);
 
-    const fullResWrite = pipeline
-      .clone()
-      .resize(FULL_RES_ARTWORK_MAX_SIZE, FULL_RES_ARTWORK_MAX_SIZE, {
-        fit: 'inside',
-        withoutEnlargement: true
-      })
-      .webp(FULL_RES_ARTWORK_WEBP_OPTIONS)
-      .toFile(tempFullPath);
+    const fullResWrite = fullExists
+      ? Promise.resolve(null)
+      : pipeline
+          .clone()
+          .resize(FULL_RES_ARTWORK_MAX_SIZE, FULL_RES_ARTWORK_MAX_SIZE, {
+            fit: 'inside',
+            withoutEnlargement: true
+          })
+          .webp(FULL_RES_ARTWORK_WEBP_OPTIONS)
+          .toFile(tempFullPath);
 
     // Fuse palette extraction from the same in-memory decoded image to avoid re-reading/re-decoding WebP.
     const palettePngPromise = pipeline
@@ -190,9 +195,15 @@ const processArtworkAndPalette = async (
     }
 
     const [wroteOpt, wroteFull] = await Promise.all([
-      writeFileAtomically(tempOptPath, realOptimizedArtworkPath),
-      writeFileAtomically(tempFullPath, realArtworkPath)
+      optExists
+        ? Promise.resolve(false)
+        : writeFileAtomically(tempOptPath, realOptimizedArtworkPath),
+      fullExists ? Promise.resolve(false) : writeFileAtomically(tempFullPath, realArtworkPath)
     ]);
+
+    const newlyWrittenPaths: string[] = [];
+    if (wroteFull) newlyWrittenPaths.push(realArtworkPath);
+    if (wroteOpt) newlyWrittenPaths.push(realOptimizedArtworkPath);
 
     const palette =
       pngResult.status === 'fulfilled'
@@ -205,7 +216,8 @@ const processArtworkAndPalette = async (
         hash,
         realArtworkPath,
         realOptimizedArtworkPath,
-        wasNewlyWritten: wroteOpt || wroteFull
+        wasNewlyWritten: newlyWrittenPaths.length > 0,
+        newlyWrittenPaths
       },
       palette
     };

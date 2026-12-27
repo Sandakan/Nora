@@ -258,13 +258,17 @@ export const createPlaylist = async (name: string, trx: DB | DBTransaction = db)
 const buildUpdatePlaylistName = (
   client: DB | DBTransaction,
   playlistId: number | Placeholder,
-  name: string | Placeholder
-) => client.update(playlists).set({ name }).where(eq(playlists.id, playlistId));
+  name: string | Placeholder,
+  updatedAt: Date | Placeholder
+) => client.update(playlists).set({ name, updatedAt }).where(eq(playlists.id, playlistId));
 
 const updatePlaylistNamePrepared = createPreparedQuery((client) =>
-  buildUpdatePlaylistName(client, sql.placeholder('playlistId'), sql.placeholder('name')).prepare(
-    'playlists_update_name'
-  )
+  buildUpdatePlaylistName(
+    client,
+    sql.placeholder('playlistId'),
+    sql.placeholder('name'),
+    sql.placeholder('updatedAt')
+  ).prepare('playlists_update_name')
 );
 
 export const updatePlaylistName = async (
@@ -272,9 +276,10 @@ export const updatePlaylistName = async (
   newName: string,
   trx: DB | DBTransaction = db
 ) => {
+  const updatedAt = new Date();
   return trx === db
-    ? updatePlaylistNamePrepared().execute({ playlistId, name: newName })
-    : buildUpdatePlaylistName(trx, playlistId, newName);
+    ? updatePlaylistNamePrepared().execute({ playlistId, name: newName, updatedAt })
+    : buildUpdatePlaylistName(trx, playlistId, newName, updatedAt);
 };
 
 export const deletePlaylists = async (playlistIds: number[], trx: DB | DBTransaction = db) => {

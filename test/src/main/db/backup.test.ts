@@ -12,6 +12,7 @@ import {
   formatBackupTimestamp,
   listDatabaseBackups,
   parseBackupTimestamp,
+  pruneCorruptedDatabaseArchives,
   shouldCreateBackup
 } from '@main/db/backup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -171,7 +172,7 @@ describe('backup', () => {
       expect(await archiveCorruptedDatabase(missingPath)).toBeNull();
     });
 
-    it('moves the database directory and prunes archives beyond maxArchives', async () => {
+    it('preserves all archives across repeated failures until pruneCorruptedDatabaseArchives runs', async () => {
       const dbPath = path.join(tempDir, 'nora.pglite.db');
       const baseMs = new Date('2026-12-20T00:00:00.000Z').getTime();
 
@@ -179,12 +180,18 @@ describe('backup', () => {
         await fs.mkdir(dbPath, { recursive: true });
         await fs.writeFile(path.join(dbPath, 'marker.txt'), `attempt-${i}`);
         const archived = await archiveCorruptedDatabase(dbPath, {
-          maxArchives: 2,
           now: new Date(baseMs + i * 60_000)
         });
         expect(archived).not.toBeNull();
         expect(existsSync(dbPath)).toBe(false);
       }
+
+      const beforePrune = (await fs.readdir(tempDir)).filter((name) =>
+        name.startsWith('nora.pglite.db.corrupt-')
+      );
+      expect(beforePrune).toHaveLength(4);
+
+      await pruneCorruptedDatabaseArchives(dbPath, 2);
 
       const entries = (await fs.readdir(tempDir)).filter((name) =>
         name.startsWith('nora.pglite.db.corrupt-')

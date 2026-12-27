@@ -14,6 +14,7 @@ import {
   updateArtistMbid
 } from '@main/db/queries/artists';
 import {
+  getArtworksByPaths,
   linkArtworksToAlbum,
   linkArtworksToArtist,
   linkArtworksToGenre,
@@ -29,6 +30,8 @@ import {
   cleanupPreparedArtworks,
   getDefaultArtworkPaths,
   persistPreparedArtworks,
+  releaseArtworkPaths,
+  retainArtworkPaths,
   type PreparedArtworkFiles
 } from '../other/artworks';
 import { savePalette } from '../other/generatePalette';
@@ -95,6 +98,7 @@ export const toPreparedArtworkFiles = (artwork: WorkerArtworkResult): PreparedAr
   return {
     isDefaultArtwork: false,
     wasNewlyWritten: artwork.wasNewlyWritten,
+    newlyWrittenPaths: artwork.newlyWrittenPaths,
     hash: artwork.hash,
     artworkPath: path.join(DEFAULT_FILE_URL, artwork.realArtworkPath),
     optimizedArtworkPath: path.join(DEFAULT_FILE_URL, artwork.realOptimizedArtworkPath),
@@ -137,8 +141,23 @@ const commitItemsInTransaction = async (
       const prepared = toPreparedArtworkFiles(item.payload.artwork);
       const artworkCacheKey = `${prepared.realArtworkPath}|${prepared.realOptimizedArtworkPath}`;
 
-      let artworkData =
-        delta.artworksByKey.get(artworkCacheKey) ?? cache.artworksByKey.get(artworkCacheKey);
+      let artworkData = delta.artworksByKey.get(artworkCacheKey);
+      if (!artworkData) {
+        const cachedArtworks = cache.artworksByKey.get(artworkCacheKey);
+        if (cachedArtworks && cachedArtworks.length > 0) {
+          // Revalidate session-cached rows inside this transaction in case a concurrent song
+          // deletion removed the artwork rows between batches.
+          const currentRows = await getArtworksByPaths(
+            Array.from(new Set(cachedArtworks.map((row) => row.path))),
+            trx
+          );
+          const currentIds = new Set(currentRows.map((row) => row.id));
+          if (cachedArtworks.every((row) => currentIds.has(row.id))) {
+            artworkData = cachedArtworks;
+            delta.artworksByKey.set(artworkCacheKey, artworkData);
+          }
+        }
+      }
       if (!artworkData) {
         artworkData = await persistPreparedArtworks(prepared, trx);
         delta.artworksByKey.set(artworkCacheKey, artworkData);
@@ -327,11 +346,20 @@ export const commitParsedSongsBatch = async (
     };
   }
 
+  const batchArtworkPaths = items.flatMap((item) =>
+    item.payload.artwork.kind === 'hashed'
+      ? [item.payload.artwork.realArtworkPath, item.payload.artwork.realOptimizedArtworkPath]
+      : []
+  );
+  retainArtworkPaths(batchArtworkPaths);
+
   try {
     const res = await commitItemsInTransaction(items, cache);
+    releaseArtworkPaths(batchArtworkPaths);
     return { ...res, failedItems: [] };
   } catch (batchError) {
     if (items.length === 1) {
+      releaseArtworkPaths(batchArtworkPaths);
       const onlyItem = items[0];
       const prepared = toPreparedArtworkFiles(onlyItem.payload.artwork);
       await cleanupPreparedArtworks(prepared);
@@ -369,24 +397,28 @@ export const commitParsedSongsBatch = async (
     const committedHashes = new Set<string>();
     const failedItems: { item: ParsedSongBatchItem; error: unknown }[] = [];
 
-    for (const item of items) {
-      try {
-        const res = await commitItemsInTransaction([item], cache);
-        aggregated.committedCount += res.committedCount;
-        aggregated.songIds.push(...res.songIds);
-        aggregated.newArtistIds.push(...res.newArtistIds);
-        aggregated.artistIds.push(...res.artistIds);
-        aggregated.newAlbumIds.push(...res.newAlbumIds);
-        aggregated.albumIds.push(...res.albumIds);
-        aggregated.newGenreIds.push(...res.newGenreIds);
-        aggregated.genreIds.push(...res.genreIds);
-        aggregated.songsMissingPalette += res.songsMissingPalette;
-        if (item.payload.artwork.kind === 'hashed') {
-          committedHashes.add(item.payload.artwork.hash);
+    try {
+      for (const item of items) {
+        try {
+          const res = await commitItemsInTransaction([item], cache);
+          aggregated.committedCount += res.committedCount;
+          aggregated.songIds.push(...res.songIds);
+          aggregated.newArtistIds.push(...res.newArtistIds);
+          aggregated.artistIds.push(...res.artistIds);
+          aggregated.newAlbumIds.push(...res.newAlbumIds);
+          aggregated.albumIds.push(...res.albumIds);
+          aggregated.newGenreIds.push(...res.newGenreIds);
+          aggregated.genreIds.push(...res.genreIds);
+          aggregated.songsMissingPalette += res.songsMissingPalette;
+          if (item.payload.artwork.kind === 'hashed') {
+            committedHashes.add(item.payload.artwork.hash);
+          }
+        } catch (itemError) {
+          failedItems.push({ item, error: itemError });
         }
-      } catch (itemError) {
-        failedItems.push({ item, error: itemError });
       }
+    } finally {
+      releaseArtworkPaths(batchArtworkPaths);
     }
 
     // Only clean up newly-written artwork files for failed items whose hash is NOT shared by any committed item.

@@ -1,4 +1,5 @@
 import {
+  changeAppLanguage,
   createLazyLocaleBackend,
   resources,
   supportedLanguageCodes,
@@ -97,5 +98,27 @@ describe('i18n lazy locale loading', () => {
     await instance.changeLanguage('en');
     expect(enLoader).not.toHaveBeenCalled();
     expect(instance.t('common.song_one')).toBe('song');
+  });
+
+  it('changeAppLanguage retries a previously failed locale and only reports success when loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let shouldFail = true;
+    const loader = vi.fn(() =>
+      shouldFail
+        ? Promise.reject(new Error('transient chunk error'))
+        : Promise.resolve({ default: { common: { song_one: 'utwór' } } })
+    );
+    const instance = await createIsolatedI18n({ pl: loader });
+
+    const firstAttempt = await changeAppLanguage('pl', instance);
+    expect(firstAttempt).toBe(false);
+    expect(instance.hasResourceBundle('pl', 'translation')).toBe(false);
+
+    shouldFail = false;
+    const retryAttempt = await changeAppLanguage('pl', instance);
+    expect(retryAttempt).toBe(true);
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(instance.hasResourceBundle('pl', 'translation')).toBe(true);
+    expect(instance.t('common.song_one')).toBe('utwór');
   });
 });

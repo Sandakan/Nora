@@ -31,12 +31,34 @@ export const computeArtworkHash = (buffer: Buffer | Uint8Array): string =>
 export interface PreparedArtworkFiles {
   isDefaultArtwork: boolean;
   wasNewlyWritten?: boolean;
+  newlyWrittenPaths?: string[];
   hash?: string;
   artworkPath: string;
   optimizedArtworkPath: string;
   realArtworkPath: string;
   realOptimizedArtworkPath: string;
 }
+
+const pendingArtworkPathRefs = new Map<string, number>();
+
+export const retainArtworkPaths = (filePaths: readonly string[]): void => {
+  for (const filePath of new Set(filePaths)) {
+    if (!filePath) continue;
+    pendingArtworkPathRefs.set(filePath, (pendingArtworkPathRefs.get(filePath) ?? 0) + 1);
+  }
+};
+
+export const releaseArtworkPaths = (filePaths: readonly string[]): void => {
+  for (const filePath of new Set(filePaths)) {
+    if (!filePath) continue;
+    const count = pendingArtworkPathRefs.get(filePath) ?? 0;
+    if (count <= 1) {
+      pendingArtworkPathRefs.delete(filePath);
+    } else {
+      pendingArtworkPathRefs.set(filePath, count - 1);
+    }
+  }
+};
 
 export const getDefaultArtworkPaths = (artworkType: QueueTypes): PreparedArtworkFiles => {
   const realDefaultPath =
@@ -66,9 +88,10 @@ const fileExists = async (filePath: string): Promise<boolean> => {
   }
 };
 
-const writeFileAtomically = async (tempPath: string, finalPath: string): Promise<void> => {
+const writeFileAtomically = async (tempPath: string, finalPath: string): Promise<boolean> => {
   try {
     await fs.rename(tempPath, finalPath);
+    return true;
   } catch (error) {
     // On Windows, concurrent writers racing on the same content-addressed hash can hit EEXIST/EPERM.
     if (
@@ -77,7 +100,7 @@ const writeFileAtomically = async (tempPath: string, finalPath: string): Promise
       (await fileExists(finalPath))
     ) {
       await fs.unlink(tempPath).catch(() => undefined);
-      return;
+      return false;
     }
     await fs.unlink(tempPath).catch(() => undefined);
     throw error;
@@ -98,9 +121,12 @@ const createArtworks = async (
   const imgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}.webp`);
   const optimizedImgPath = path.join(DEFAULT_ARTWORK_SAVE_LOCATION, `${id}-optimized.webp`);
 
+  let fullExists = false;
+  let optExists = false;
+
   // Skip Sharp encoding when content-addressed artwork files already exist on disk.
   if (hash) {
-    const [fullExists, optExists] = await Promise.all([
+    [fullExists, optExists] = await Promise.all([
       fileExists(imgPath),
       fileExists(optimizedImgPath)
     ]);
@@ -108,6 +134,7 @@ const createArtworks = async (
       return {
         isDefaultArtwork: false,
         wasNewlyWritten: false,
+        newlyWrittenPaths: [],
         hash,
         artworkPath: path.join(DEFAULT_FILE_URL, imgPath),
         optimizedArtworkPath: path.join(DEFAULT_FILE_URL, optimizedImgPath),
@@ -126,20 +153,24 @@ const createArtworks = async (
 
   try {
     const pipeline = sharp(artwork, { animated: true });
-    const optimizedWrite = pipeline
-      .clone()
-      .resize(OPTIMIZED_ARTWORK_SIZE, OPTIMIZED_ARTWORK_SIZE)
-      .webp(OPTIMIZED_ARTWORK_WEBP_OPTIONS)
-      .toFile(tempOptimizedImgPath);
+    const optimizedWrite = optExists
+      ? Promise.resolve(null)
+      : pipeline
+          .clone()
+          .resize(OPTIMIZED_ARTWORK_SIZE, OPTIMIZED_ARTWORK_SIZE)
+          .webp(OPTIMIZED_ARTWORK_WEBP_OPTIONS)
+          .toFile(tempOptimizedImgPath);
 
-    const fullResWrite = pipeline
-      .clone()
-      .resize(FULL_RES_ARTWORK_MAX_SIZE, FULL_RES_ARTWORK_MAX_SIZE, {
-        fit: 'inside',
-        withoutEnlargement: true
-      })
-      .webp(FULL_RES_ARTWORK_WEBP_OPTIONS)
-      .toFile(tempImgPath);
+    const fullResWrite = fullExists
+      ? Promise.resolve(null)
+      : pipeline
+          .clone()
+          .resize(FULL_RES_ARTWORK_MAX_SIZE, FULL_RES_ARTWORK_MAX_SIZE, {
+            fit: 'inside',
+            withoutEnlargement: true
+          })
+          .webp(FULL_RES_ARTWORK_WEBP_OPTIONS)
+          .toFile(tempImgPath);
 
     const [optimizedResult, fullResResult] = await Promise.allSettled([
       optimizedWrite,
@@ -167,14 +198,21 @@ const createArtworks = async (
       return defaultArtworkPaths;
     }
 
-    await Promise.all([
-      writeFileAtomically(tempOptimizedImgPath, optimizedImgPath),
-      writeFileAtomically(tempImgPath, imgPath)
+    const [wroteOpt, wroteFull] = await Promise.all([
+      optExists
+        ? Promise.resolve(false)
+        : writeFileAtomically(tempOptimizedImgPath, optimizedImgPath),
+      fullExists ? Promise.resolve(false) : writeFileAtomically(tempImgPath, imgPath)
     ]);
+
+    const newlyWrittenPaths: string[] = [];
+    if (wroteFull) newlyWrittenPaths.push(imgPath);
+    if (wroteOpt) newlyWrittenPaths.push(optimizedImgPath);
 
     return {
       isDefaultArtwork: false,
-      wasNewlyWritten: true,
+      wasNewlyWritten: newlyWrittenPaths.length > 0,
+      newlyWrittenPaths,
       hash,
       artworkPath: path.join(DEFAULT_FILE_URL, imgPath),
       optimizedArtworkPath: path.join(DEFAULT_FILE_URL, optimizedImgPath),
@@ -281,28 +319,57 @@ export const persistPreparedArtworks = async (
 
 /**
  * Cleans up newly generated non-default artwork files on disk when a DB transaction fails. Never
- * deletes pre-existing shared content-addressed files.
+ * deletes pre-existing shared content-addressed files, files held by concurrent in-flight writes,
+ * or files already referenced by committed rows in the `artworks` table.
  */
 export const cleanupPreparedArtworks = async (prepared: PreparedArtworkFiles): Promise<void> => {
   if (prepared.isDefaultArtwork || prepared.wasNewlyWritten === false) return;
 
-  await Promise.allSettled([
-    fs.unlink(prepared.realArtworkPath).catch(() => undefined),
-    fs.unlink(prepared.realOptimizedArtworkPath).catch(() => undefined)
-  ]);
+  const candidatePaths = Array.from(
+    new Set(
+      (
+        prepared.newlyWrittenPaths ?? [prepared.realArtworkPath, prepared.realOptimizedArtworkPath]
+      ).filter((filePath) => Boolean(filePath) && (pendingArtworkPathRefs.get(filePath) ?? 0) === 0)
+    )
+  );
+  if (candidatePaths.length === 0) return;
+
+  let committedPaths = new Set<string>();
+  try {
+    const existingRows = await getArtworksByPaths(candidatePaths);
+    committedPaths = new Set(existingRows.map((row) => row.path));
+  } catch (error) {
+    logger.debug('Skipping DB artwork-reference check during rollback cleanup.', { error });
+  }
+
+  const exclusivelyOwnedPaths = candidatePaths.filter(
+    (filePath) => !committedPaths.has(filePath) && (pendingArtworkPathRefs.get(filePath) ?? 0) === 0
+  );
+  if (exclusivelyOwnedPaths.length === 0) return;
+
+  await Promise.allSettled(
+    exclusivelyOwnedPaths.map((filePath) => fs.unlink(filePath).catch(() => undefined))
+  );
 };
 
 export const removeManagedArtworkFilesByPaths = async (rawPaths: string[]): Promise<void> => {
   await Promise.allSettled(rawPaths.map((rawPath) => removeManagedArtworkFile(rawPath)));
 };
 
-/** Removes leftover `*.tmp.webp` artwork temp files left by a prior sudden crash. */
+const CURRENT_PID_TEMP_MARKER = `.${process.pid}.`;
+
+/**
+ * Removes leftover `*.tmp.webp` artwork temp files left by a prior sudden crash while preserving
+ * temp files written by the current running process and its worker threads.
+ */
 export const cleanupStaleArtworkTempFiles = async (
   artworkDir: string = DEFAULT_ARTWORK_SAVE_LOCATION
 ): Promise<number> => {
   try {
     const entries = await fs.readdir(artworkDir);
-    const tmpFiles = entries.filter((name) => name.endsWith('.tmp.webp'));
+    const tmpFiles = entries.filter(
+      (name) => name.endsWith('.tmp.webp') && !name.includes(CURRENT_PID_TEMP_MARKER)
+    );
     await Promise.allSettled(
       tmpFiles.map((name) => fs.unlink(path.join(artworkDir, name)).catch(() => undefined))
     );

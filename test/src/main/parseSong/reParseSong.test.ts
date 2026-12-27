@@ -154,7 +154,11 @@ describe('reParseSong', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mockTransaction.mockImplementation(async (callback) => callback({}));
+    mockTransaction.mockImplementation(async (callback) =>
+      callback({
+        delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) }))
+      })
+    );
     mockGetSongByPath.mockResolvedValue({
       id: 10,
       title: 'Old Title',

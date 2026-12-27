@@ -6,6 +6,7 @@ const {
   mockUnlink,
   mockAccess,
   mockRename,
+  mockReaddir,
   mockSaveArtworks,
   mockDeleteArtworks,
   mockGetArtworksByPaths,
@@ -30,6 +31,7 @@ const {
     mockUnlink: vi.fn(),
     mockAccess: vi.fn(),
     mockRename: vi.fn(),
+    mockReaddir: vi.fn(),
     mockSaveArtworks: vi.fn(),
     mockDeleteArtworks: vi.fn(),
     mockGetArtworksByPaths: vi.fn(),
@@ -43,6 +45,7 @@ vi.mock('fs/promises', () => ({
   default: {
     stat: mockStat,
     mkdir: mockMkdir,
+    readdir: mockReaddir,
     unlink: mockUnlink,
     access: mockAccess,
     rename: mockRename
@@ -113,10 +116,13 @@ vi.mock('../../../../src/renderer/src/assets/images/webp/song_cover_default.webp
 
 import {
   cleanupPreparedArtworks,
+  cleanupStaleArtworkTempFiles,
   persistPreparedArtworks,
   prepareArtworkFiles,
+  releaseArtworkPaths,
   removeArtwork,
   removeArtworks,
+  retainArtworkPaths,
   storeArtworks
 } from '../../../../src/main/other/artworks';
 
@@ -268,5 +274,34 @@ describe('artworks', () => {
     await removeArtworks([1, 2]);
 
     expect(mockUnlink).not.toHaveBeenCalled();
+  });
+
+  test('cleanupPreparedArtworks skips files held by active pending refs or committed DB rows', async () => {
+    const prepared = await prepareArtworkFiles('songs', Buffer.from([7, 8, 9]));
+    mockUnlink.mockClear();
+
+    retainArtworkPaths([prepared.realArtworkPath]);
+    mockGetArtworksByPaths.mockResolvedValueOnce([{ path: prepared.realOptimizedArtworkPath }]);
+
+    try {
+      await cleanupPreparedArtworks(prepared);
+      expect(mockUnlink).not.toHaveBeenCalled();
+    } finally {
+      releaseArtworkPaths([prepared.realArtworkPath]);
+    }
+  });
+
+  test('cleanupStaleArtworkTempFiles preserves current-PID temp files', async () => {
+    mockReaddir.mockResolvedValueOnce([
+      `abc.${process.pid}.1.tmp.webp`,
+      'def.999999.2.tmp.webp',
+      'keep.webp'
+    ]);
+    mockUnlink.mockClear();
+
+    const removed = await cleanupStaleArtworkTempFiles('/cache/song_covers');
+    expect(removed).toBe(1);
+    expect(mockUnlink).toHaveBeenCalledTimes(1);
+    expect(mockUnlink).toHaveBeenCalledWith(expect.stringContaining('def.999999.2.tmp.webp'));
   });
 });

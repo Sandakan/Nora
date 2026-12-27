@@ -244,13 +244,19 @@ const moveDirectoryWithFallback = async (sourcePath: string, destPath: string): 
   }
 };
 
+export const pruneCorruptedDatabaseArchives = async (
+  dbPath: string,
+  maxArchives = MAX_CORRUPT_ARCHIVES
+): Promise<void> => {
+  await pruneOldCorruptArchives(path.dirname(dbPath), path.basename(dbPath), maxArchives);
+};
+
 export const archiveCorruptedDatabase = async (
   dbPath: string,
   options?: ArchiveCorruptOptions
 ): Promise<string | null> => {
   if (!existsSync(dbPath)) return null;
 
-  const maxArchives = options?.maxArchives ?? MAX_CORRUPT_ARCHIVES;
   const now = options?.now ?? new Date();
   const parentDir = path.dirname(dbPath);
   const baseName = path.basename(dbPath);
@@ -259,6 +265,5 @@ export const archiveCorruptedDatabase = async (
   await moveDirectoryWithFallback(dbPath, archivePath);
   logger.warn('Archived corrupted database directory.', { archivePath });
 
-  await pruneOldCorruptArchives(parentDir, baseName, maxArchives);
   return archivePath;
 };

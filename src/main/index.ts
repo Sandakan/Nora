@@ -62,6 +62,14 @@ if (!hasSingleInstanceLock) {
   console.warn('[Nora] Another app instance is currently active. Exiting immediately.');
   app.exit(0);
 } else {
+  // Buffer second-instance requests arriving while startup recovery / backup is pending so
+  // associated audio file arguments are not lost before main.ts attaches its handler.
+  const pendingSecondInstanceArgvs: string[][] = [];
+  const bufferSecondInstance = (_event: Electron.Event, argv: string[]) => {
+    pendingSecondInstanceArgvs.push(argv);
+  };
+  app.on('second-instance', bufferSecondInstance);
+
   protocol.registerSchemesAsPrivileged([
     {
       scheme: 'nora',
@@ -96,13 +104,16 @@ if (!hasSingleInstanceLock) {
       ]);
 
       if (!dbReady) {
+        app.removeListener('second-instance', bufferSecondInstance);
         app.exit(1);
         return;
       }
 
       const { bootstrapMain } = await import('./main');
-      bootstrapMain();
+      app.removeListener('second-instance', bufferSecondInstance);
+      bootstrapMain(pendingSecondInstanceArgvs);
     } catch (error) {
+      app.removeListener('second-instance', bufferSecondInstance);
       logFatalBootstrapError(error);
       app.exit(1);
     }

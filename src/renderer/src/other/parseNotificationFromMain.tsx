@@ -313,6 +313,18 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     }
   },
   {
+    trigger: ['AUDIO_FEATURE_INDEXING_PAUSED'],
+    id: 'AUDIO_FEATURE_INDEXING_PROGRESS',
+    duration: 4000,
+    iconName: 'pause_circle',
+    iconClassName: 'material-icons-round-outlined',
+    type: 'DEFAULT',
+    update() {
+      this.buttons = undefined;
+      return this;
+    }
+  },
+  {
     trigger: ['APP_UPDATE_NOT_AVAILABLE'],
     duration: 5000,
     iconName: 'check_circle',

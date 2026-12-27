@@ -8,7 +8,8 @@ import {
   archiveCorruptedDatabase,
   createDatabaseBackup,
   type DatabaseBackupInfo,
-  listDatabaseBackups
+  listDatabaseBackups,
+  pruneCorruptedDatabaseArchives
 } from './backup';
 import { DB_PATH, getPGliteInstance, initDatabase } from './db';
 
@@ -132,11 +133,20 @@ const startFreshDatabase = async (): Promise<boolean> => {
  * Initializes PGlite and presents a native recovery dialog if startup initialization fails. Returns
  * `true` when the database is ready, or `false` when the user chose to quit (or fatal error).
  */
+const tryPruneOldCorruptArchives = async (): Promise<void> => {
+  try {
+    await pruneCorruptedDatabaseArchives(DB_PATH);
+  } catch (error) {
+    logger.warn('Failed to prune old corrupted database archives.', { error });
+  }
+};
+
 export const initializeDatabaseWithRecovery = async (): Promise<boolean> => {
   logger.info('Starting up Nora', { APP_INFO: getAppInfo() });
 
   try {
     await initDatabase();
+    await tryPruneOldCorruptArchives();
     await tryCreateStartupBackup();
     return true;
   } catch (error) {
@@ -171,12 +181,19 @@ export const initializeDatabaseWithRecovery = async (): Promise<boolean> => {
 
     if (choice === 'restore') {
       const restored = await restoreFromBackups(backups);
-      if (restored) return true;
+      if (restored) {
+        await tryPruneOldCorruptArchives();
+        return true;
+      }
 
       const fallback = await promptBackupRestoreFailed();
       if (fallback === 'quit') return false;
     }
 
-    return startFreshDatabase();
+    const startedFresh = await startFreshDatabase();
+    if (startedFresh) {
+      await tryPruneOldCorruptArchives();
+    }
+    return startedFresh;
   }
 };

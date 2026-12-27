@@ -1,4 +1,4 @@
-import i18n, { type BackendModule, type ResourceKey } from 'i18next';
+import i18n, { type BackendModule, type i18n as I18nInstance, type ResourceKey } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import en from './assets/locales/en/en.json';
@@ -91,5 +91,33 @@ i18n
     fallbackLng: 'en',
     interpolation: { escapeValue: false } // React is safe from xss attacks
   });
+
+/**
+ * Switches the active i18next language, retrying any previously failed lazy locale load before
+ * reporting success. Returns `true` only when the target language bundle is actually loaded.
+ */
+export async function changeAppLanguage(
+  language: SupportedLanguageCode,
+  instance: I18nInstance = i18n
+): Promise<boolean> {
+  if (language !== 'en' && !instance.hasResourceBundle(language, 'translation')) {
+    await instance.reloadResources(language, 'translation');
+    if (!instance.hasResourceBundle(language, 'translation')) {
+      return false;
+    }
+  }
+
+  let callbackError: unknown;
+  await instance.changeLanguage(language, (err) => {
+    callbackError = err;
+  });
+
+  if (callbackError) {
+    console.warn(`[i18n] Failed to switch language to '${language}'.`, callbackError);
+    return false;
+  }
+
+  return instance.hasResourceBundle(language, 'translation');
+}
 
 export default i18n;

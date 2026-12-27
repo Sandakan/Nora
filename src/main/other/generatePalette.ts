@@ -109,6 +109,7 @@ const generatePalettesForSongs = async () => {
 
   const start = timeStart();
   let completedCount = 0;
+  let lastReportedCount = 0;
   let pendingCommits: { artworkId: number; palette: PaletteData }[] = [];
 
   const flushPendingPalettes = async () => {
@@ -122,6 +123,7 @@ const generatePalettesForSongs = async () => {
       }
     });
 
+    lastReportedCount = completedCount;
     sendMessageToRenderer({
       messageCode: 'SONG_PALETTE_GENERATING_PROCESS_UPDATE',
       data: { total: noOfNoPaletteArtworks, value: completedCount }
@@ -160,6 +162,13 @@ const generatePalettesForSongs = async () => {
     }
   }
   await flushPendingPalettes();
+
+  if (completedCount > lastReportedCount) {
+    sendMessageToRenderer({
+      messageCode: 'SONG_PALETTE_GENERATING_PROCESS_UPDATE',
+      data: { total: noOfNoPaletteArtworks, value: completedCount }
+    });
+  }
 
   timeEnd(start, 'Time to finish generating palettes');
   dataUpdateEvent('songs/palette');

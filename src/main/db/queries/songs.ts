@@ -132,13 +132,17 @@ export const updateSongBasicFields = async (
 const buildUpdateSongMbid = (
   client: DB | DBTransaction,
   songId: number | Placeholder,
-  mbid: string | Placeholder
-) => client.update(songs).set({ mbid }).where(eq(songs.id, songId));
+  mbid: string | Placeholder,
+  updatedAt: Date | Placeholder
+) => client.update(songs).set({ mbid, updatedAt }).where(eq(songs.id, songId));
 
 const updateSongMbidPrepared = createPreparedQuery((client) =>
-  buildUpdateSongMbid(client, sql.placeholder('songId'), sql.placeholder('mbid')).prepare(
-    'songs_update_mbid'
-  )
+  buildUpdateSongMbid(
+    client,
+    sql.placeholder('songId'),
+    sql.placeholder('mbid'),
+    sql.placeholder('updatedAt')
+  ).prepare('songs_update_mbid')
 );
 
 export const updateSongMbid = async (
@@ -146,9 +150,10 @@ export const updateSongMbid = async (
   mbid: string,
   trx: DB | DBTransaction = db
 ) => {
+  const updatedAt = new Date();
   return trx === db
-    ? updateSongMbidPrepared().execute({ songId, mbid })
-    : buildUpdateSongMbid(trx, songId, mbid);
+    ? updateSongMbidPrepared().execute({ songId, mbid, updatedAt })
+    : buildUpdateSongMbid(trx, songId, mbid, updatedAt);
 };
 
 const folderSongsSelect = {
@@ -904,14 +909,16 @@ export const removeSongById = async (songId: number, trx: DB | DBTransaction = d
 const buildUpdateSongModifiedAtByPath = (
   client: DB | DBTransaction,
   path: string | Placeholder,
-  fileModifiedAt: Date | Placeholder
-) => client.update(songs).set({ fileModifiedAt }).where(eq(songs.path, path));
+  fileModifiedAt: Date | Placeholder,
+  updatedAt: Date | Placeholder
+) => client.update(songs).set({ fileModifiedAt, updatedAt }).where(eq(songs.path, path));
 
 const updateSongModifiedAtByPathPrepared = createPreparedQuery((client) =>
   buildUpdateSongModifiedAtByPath(
     client,
     sql.placeholder('path'),
-    sql.placeholder('fileModifiedAt')
+    sql.placeholder('fileModifiedAt'),
+    sql.placeholder('updatedAt')
   ).prepare('songs_update_modified_at_by_path')
 );
 
@@ -920,10 +927,12 @@ export const updateSongModifiedAtByPath = async (
   modifiedAt: Date,
   trx: DB | DBTransaction = db
 ) => {
+  const updatedAt = new Date();
   if (trx === db)
     await updateSongModifiedAtByPathPrepared().execute({
       path: songPath,
-      fileModifiedAt: modifiedAt
+      fileModifiedAt: modifiedAt,
+      updatedAt
     });
-  else await buildUpdateSongModifiedAtByPath(trx, songPath, modifiedAt);
+  else await buildUpdateSongModifiedAtByPath(trx, songPath, modifiedAt, updatedAt);
 };

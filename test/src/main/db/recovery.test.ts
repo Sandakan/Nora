@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   createDatabaseBackup: vi.fn(),
   listDatabaseBackups: vi.fn(),
   archiveCorruptedDatabase: vi.fn(),
+  pruneCorruptedDatabaseArchives: vi.fn(),
   dbPath: ''
 }));
 
@@ -46,7 +47,8 @@ vi.mock('@main/db/db', () => ({
 vi.mock('@main/db/backup', () => ({
   createDatabaseBackup: mocks.createDatabaseBackup,
   listDatabaseBackups: mocks.listDatabaseBackups,
-  archiveCorruptedDatabase: mocks.archiveCorruptedDatabase
+  archiveCorruptedDatabase: mocks.archiveCorruptedDatabase,
+  pruneCorruptedDatabaseArchives: mocks.pruneCorruptedDatabaseArchives
 }));
 
 import { initializeDatabaseWithRecovery } from '@main/db/recovery';
@@ -68,6 +70,7 @@ describe('initializeDatabaseWithRecovery', () => {
     mocks.getPGliteInstance.mockReturnValue({ closed: false });
     mocks.createDatabaseBackup.mockResolvedValue(null);
     mocks.archiveCorruptedDatabase.mockResolvedValue(`${mocks.dbPath}.corrupt-test`);
+    mocks.pruneCorruptedDatabaseArchives.mockResolvedValue(undefined);
   });
 
   afterEach(async () => {
@@ -157,7 +160,22 @@ describe('initializeDatabaseWithRecovery', () => {
 
     expect(ready).toBe(true);
     expect(mocks.archiveCorruptedDatabase).toHaveBeenCalledWith(mocks.dbPath);
+    expect(mocks.pruneCorruptedDatabaseArchives).toHaveBeenCalledWith(mocks.dbPath);
     expect(mocks.initDatabase).toHaveBeenNthCalledWith(2);
+  });
+
+  it('does not prune corrupt archives when fresh recovery fails', async () => {
+    mocks.initDatabase
+      .mockRejectedValueOnce(new Error('corrupt'))
+      .mockRejectedValueOnce(new Error('migration failed'));
+    mocks.listDatabaseBackups.mockResolvedValueOnce([]);
+    mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
+
+    const ready = await initializeDatabaseWithRecovery();
+
+    expect(ready).toBe(false);
+    expect(mocks.archiveCorruptedDatabase).toHaveBeenCalledWith(mocks.dbPath);
+    expect(mocks.pruneCorruptedDatabaseArchives).not.toHaveBeenCalled();
   });
 
   it('returns false without modifying DB when user selects Quit', async () => {

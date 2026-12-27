@@ -29,6 +29,7 @@ interface PoolWorkerEntry {
   worker: Worker;
   activeTask: QueuedTask | null;
   idleTimer: NodeJS.Timeout | null;
+  retiring: boolean;
 }
 
 let configuredWorkerCount = 0;
@@ -122,8 +123,19 @@ const cleanupTaskAbort = (task: QueuedTask): void => {
   }
 };
 
+const retireWorker = (entry: PoolWorkerEntry): void => {
+  clearIdleTimer(entry);
+  activeWorkers.delete(entry);
+  entry.worker.terminate().catch(() => undefined);
+};
+
 const dispatchNext = (entry: PoolWorkerEntry): void => {
   if (entry.activeTask || isShuttingDown) return;
+
+  if (entry.retiring) {
+    retireWorker(entry);
+    return;
+  }
 
   while (taskQueue.length > 0) {
     const next = taskQueue.shift()!;
@@ -185,7 +197,8 @@ const spawnWorker = (): PoolWorkerEntry => {
   const entry: PoolWorkerEntry = {
     worker,
     activeTask: null,
-    idleTimer: null
+    idleTimer: null,
+    retiring: false
   };
 
   worker.on('message', (msg: WorkerResponse) => {
@@ -229,13 +242,31 @@ const ensureCapacity = async (overrideConcurrency?: number): Promise<void> => {
       ? Math.floor(overrideConcurrency)
       : await getEffectivePoolSize();
 
-  const desired = Math.min(targetSize, Math.max(1, taskQueue.length + activeWorkers.size));
-  while (activeWorkers.size < desired && !isShuttingDown) {
+  const liveWorkers = Array.from(activeWorkers).filter((entry) => !entry.retiring);
+  if (liveWorkers.length > targetSize) {
+    // Prefer retiring idle workers first; mark excess busy workers to exit after their active task.
+    const sorted = [...liveWorkers].sort(
+      (a, b) => Number(Boolean(a.activeTask)) - Number(Boolean(b.activeTask))
+    );
+    const excessCount = liveWorkers.length - targetSize;
+    for (let i = 0; i < excessCount; i += 1) {
+      const entry = sorted[i];
+      entry.retiring = true;
+      if (!entry.activeTask) {
+        retireWorker(entry);
+      }
+    }
+  }
+
+  let nonRetiringCount = Array.from(activeWorkers).filter((entry) => !entry.retiring).length;
+  const desired = Math.min(targetSize, Math.max(1, taskQueue.length + nonRetiringCount));
+  while (nonRetiringCount < desired && !isShuttingDown) {
     spawnWorker();
+    nonRetiringCount += 1;
   }
 
   for (const entry of activeWorkers) {
-    if (!entry.activeTask) {
+    if (!entry.activeTask && !entry.retiring) {
       dispatchNext(entry);
     }
   }

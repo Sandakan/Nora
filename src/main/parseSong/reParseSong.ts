@@ -9,8 +9,9 @@ import {
   unlinkAllArtworksFromSong
 } from '@main/db/queries/artworks';
 import { getSongByPath, updateSongByPath } from '@main/db/queries/songs';
-import type { songs } from '@main/db/schema';
+import { songAudioFeatures, type songs } from '@main/db/schema';
 import { convertToSongData } from '@main/utils/convert';
+import { eq } from 'drizzle-orm';
 import { File } from 'node-taglib-sharp';
 
 import { toPathKey } from '../fs/folderPathUtils';
@@ -141,6 +142,9 @@ const runReParseSong = async (
             // No need to delete playlists, play events, seek events, or skip events as they will be the same even after re-parsing.
 
             await updateSongByPath(songPath, updatedSong, trx);
+            // Invalidate cached audio features so deferred background/playback indexing recomputes
+            // them for the updated file or metadata.
+            await trx.delete(songAudioFeatures).where(eq(songAudioFeatures.songId, songData.id));
 
             const oldArtworkIdRows = await getArtworkIdsOfSong(songData.id, trx);
             await unlinkAllArtworksFromSong(songData.id, trx);

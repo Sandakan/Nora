@@ -363,7 +363,7 @@ function requestGracefulQuit(reason: string) {
   app.quit();
 }
 
-export function bootstrapMain(): void {
+export function bootstrapMain(pendingSecondInstanceArgvs: string[][] = []): void {
   if (hasBootstrapRun) return;
   hasBootstrapRun = true;
 
@@ -373,6 +373,8 @@ export function bootstrapMain(): void {
   app
     .whenReady()
     .then(async () => {
+      // Remove stale artwork temp files from prior crashed sessions before enabling IPC imports.
+      await cleanupStaleArtworkTempFiles();
       powerMonitor.on('shutdown', () => requestGracefulQuit('system shutdown'));
 
       const {
@@ -524,6 +526,10 @@ export function bootstrapMain(): void {
           } catch (error) {
             logger.error('Failed to initialize playback service.', { error });
           }
+
+          for (const argv of pendingSecondInstanceArgvs) {
+            await handleSecondInstances(undefined, argv);
+          }
         })();
 
         void flushListenBrainzQueue();
@@ -585,7 +591,6 @@ function scheduleStartupLibraryTasks(signal: AbortSignal): void {
       const settings = await getUserSettings();
       return settings.uiPreferences.parsingWorkerCount ?? 0;
     });
-    void cleanupStaleArtworkTempFiles();
     void reconcileLibraryFolders(signal)
       .then(() => {
         if (signal.aborted) return undefined;

@@ -34,6 +34,7 @@ export interface WorkerArtworkHashed {
   realArtworkPath: string;
   realOptimizedArtworkPath: string;
   wasNewlyWritten: boolean;
+  newlyWrittenPaths?: string[];
 }
 
 export type WorkerArtworkResult = WorkerArtworkDefault | WorkerArtworkHashed;
