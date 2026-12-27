@@ -1,6 +1,3 @@
-import os from 'os';
-import path, { join } from 'path';
-
 import { getSongById } from '@main/db/queries/songs';
 import {
   app,
@@ -22,31 +19,51 @@ import {
   type OpenDialogOptions,
   type SaveDialogOptions
 } from 'electron';
+import sharp from 'sharp';
 
-import { version, appPreferences } from '../../package.json';
+import { appPreferences } from '../../package.json';
 import noraAppIcon from '../../resources/logo_light_mode.png?asset';
-import roundTo from '../common/roundTo';
-import manageLastFmAuth from './auth/manageLastFmAuth';
+import audioEngine, { clearSmtcCoversFolder } from './core/audioEngine';
 import changeAppTheme from './core/changeAppTheme';
-import checkForNewSongs from './core/checkForNewSongs';
 import checkForStartUpSongs from './core/checkForStartUpSongs';
 import manageTaskbarPlaybackButtonControls from './core/manageTaskbarPlaybackButtonControls';
 // import { fileURLToPath, pathToFileURL } from 'url';
-import { closeDatabaseInstance } from './db/db';
+import { createDatabaseBackup } from './db/backup';
+import { closeDatabaseInstance, getPGliteInstance, isDatabaseInitialized } from './db/db';
 import { getUserSettings, saveUserSettings } from './db/queries/settings';
-import addWatchersToFolders from './fs/addWatchersToFolders';
-import addWatchersToParentFolders from './fs/addWatchersToParentFolders';
 import { closeAllAbortControllers, saveAbortController } from './fs/controlAbortControllers';
+import { startWatchingAllRoots, stopAllFolderWatchers } from './fs/folderWatcherManager';
+import { reconcileLibraryFolders } from './fs/reconcileLibraryFolders';
 import { handleFileProtocol } from './handleFileProtocol';
 import { initializeIPC } from './ipc';
-import logger from './logger';
-import { clearTempArtworkFolder } from './other/artworks';
+import logger, { toggleVerboseLogs } from './logger';
+import { cleanupStaleArtworkTempFiles, clearTempArtworkFolder } from './other/artworks';
 import { clearDiscordRpcActivity } from './other/discordRPC';
-import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
+import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
+import { playbackService } from './playback';
+import {
+  startBackgroundFeatureIndexer,
+  stopBackgroundFeatureIndexer
+} from './recommendations/featureIndexer';
 import resetAppData from './resetAppData';
 import { savePendingSongLyrics } from './saveLyricsToSong';
 import checkForUpdates from './update';
 import { savePendingMetadataUpdates } from './updateSong/updateSongId3Tags';
+import logMemoryCheckpoint from './utils/memoryProfiler';
+import { resolvePreloadPath, resolveRendererHtmlPath } from './utils/resolveAppPaths';
+import { setWorkerCountProvider, shutdownWorkerPool } from './workers/songParseWorkerPool';
+
+sharp.cache({ memory: 25, files: 0, items: 50 });
+sharp.concurrency(1);
+logMemoryCheckpoint('main-module-init');
+
+process.on('uncaughtException', (error) => {
+  logger.error('Uncaught exception in main process:', { error }, error);
+});
+
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled promise rejection in main process:', { reason });
+});
 
 // / / / / / / / CONSTANTS / / / / / / / / /
 const DEFAULT_APP_PROTOCOL = 'nora';
@@ -100,12 +117,8 @@ let currentWindowZoomFactor = MAIN_WINDOW_DEFAULT_ZOOM_FACTOR;
 
 // / / / / / / INITIALIZATION / / / / / / /
 
-// Behaviour on second instance for parent process
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
-if (!hasSingleInstanceLock) {
-  logger.warn('Another app instance is currently active. Quitting this instance.');
-  app.quit();
-} else app.on('second-instance', handleSecondInstances);
+// Single-instance lock and dev userData isolation are handled in src/main/index.ts before importing this module.
+app.on('second-instance', handleSecondInstances);
 
 export const IS_DEVELOPMENT = !app.isPackaged || process.env.NODE_ENV === 'development';
 
@@ -121,27 +134,19 @@ saveAbortController('main', abortController);
 // });
 // ? / / / / / / / / / / / / / / / / / / / / / / /
 // debug();
-const BYTES_TO_GB = 1024 * 1024 * 1024;
-const APP_INFO = {
-  environment: IS_DEVELOPMENT ? 'DEV' : 'PRODUCTION',
-  appVersion: `v${version}`,
-  systemInfo: {
-    cpu: os.cpus()[0].model.trim(),
-    os: os.release(),
-    architechture: os.arch(),
-    platform: os.platform(),
-    totalMemory: `${os.totalmem()} (${roundTo(os.totalmem() / BYTES_TO_GB, 2)} GB)`
-  }
-};
-
-logger.debug(`Starting up Nora`, { APP_INFO });
 
 function launchExtensionBackgroundWorkers(session = electronSession.defaultSession) {
   return Promise.all(
     session.extensions.getAllExtensions().map(async (extension) => {
       const manifest = extension.manifest;
       if (manifest.manifest_version === 3 && manifest?.background?.service_worker) {
-        await session.serviceWorkers.startWorkerForScope(extension.url);
+        try {
+          await session.serviceWorkers.startWorkerForScope(extension.url);
+        } catch (err) {
+          logger.debug(`Skipped starting service worker for extension ${extension.name}`, {
+            error: err instanceof Error ? err.message : String(err)
+          });
+        }
       }
     })
   );
@@ -151,14 +156,30 @@ const installExtensions = async () => {
   try {
     const forceDownload = !!process.env.UPGRADE_EXTENSIONS;
 
-    const { default: installExtension, REACT_DEVELOPER_TOOLS } =
-      await import('electron-devtools-installer');
+    const devtoolsInstaller = await import('electron-devtools-installer');
+    const cjsDefault = devtoolsInstaller.default as unknown as {
+      default?: typeof devtoolsInstaller.installExtension;
+      installExtension?: typeof devtoolsInstaller.installExtension;
+      REACT_DEVELOPER_TOOLS?: typeof devtoolsInstaller.REACT_DEVELOPER_TOOLS;
+    };
+    const installExtension =
+      typeof devtoolsInstaller.installExtension === 'function'
+        ? devtoolsInstaller.installExtension
+        : typeof devtoolsInstaller.default === 'function'
+          ? devtoolsInstaller.default
+          : (cjsDefault?.installExtension ?? cjsDefault?.default);
+    const reactDevTools =
+      devtoolsInstaller.REACT_DEVELOPER_TOOLS ?? cjsDefault?.REACT_DEVELOPER_TOOLS;
 
-    const ext = await installExtension(REACT_DEVELOPER_TOOLS, {
+    if (typeof installExtension !== 'function' || !reactDevTools) {
+      throw new Error('electron-devtools-installer did not expose installExtension');
+    }
+
+    const ext = await installExtension(reactDevTools, {
       loadExtensionOptions: { allowFileAccess: true },
       forceDownload
     });
-    logger.debug(`Added Extension: ${ext}`);
+    logger.debug(`Added Extension: ${ext.name}`);
     await launchExtensionBackgroundWorkers();
   } catch (error) {
     logger.error(`Failed to install extensions to devtools`, { error });
@@ -216,8 +237,24 @@ const handleZoomFactorChanged = async () => {
   await persistWindowZoomFactor(zoomFactor);
 };
 
+const clearWindowSessionCache = async () => {
+  try {
+    await mainWindow.webContents.session.clearCache();
+  } catch (err) {
+    logger.debug('Failed to clear session cache on window hide:', { err });
+  }
+};
+
 const restoreWindowZoomOnFocus = () => {
   applyWindowZoomFactor(currentWindowZoomFactor, 'window-focus');
+};
+
+const loadMainWindow = () => {
+  if (IS_DEVELOPMENT && process.env['ELECTRON_RENDERER_URL']) {
+    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+  } else {
+    void mainWindow.loadFile(resolveRendererHtmlPath());
+  }
 };
 
 const createWindow = async () => {
@@ -231,7 +268,7 @@ const createWindow = async () => {
     title: 'Nora',
     webPreferences: {
       zoomFactor: currentWindowZoomFactor,
-      preload: path.resolve(import.meta.dirname, '../preload/index.mjs')
+      preload: resolvePreloadPath()
     },
     visualEffectState: 'followWindow',
     roundedCorners: true,
@@ -242,22 +279,68 @@ const createWindow = async () => {
     show: false
   });
 
-  if (IS_DEVELOPMENT && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
-  } else {
-    mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'));
-  }
+  mainWindow.webContents.on(
+    'did-fail-load',
+    (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      logger.error('Renderer failed to load.', {
+        errorCode,
+        errorDescription,
+        validatedURL,
+        isMainFrame
+      });
+    }
+  );
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    logger.error('Renderer process gone.', {
+      reason: details.reason,
+      exitCode: details.exitCode
+    });
+  });
+
+  mainWindow.webContents.on('console-message', (event) => {
+    if (event.level === 'error') {
+      logger.error('Renderer console error.', {
+        message: event.message,
+        sourceId: event.sourceId,
+        lineNumber: event.lineNumber
+      });
+    }
+  });
+
   mainWindow.once('ready-to-show', () => {
+    logMemoryCheckpoint('ready-to-show');
     if (app.hasSingleInstanceLock()) {
-      logger.info('Started checking for new songs during the application start.');
-      checkForNewSongs();
-      addWatchersToFolders();
-      addWatchersToParentFolders();
+      scheduleStartupLibraryTasks(abortController.signal);
     }
   });
   mainWindow.webContents.setWindowOpenHandler((data: { url: string }) => {
     shell.openExternal(data.url);
     return { action: 'deny' };
+  });
+
+  const hwnd = process.platform === 'win32' ? mainWindow.getNativeWindowHandle() : undefined;
+  audioEngine.initMediaControls(hwnd, (event) => {
+    logger.debug(`OS Media Control Event received: ${event}`);
+
+    if (event === 'toggle') {
+      void playbackService.togglePlayback();
+    } else if (event === 'play') {
+      void playbackService.togglePlayback(true);
+    } else if (event === 'pause') {
+      void playbackService.togglePlayback(false);
+    } else if (event === 'next') {
+      void playbackService.skipForward('USER_SKIP');
+    } else if (event === 'previous') {
+      playbackService.skipBackward();
+    } else if (event === 'stop') {
+      playbackService.stop();
+    } else if (event === 'raise') {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
   });
 
   // mainWindow.on('closed', () => {
@@ -266,145 +349,271 @@ const createWindow = async () => {
   // });
 };
 
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: 'nora',
-    privileges: {
-      standard: true,
-      secure: true,
-      supportFetchAPI: true,
-      stream: true,
-      corsEnabled: true
-    }
-  }
-]);
+let hideWindowOnClose = false;
+let isAppQuitting = false;
+let hasBootstrapRun = false;
 
-if (process.platform === 'win32') {
-  app.setAppUserModelId('com.sandakannipunajith.nora');
+export function updateHideWindowOnClose(value: boolean) {
+  hideWindowOnClose = value;
 }
 
-app
-  .whenReady()
-  .then(async () => {
-    const {
-      windowState,
-      zoomFactor,
-      traySingleClickTogglesWindow = false
-    } = await getUserSettings();
+function requestGracefulQuit(reason: string) {
+  logger.info(`Received ${reason}. Initiating graceful shutdown...`);
+  isAppQuitting = true;
+  app.quit();
+}
 
-    currentWindowZoomFactor = normalizeZoomFactor(zoomFactor);
+export function bootstrapMain(pendingSecondInstanceArgvs: string[][] = []): void {
+  if (hasBootstrapRun) return;
+  hasBootstrapRun = true;
 
-    if (BrowserWindow.getAllWindows().length === 0) await createWindow();
+  process.on('SIGINT', () => requestGracefulQuit('SIGINT'));
+  process.on('SIGTERM', () => requestGracefulQuit('SIGTERM'));
 
-    if (windowState === 'maximized') mainWindow.maximize();
+  app
+    .whenReady()
+    .then(async () => {
+      // Remove stale artwork temp files from prior crashed sessions before enabling IPC imports.
+      await cleanupStaleArtworkTempFiles();
+      powerMonitor.on('shutdown', () => requestGracefulQuit('system shutdown'));
 
-    if (!app.isDefaultProtocolClient(DEFAULT_APP_PROTOCOL)) {
-      logger.info(
-        'No default protocol registered. Starting the default protocol registration process.'
+      const {
+        windowState,
+        zoomFactor,
+        traySingleClickTogglesWindow = false,
+        hideWindowOnClose: userHideWindowOnClose = false
+      } = await getUserSettings();
+
+      hideWindowOnClose = userHideWindowOnClose;
+      currentWindowZoomFactor = normalizeZoomFactor(zoomFactor);
+
+      // protocol.registerFileProtocol('nora', registerFileProtocol);
+      protocol.handle('nora', handleFileProtocol);
+
+      if (BrowserWindow.getAllWindows().length === 0) await createWindow();
+
+      if (windowState === 'maximized') mainWindow.maximize();
+
+      if (!app.isDefaultProtocolClient(DEFAULT_APP_PROTOCOL)) {
+        logger.info(
+          'No default protocol registered. Starting the default protocol registration process.'
+        );
+        const res = app.setAsDefaultProtocolClient(DEFAULT_APP_PROTOCOL);
+
+        if (res) logger.info('Default protocol registered successfully.');
+        else logger.warn('Default protocol registration failed.');
+      }
+
+      tray = new Tray(appIcon);
+      trayContextMenu = Menu.buildFromTemplate([
+        {
+          label: 'Show/Hide Nora',
+          type: 'normal',
+          click: () => (mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show()),
+          role: 'hide'
+        },
+        { type: 'separator' },
+        { label: 'Exit', type: 'normal', click: () => app.quit(), role: 'close' }
+      ]);
+
+      tray.setContextMenu(trayContextMenu);
+      tray.setToolTip('Nora');
+
+      if (traySingleClickTogglesWindow) {
+        tray.addListener('click', () => {
+          if (mainWindow.isVisible()) mainWindow.hide();
+          else mainWindow.show();
+        });
+      } else {
+        tray.addListener('click', () => tray.popUpContextMenu(trayContextMenu));
+        tray.addListener('double-click', () => {
+          if (mainWindow.isVisible()) mainWindow.hide();
+          else mainWindow.show();
+        });
+      }
+
+      mainWindow.webContents.once('did-finish-load', manageWindowFinishLoad);
+
+      app.on('before-quit', (event) => {
+        isAppQuitting = true;
+        handleBeforeQuit(event);
+      });
+
+      mainWindow.on('close', (event) => {
+        if (!isAppQuitting && hideWindowOnClose) {
+          event.preventDefault();
+          mainWindow.hide();
+        }
+      });
+
+      mainWindow.on('hide', () => {
+        playbackService.setRendererVisible(false);
+        void clearWindowSessionCache();
+      });
+
+      mainWindow.on('show', () => {
+        playbackService.setRendererVisible(true);
+        manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
+      });
+
+      mainWindow.on('moved', manageAppMoveEvent);
+
+      mainWindow.on('resized', () => {
+        manageAppMoveEvent();
+        manageAppResizeEvent();
+      });
+
+      mainWindow.on('maximize', () => recordWindowState('maximized'));
+
+      mainWindow.on('minimize', () => {
+        playbackService.setRendererVisible(false);
+        recordWindowState('minimized');
+      });
+
+      mainWindow.on('unmaximize', () => recordWindowState('normal'));
+
+      mainWindow.on('restore', () => {
+        playbackService.setRendererVisible(true);
+        manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
+        recordWindowState('normal');
+      });
+
+      // app.setPath('crashDumps', path.join(app.getPath('userData'), 'crashDumps'));
+
+      app.on('will-finish-launching', () => {
+        crashReporter.start({ uploadToServer: false });
+        logger.debug(`App startup command line arguments`, { args: process.argv });
+      });
+
+      mainWindow.webContents.addListener('zoom-changed', (_, dir) =>
+        logger.debug(`Renderer zoomed ${dir}. ${mainWindow.webContents.getZoomLevel()}`)
       );
-      const res = app.setAsDefaultProtocolClient(DEFAULT_APP_PROTOCOL);
-
-      if (res) logger.info('Default protocol registered successfully.');
-      else logger.warn('Default protocol registration failed.');
-    }
-
-    // protocol.registerFileProtocol('nora', registerFileProtocol);
-    protocol.handle('nora', handleFileProtocol);
-
-    tray = new Tray(appIcon);
-    trayContextMenu = Menu.buildFromTemplate([
-      {
-        label: 'Show/Hide Nora',
-        type: 'normal',
-        click: () => (mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show()),
-        role: 'hide'
-      },
-      { type: 'separator' },
-      { label: 'Exit', type: 'normal', click: () => app.quit(), role: 'close' }
-    ]);
-
-    tray.setContextMenu(trayContextMenu);
-    tray.setToolTip('Nora');
-
-    if (traySingleClickTogglesWindow) {
-      tray.addListener('click', () => {
-        if (mainWindow.isVisible()) mainWindow.hide();
-        else mainWindow.show();
+      mainWindow.on('focus', restoreWindowZoomOnFocus);
+      mainWindow.webContents.on('zoom-changed', () => {
+        void handleZoomFactorChanged();
       });
-    } else {
-      tray.addListener('click', () => tray.popUpContextMenu(trayContextMenu));
-      tray.addListener('double-click', () => {
-        if (mainWindow.isVisible()) mainWindow.hide();
-        else mainWindow.show();
-      });
-    }
 
-    mainWindow.webContents.once('did-finish-load', manageWindowFinishLoad);
+      // ? / / / / / / / / /  IPC RENDERER EVENTS  / / / / / / / / / / / /
+      if (mainWindow) {
+        playbackService.configure({
+          sendToRenderer: (channel, payload) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send(channel, payload);
+            }
+          },
+          onPlaybackStateSideEffects: (isPlaying) => {
+            toggleAudioPlayingState(isPlaying);
+          },
+          sendNotification: (messageCode, data) => {
+            sendMessageToRenderer({ messageCode, data });
+          }
+        });
 
-    app.on('before-quit', handleBeforeQuit);
+        initializeIPC(mainWindow, abortController.signal);
+        loadMainWindow();
 
-    app.on('will-quit', closeDatabaseInstance);
+        void (async () => {
+          try {
+            await clearSmtcCoversFolder();
+          } catch (error) {
+            logger.warn('Failed to clear SMTC covers folder before playback initialization.', {
+              error
+            });
+          }
 
-    mainWindow.on('moved', manageAppMoveEvent);
+          try {
+            await playbackService.initialize();
+          } catch (error) {
+            logger.error('Failed to initialize playback service.', { error });
+          }
 
-    mainWindow.on('resized', () => {
-      manageAppMoveEvent();
-      manageAppResizeEvent();
-    });
+          for (const argv of pendingSecondInstanceArgvs) {
+            await handleSecondInstances(undefined, argv);
+          }
+        })();
 
-    mainWindow.on('maximize', () => recordWindowState('maximized'));
+        void flushListenBrainzQueue();
+        checkForUpdates();
+        //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
+        // globalShortcut.register('F5', () => {
+        //   const isFocused = mainWindow.isFocused();
+        //   logger('USER REQUESTED RENDERER REFRESH USING GLOBAL SHORTCUT.', {
+        //     isFocused,
+        //   });
+        //   if (isFocused) restartRenderer();
+        // });
 
-    mainWindow.on('minimize', () => recordWindowState('minimized'));
+        globalShortcut.register('F12', () => {
+          logger.debug(
+            'User requested for devtools using global shortcut. Request wont be served.'
+          );
+          // mainWindow.webContents.openDevTools({ mode: 'detach', activate: true });
+        });
+      }
+      return undefined;
+    })
+    .catch((error) => logger.error('Error occurred when starting the app.', { error }));
+}
 
-    mainWindow.on('unmaximize', () => recordWindowState('normal'));
-
-    mainWindow.on('restore', () => recordWindowState('normal'));
-
-    // app.setPath('crashDumps', path.join(app.getPath('userData'), 'crashDumps'));
-
-    app.on('will-finish-launching', () => {
-      crashReporter.start({ uploadToServer: false });
-      logger.debug(`App startup command line arguments`, { args: process.argv });
-    });
-
-    mainWindow.webContents.addListener('zoom-changed', (_, dir) =>
-      logger.debug(`Renderer zoomed ${dir}. ${mainWindow.webContents.getZoomLevel()}`)
-    );
-    // oxlint-disable-next-line promise/no-nesting
-    mainWindow.webContents
-      .setVisualZoomLevelLimits(1, 1)
-      .catch((error) => logger.error('Failed to set visual zoom limits.', { error }));
-    mainWindow.on('focus', restoreWindowZoomOnFocus);
-    mainWindow.webContents.on('zoom-changed', () => {
-      void handleZoomFactorChanged();
-    });
-
-    // ? / / / / / / / / /  IPC RENDERER EVENTS  / / / / / / / / / / / /
-    if (mainWindow) {
-      initializeIPC(mainWindow, abortController.signal);
-      flushScrobbleQueue();
-      checkForUpdates();
-      //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
-      // globalShortcut.register('F5', () => {
-      //   const isFocused = mainWindow.isFocused();
-      //   logger('USER REQUESTED RENDERER REFRESH USING GLOBAL SHORTCUT.', {
-      //     isFocused,
-      //   });
-      //   if (isFocused) restartRenderer();
-      // });
-
-      globalShortcut.register('F12', () => {
-        logger.debug('User requested for devtools using global shortcut. Request wont be served.');
-        // mainWindow.webContents.openDevTools({ mode: 'detach', activate: true });
-      });
-    }
-    return undefined;
-  })
-  .catch((error) => logger.error('Error occurred when starting the app.', { error }));
+app.on('activate', () => {
+  if (mainWindow) {
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  }
+});
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  app.quit();
 });
+
+const STARTUP_BACKGROUND_TASKS_DELAY_MS = 2000;
+
+/**
+ * Defers heavy startup library reconciliation, file watching, and audio feature indexing so the
+ * initial window paint and renderer IPC hydration complete without PGlite/CPU contention.
+ */
+function scheduleStartupLibraryTasks(signal: AbortSignal): void {
+  if (signal.aborted) return;
+
+  const timer = setTimeout(() => {
+    signal.removeEventListener('abort', onAbort);
+    if (signal.aborted) return;
+
+    logger.info('Started checking for new songs during the application start.');
+    void getUserSettings()
+      .then((settings) => {
+        toggleVerboseLogs(Boolean(settings.saveVerboseLogs));
+      })
+      .catch((err) => {
+        logger.debug('Failed to apply initial verbose logging setting.', { err });
+      });
+    setWorkerCountProvider(async () => {
+      const settings = await getUserSettings();
+      return settings.uiPreferences.parsingWorkerCount ?? 0;
+    });
+    void reconcileLibraryFolders(signal)
+      .then(() => {
+        if (signal.aborted) return undefined;
+        return startWatchingAllRoots();
+      })
+      .catch((error) => {
+        logger.error('Failed to reconcile or watch library folders on startup.', { error });
+      })
+      .finally(() => {
+        if (signal.aborted) return;
+        startBackgroundFeatureIndexer().catch((error) => {
+          logger.error('Failed to start background feature indexer.', { error });
+        });
+      });
+  }, STARTUP_BACKGROUND_TASKS_DELAY_MS);
+
+  const onAbort = () => {
+    clearTimeout(timer);
+  };
+
+  timer.unref();
+  signal.addEventListener('abort', onAbort, { once: true });
+}
 
 // / / / / / / / / / / / / / / / / / / / / / / / / / / / /
 async function manageWindowFinishLoad() {
@@ -427,6 +636,10 @@ async function manageWindowFinishLoad() {
   }
 
   applyWindowZoomFactor(currentWindowZoomFactor, 'window-finish-load');
+  // oxlint-disable-next-line promise/no-nesting
+  mainWindow.webContents
+    .setVisualZoomLevelLimits(1, 1)
+    .catch((error) => logger.error('Failed to set visual zoom limits.', { error }));
 
   mainWindow.show();
   manageWindowPositionInMonitor();
@@ -434,8 +647,9 @@ async function manageWindowFinishLoad() {
   if (IS_DEVELOPMENT) mainWindow.webContents.openDevTools({ mode: 'detach', activate: true });
 
   logger.debug(`Starting up the renderer.`);
+  logMemoryCheckpoint('window-finish-load');
 
-  manageTaskbarPlaybackButtonControls(mainWindow, true, false);
+  manageTaskbarPlaybackButtonControls(mainWindow, true, isAudioPlaying);
 
   nativeTheme.addListener('updated', () => {
     watchForSystemThemeChanges();
@@ -444,11 +658,17 @@ async function manageWindowFinishLoad() {
 }
 
 let asyncOperationDone = false;
-async function handleBeforeQuit() {
-  if (!asyncOperationDone) {
+let isQuitCleanupRunning = false;
+function handleBeforeQuit(event: Electron.Event) {
+  if (asyncOperationDone) return;
+  event.preventDefault();
+  if (isQuitCleanupRunning) return;
+  isQuitCleanupRunning = true;
+
+  void (async () => {
     try {
       try {
-        await clearDiscordRpcActivity();
+        await clearDiscordRpcActivity(true);
       } catch (error) {
         logger.error('Optional cleanup functions failed when quiting the app.', { error });
       }
@@ -456,21 +676,44 @@ async function handleBeforeQuit() {
       const promise1 = savePendingSongLyrics(currentSongPath, true);
       const promise2 = savePendingMetadataUpdates(currentSongPath, true);
       const promise3 = closeAllAbortControllers();
-      const promise4 = clearTempArtworkFolder();
+      const promise4 = stopAllFolderWatchers();
+      const promise5 = clearTempArtworkFolder();
+      const promise6 = clearSmtcCoversFolder();
+      const promise7 = shutdownWorkerPool();
 
-      await Promise.all([promise1, promise2, promise3, promise4]);
+      await Promise.all([promise1, promise2, promise3, promise4, promise5, promise6, promise7]);
 
-      mainWindow.webContents.send('app/beforeQuitEvent');
+      stopBackgroundFeatureIndexer();
+      await playbackService.flushPersistence();
+
+      try {
+        playbackService.destroy();
+        audioEngine.destroy();
+      } catch (err) {
+        logger.error('Failed to destroy audio-engine during quit', { err });
+      }
+
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('app/beforeQuitEvent');
+      }
+      if (isDatabaseInitialized()) {
+        try {
+          await createDatabaseBackup(getPGliteInstance());
+        } catch (error) {
+          logger.warn('Failed to create database backup during quit.', { error });
+        }
+      }
       await closeDatabaseInstance();
 
       logger.debug(`Quiting Nora`, { uptime: `${Math.floor(process.uptime())} seconds` });
-      asyncOperationDone = true;
     } catch (error) {
-      asyncOperationDone = true;
       console.error(error);
       logger.error('Error occurred when quiting the app.', { error });
+    } finally {
+      asyncOperationDone = true;
+      app.quit();
     }
-  }
+  })();
 }
 
 export function toggleAudioPlayingState(isPlaying: boolean) {
@@ -590,19 +833,6 @@ export const setCurrentSongPath = (songPath: string) => {
 
 export const getCurrentSongPath = () => currentSongPath;
 
-function manageAuthServices(url: string) {
-  logger.debug('URL selected for auth service', { url });
-  const { searchParams } = new URL(url);
-
-  if (searchParams.has('service')) {
-    if (searchParams.get('service') === 'lastfm') {
-      const token = searchParams.get('token');
-      if (token) return manageLastFmAuth(token);
-    }
-  }
-  return undefined;
-}
-
 export async function showOpenDialog(openDialogOptions = DEFAULT_OPEN_DIALOG_OPTIONS) {
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, openDialogOptions);
 
@@ -648,13 +878,15 @@ async function handleSecondInstances(_: unknown, argv: string[]) {
   process.argv = argv;
 
   manageSecondInstanceArgs(argv);
-  mainWindow?.webContents.send('app/playSongFromUnknownSource', await checkForStartUpSongs());
+  const startupSong = await checkForStartUpSongs();
+  if (startupSong) {
+    await playbackService.playUnknownSource(startupSong.path, true).catch((err) => {
+      logger.error('Failed to play startup song from second instance', { error: String(err) });
+    });
+  }
 }
 
-function manageSecondInstanceArgs(args: string[]) {
-  for (const arg of args) {
-    if (arg.includes('nora://auth')) return manageAuthServices(arg);
-  }
+function manageSecondInstanceArgs(_args: string[]) {
   return undefined;
 }
 
@@ -666,6 +898,7 @@ export function restartApp(reason: string, noQuitEvents = false) {
     savePendingSongLyrics(currentSongPath, true);
     savePendingMetadataUpdates(currentSongPath, true);
     closeAllAbortControllers();
+    void stopAllFolderWatchers();
   }
   app.relaunch();
   app.exit(0);
@@ -953,7 +1186,7 @@ export async function toggleAutoLaunch(autoLaunchState: boolean) {
   app.setLoginItemSettings({
     openAtLogin: autoLaunchState,
     name: 'Nora',
-    openAsHidden: openWindowAsHiddenOnSystemStart
+    args: openWindowAsHiddenOnSystemStart ? ['--hidden'] : []
   });
 
   await saveUserSettings({ openWindowAsHiddenOnSystemStart });

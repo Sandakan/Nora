@@ -349,7 +349,9 @@
     "clearSongHistoryConfirm": "Effacer l'historique",
     "clearSongHistoryConfirmNotice": "Voulez-vous vraiment effacer votre historique d'écoute ? Cette action est irréversible.",
     "clearSongHistorySuccess": "Votre historique d'écoute a été effacé.",
-    "empty": "Aucune liste de lecture créée.",
+    "empty": "Aucune liste de lecture utilisateur créée.",
+    "userPlaylistWithCount_one": "{{count}} liste de lecture utilisateur",
+    "userPlaylistWithCount_other": "{{count}} listes de lecture utilisateur",
 
     "favorites": "Favoris",
     "history": "Historique"
@@ -389,23 +391,6 @@
     "second_other": "secondes",
 
     "accounts": "Comptes",
-    "integrateLastFm": "Intégrer Last.fm à Nora.",
-    "lastFmLogo": "Logo LastFM",
-    "lastFmConnected": "LastFM connecté",
-    "lastFmNotConnected": "LastFM non connecté",
-    "loggedInAs": "Connecté en tant que",
-    "lastFmDescription1": "Connectez-vous à Last.fm pour activer le Scrobbling.",
-    "lastFmDescription2": "Le Scrobbling envoie des informations sur la musique que vous écoutez.",
-    "lastFmDescription3": "Chaque fois que vous écoutez une chanson, Last.fm l'enregistre et l'ajoute à votre compte.",
-    "lastFmDescription4": "Cette fonctionnalité nécessite une connexion internet.",
-    "authenticateAgain": "S'authentifier à nouveau",
-    "loginInBrowser": "Connexion via navigateur",
-    "scrobblingDescription": "Activer le Scrobbling Last.fm pour envoyer des données d'écoute.",
-    "enableScrobbling": "Activer le Scrobbling Last.fm",
-    "sendFavoritesToLastFmDescription": "Envoyer les favoris à Last.fm lorsque vous aimez/n'aimez pas.",
-    "sendFavoritesToLastFm": "Envoyer les favoris",
-    "sendNowPlayingToLastFmDescription": "Envoyer automatiquement la chanson en cours à Last.fm.",
-    "sendNowPlayingToLastFm": "Envoyer la chanson en cours",
     "enableDiscordRpcDescription": "Intégrer Discord Rich Presence à Nora",
     "enableDiscordRpc": "Activer Discord Rich Presence",
 
@@ -413,11 +398,6 @@
     "syncedLyricsOnly": "Paroles synchronisées uniquement",
     "saveEitherLyrics": "Paroles synchronisées ou non",
     "lyrics": "Paroles",
-    "enableMusixmatchLyricsDescription": "Activer Musixmatch pour obtenir des paroles synchronisées et non synchronisées.",
-    "musixmatchDisclaimerNotice": "Activer cette fonctionnalité signifie que vous acceptez les <Button>Conditions de Musixmatch</Button>.",
-    "editMusixmatchSettings": "Modifier les paramètres Musixmatch",
-    "enableMusixmatch": "Activer Musixmatch",
-    "musixmatchEnabled": "Musixmatch est activé",
     "saveLyricsAutomaticallyDescription": "Sélectionnez une option pour sauvegarder automatiquement les paroles.",
     "saveLyricsAutomaticallyInfo": "Les paroles téléchargées automatiquement seront sauvegardées après la fin de la chanson en cours.",
     "saveLyricsInLrcFilesDescription": "Sauvegarder les paroles dans des fichiers LRC pour les chansons qui le permettent.",
@@ -541,10 +521,7 @@
     "likeArtist": "Aimer {{name}}",
     "dislikeArtist": "Ne pas aimer {{name}}",
     "appearsInAlbums": "Apparaît dans les albums",
-    "appearsInSongs": "Apparaît dans les chansons",
-    "similarArtistsInLibrary": "Artistes similaires dans la bibliothèque",
-    "otherSimilarArtists": "Autres artistes similaires",
-    "viewInLastFm": "Voir `{{name}}` sur Last.fm"
+    "appearsInSongs": "Apparaît dans les chansons"
   },
 
   "albumInfoPage": {
@@ -672,8 +649,7 @@
     "avoidSyncedOnUnsyncedLyricsTab": "Évitez de saisir des paroles synchronisées dans l'onglet non synchronisé.",
     "pendingLyricsSavesAvailable": "Des paroles sont en attente de sauvegarde.",
     "downloadLyrics": "Télécharger les paroles",
-    "downloadSyncedLyrics": "Télécharger les paroles synchronisées",
-    "musixmatchNotEnabled": "Vous devez activer Musixmatch dans les paramètres."
+    "downloadSyncedLyrics": "Télécharger les paroles synchronisées"
   },
 
   "miniPlayer": {
@@ -940,27 +916,6 @@
     "restartNotice": "Nora redémarrera après l'opération."
   },
 
-  "musixmatchDisclaimerPrompt": {
-    "title": "Avertissement - Musixmatch",
-    "message": "<li> Musixmatch est une fonctionnalité d'évaluation et peut être retirée à tout moment.</li><li>Nora n'est pas affiliée à Musixmatch.</li><li>Les mainteneurs de cette application appellent à une utilisation responsable de cette fonctionnalité.</li>",
-    "implementationNotice": "Implémentation depuis le <Hyperlink/> de Fashni.",
-    "hyperlinkTitle": "Dépôt GitHub MxLRC",
-    "contactAboutComplaints": "Pour toute réclamation, contactez-moi via Discord ou par <Hyperlink>email</Hyperlink>."
-  },
-
-  "musixmatchSettingsPrompt": {
-    "title": "Paramètres Musixmatch",
-    "message": "<li>Musixmatch nécessite un jeton utilisateur.</li><li>L'utilisation prolongée peut parfois causer des échecs d'affichage.</li><li>Suivez le guide du <Hyperlink>Wiki Spicetify</Hyperlink> pour obtenir un nouveau jeton.</li>",
-    "showToken": "Afficher le jeton",
-    "hideToken": "Cacher le jeton",
-    "updateToken": "Mettre à jour",
-    "tokenUpdateSuccess": "Jeton mis à jour.",
-    "tokenUpdateFailed": "Échec de la mise à jour.",
-    "tokenMissingCharacters": "Le jeton doit contenir 54 caractères ({{count}} requis supplémentaires).",
-    "tokenIncorrectCharacters": "Le jeton ne doit contenir que des caractères alphanumériques.",
-    "savedTokenAvailableMessage": "<Title><span/> Un jeton sauvegardé existe.</Title><p> Un jeton Musixmatch valide sauvegardé est déjà disponible dans Nora.</p> <p> Vous n'avez besoin de changer le jeton que si le service ne fonctionne pas correctement.</p>"
-  },
-
   "customizeSelectedMetadataPrompt": {
     "selected": "Sélectionné",
     "select": "Sélectionner",
@@ -1025,13 +980,6 @@
     "modificationNotice": "L'ajout d'artistes invités mettra à jour la chanson dans la bibliothèque et ses métadonnées."
   },
 
-  "biography": {
-    "readMore": "Lire la suite...",
-    "readMoreInLastFm": "Lire la suite sur LastFM",
-    "aboutName": "À propos de <span/>",
-    "goToTagInLastFm": "Voir le tag {{name}} sur LastFM"
-  },
-
   "notifications": {
     "clearAll": "Tout effacer",
     "playingNext": "`{{title}}` sera jouée ensuite.",
@@ -1060,7 +1008,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "Métadonnées de `{{title}}` sauvegardées.",
     "METADATA_UPDATE_FAILED": "Échec de la mise à jour. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "Impossible de sauvegarder les paroles car le format ({{ext}}) n'est pas supporté.",
-    "LASTFM_LOGIN_SUCCESS": "Connexion à LastFM réussie.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{value}} chansons analysées sur {{total}}.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Génération des palettes pour {{value}} chansons sur {{total}}.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "Génération des palettes pour {{value}} genres sur {{total}}.",

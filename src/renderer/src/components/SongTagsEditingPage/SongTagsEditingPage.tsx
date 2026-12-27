@@ -1,5 +1,6 @@
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { getRouteApi } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
 /* eslint-disable promise/catch-or-return */
 import { lazy, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -53,9 +54,15 @@ interface SongTagsEditingPageProps {
   routeParams?: { songId: number };
 }
 
+const songTagsEditRouteApi = getRouteApi('/main-player/songs/$songId/edit');
+
 function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
-  const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
+  const { songId: routeSongId } = songTagsEditRouteApi.useParams({
+    select: (params) => ({ songId: Number(params.songId) })
+  });
+  const effectiveRouteParams = routeParams ?? { songId: routeSongId };
+  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
 
   const { addNewNotifications, changePromptMenuData, updateCurrentSongData } =
     useContext(AppUpdateContext);
@@ -87,9 +94,13 @@ function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
 
   // Support both new route params and old Redux state for backwards compatibility
   const { songId, songPath, isKnownSource } = useMemo(() => {
-    if (routeParams?.songId) {
+    if (effectiveRouteParams?.songId) {
       // New routing: use fetched path if available
-      return { songId: routeParams.songId, songPath: fetchedSongPath, isKnownSource: true };
+      return {
+        songId: effectiveRouteParams.songId,
+        songPath: fetchedSongPath,
+        isKnownSource: true
+      };
     }
     // Old routing (deprecated): from Redux state
     return {
@@ -97,7 +108,7 @@ function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
       songPath: currentlyActivePage.data?.songPath as string,
       isKnownSource: (currentlyActivePage.data?.isKnownSource as boolean) ?? true
     };
-  }, [routeParams?.songId, fetchedSongPath, currentlyActivePage.data]);
+  }, [effectiveRouteParams?.songId, fetchedSongPath, currentlyActivePage.data]);
 
   const pathExt = useMemo(() => window.api.utils.getExtension(songPath), [songPath]);
 
@@ -450,7 +461,7 @@ function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
                   label={t('songTagsEditingPage.searchMetadataOnInternet')}
                   iconName="download"
                   iconClassName="mr-2"
-                  className="download-data-from-lastfm-btn mt-4 w-fit"
+                  className="download-data-from-net-btn mt-4 w-fit"
                   clickHandler={fetchSongDataFromNet}
                   tooltipLabel={isOnline ? undefined : t('common.noInternet')}
                   isDisabled={!isOnline}

@@ -40,6 +40,11 @@ import {
   addDefaultAppProtocolToFilePath,
   getPlaylistArtworkPath,
   getSongArtworkPath,
+  isDefaultArtworkPath,
+  parseAlbumArtworks,
+  parseArtistArtworks,
+  parseGenreArtworks,
+  parsePlaylistArtworks,
   parseSongArtworks,
   removeDefaultAppProtocolFromFilePath,
   resetArtworkCache,
@@ -81,7 +86,7 @@ describe('resolveFilePaths', () => {
   test('getSongArtworkPath returns default artwork when unavailable', () => {
     const paths = getSongArtworkPath(42, false, true);
 
-    expect(paths.isDefaultArtwork).toBe(false);
+    expect(paths.isDefaultArtwork).toBe(true);
     expect(paths.artworkPath).toContain('song-cover.webp');
     expect(paths.optimizedArtworkPath).toContain('song-cover.webp');
   });
@@ -108,6 +113,40 @@ describe('resolveFilePaths', () => {
     expect(paths.isDefaultArtwork).toBe(true);
     expect(paths.artworkPath).toContain('song-cover.webp');
     expect(paths.optimizedArtworkPath).toContain('song-cover.webp');
+  });
+
+  test('parseSongArtworks marks stored default artwork rows as isDefaultArtwork=true', () => {
+    const paths = parseSongArtworks(
+      [
+        { width: 1000, height: 1000, path: 'song-cover.webp' },
+        { width: 50, height: 50, path: 'song-cover.webp' }
+      ] as never,
+      true,
+      false
+    );
+
+    expect(paths.isDefaultArtwork).toBe(true);
+    expect(isDefaultArtworkPath('nora://localfiles/song-cover.webp?ts=123')).toBe(true);
+    expect(isDefaultArtworkPath('nora://localfiles/C:/covers/custom.webp?ts=123')).toBe(false);
+  });
+
+  test('parseAlbumArtworks, parseArtistArtworks, parseGenreArtworks, and parsePlaylistArtworks detect default assets', () => {
+    expect(
+      parseAlbumArtworks([{ width: 1000, height: 1000, path: 'album-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
+    expect(
+      parseArtistArtworks([{ width: 1000, height: 1000, path: 'artist-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
+    expect(
+      parseGenreArtworks([{ width: 1000, height: 1000, path: 'song-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
+    expect(
+      parsePlaylistArtworks([{ width: 1000, height: 1000, path: 'playlist-cover.webp' }] as never)
+        .isDefaultArtwork
+    ).toBe(true);
   });
 
   test('getPlaylistArtworkPath returns history and favorites defaults', () => {
@@ -151,6 +190,47 @@ describe('resolveFilePaths', () => {
     );
 
     expect(output).toBe('/Users/ada/Music/song.flac');
+  });
+
+  test('removeDefaultAppProtocolFromFilePath handles complex and multi-param query strings', () => {
+    const input = 'nora://localfiles/C:/Music/Song.flac?ts=1234&key=val&special=hello%20world';
+    const output = removeDefaultAppProtocolFromFilePath(input, 'win32');
+
+    expect(output).toBe('C:/Music/Song.flac');
+  });
+
+  test('removeDefaultAppProtocolFromFilePath is immune to ReDoS on repeated question mark inputs', () => {
+    const maliciousQuery = `nora://localfiles/C:/Music/Song.flac?${'?'.repeat(10000)}`;
+    const startTime = performance.now();
+    const output = removeDefaultAppProtocolFromFilePath(maliciousQuery, 'win32');
+    const elapsed = performance.now() - startTime;
+
+    expect(output).toBe('C:/Music/Song.flac');
+    expect(elapsed).toBeLessThan(50); // Should execute in sub-millisecond time
+  });
+
+  test('removeDefaultAppProtocolFromFilePath handles strings starting with question marks safely', () => {
+    const maliciousString = `?${'?'.repeat(10000)}`;
+    const startTime = performance.now();
+    const output = removeDefaultAppProtocolFromFilePath(maliciousString, 'win32');
+    const elapsed = performance.now() - startTime;
+
+    expect(output).toBe('');
+    expect(elapsed).toBeLessThan(50);
+  });
+
+  test('removeDefaultAppProtocolFromFilePath handles windows backslash protocols', () => {
+    const input = 'nora:\\localfiles\\C:\\Music\\Song.flac?ts=1234';
+    const output = removeDefaultAppProtocolFromFilePath(input, 'win32');
+
+    expect(output).toBe('C:\\Music\\Song.flac');
+  });
+
+  test('removeDefaultAppProtocolFromFilePath handles plain paths without query strings', () => {
+    const input = 'nora://localfiles/C:/Music/Song.flac';
+    const output = removeDefaultAppProtocolFromFilePath(input, 'win32');
+
+    expect(output).toBe('C:/Music/Song.flac');
   });
 
   test('addDefaultAppProtocolToFilePath prefixes nora localfiles path', () => {

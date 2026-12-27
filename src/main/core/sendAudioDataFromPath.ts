@@ -67,7 +67,7 @@ const sendAudioDataFromPath = async (songPath: string): Promise<AudioPlayerData>
           artworkPath: tempArtworkPath,
           path: toNoraLocalFileUrl(songPath),
           songId: Math.floor(Math.random() * 1000000),
-          isAFavorite: false,
+          reaction: 'neutral',
           isKnownSource: false,
           isBlacklisted: false
         };

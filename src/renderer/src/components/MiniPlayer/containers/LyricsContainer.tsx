@@ -1,8 +1,10 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import useActiveLyricLine from '../../../hooks/useActiveLyricLine';
 import useSkipLyricsLines from '../../../hooks/useSkipLyricsLines';
 import i18n from '../../../i18n';
 import LyricLine from '../../LyricsPage/LyricLine';
@@ -11,9 +13,9 @@ import LyricsMetadata from '../../LyricsPage/LyricsMetadata';
 type Props = { isLyricsVisible: boolean };
 
 const LyricsContainer = (props: Props) => {
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
 
   const { t } = useTranslation();
 
@@ -21,6 +23,7 @@ const LyricsContainer = (props: Props) => {
 
   const [lyrics, setLyrics] = useState<SongLyrics | null | undefined>(null);
   useSkipLyricsLines(lyrics);
+  const activeLineIndex = useActiveLyricLine(lyrics?.lyrics?.parsedLyrics, lyrics?.lyrics?.offset);
 
   useEffect(() => {
     if (isLyricsVisible) {
@@ -79,6 +82,7 @@ const LyricsContainer = (props: Props) => {
               playerType="mini"
               key={index}
               index={index}
+              isActive={activeLineIndex === index}
               lyric={text}
               syncedLyrics={{ start, end }}
               translatedLyricLines={lyric.translatedTexts}
@@ -91,7 +95,8 @@ const LyricsContainer = (props: Props) => {
           <LyricLine
             playerType="mini"
             key="..."
-            index={0}
+            index={-1}
+            isActive={activeLineIndex === -1}
             lyric="•••"
             syncedLyrics={{
               start: 0,
@@ -120,7 +125,7 @@ const LyricsContainer = (props: Props) => {
       }
     }
     return [];
-  }, [lyrics]);
+  }, [activeLineIndex, lyrics]);
 
   const lyricsSource = useMemo(() => {
     if (lyrics && lyrics?.lyrics) {

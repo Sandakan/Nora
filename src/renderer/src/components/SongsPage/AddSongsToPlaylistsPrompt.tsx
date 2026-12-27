@@ -90,7 +90,7 @@ const AddSongsToPlaylistsPrompt = (props: AddSongsToPlaylistProp) => {
       if (playlist.playlistId === SpecialPlaylists.Favorites)
         // Special ID for Favorites playlist
         return window.api.playerControls
-          .toggleLikeSongs(songIds, true)
+          .setSongReaction(songIds, 'liked')
           .catch((err) => console.error(err));
       return window.api.playlistsData
         .addSongsToPlaylist(playlist.playlistId, songIds)
@@ -146,7 +146,7 @@ const AddSongsToPlaylistsPrompt = (props: AddSongsToPlaylistProp) => {
     [playlists, selectedPlaylistIds]
   );
 
-  const noOfSelectedPlaylists = useMemo(() => selectedPlaylistIds.length, [playlists]);
+  const noOfSelectedPlaylists = selectedPlaylistIds.length;
 
   return (
     <>

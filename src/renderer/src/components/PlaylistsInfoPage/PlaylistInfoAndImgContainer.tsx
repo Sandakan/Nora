@@ -1,5 +1,4 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -14,7 +13,7 @@ type Props = {
 };
 
 const PlaylistInfoAndImgContainer = (props: Props) => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences } = useUiPreferences();
   const { t } = useTranslation();
 
   const { playlist, songs } = props;

@@ -1,9 +1,9 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import BugImg from '../assets/images/svg/Bug Fixed_Monochromatic.svg';
 import log from '../utils/log';
 import Button from './Button';
+import EmptyState from './EmptyState';
 
 const { isInDevelopment } = window.api.properties;
 
@@ -21,10 +21,12 @@ const ErrorBoundaryFallbackUi = (props: ErrorBoundaryStates) => {
   const { error, errorInfo } = props;
 
   return (
-    <div className="text-font-color-black dark:text-font-color-white flex h-full w-full flex-col items-center justify-center overflow-x-hidden">
-      <img src={BugImg} alt="App bug found." className="w-48" />
-      <br />
-      <h2>{t('common.somethingWentWrong')}</h2>
+    <EmptyState
+      iconName="bug_report"
+      title={t('common.somethingWentWrong')}
+      className="overflow-x-hidden"
+      titleClassName="text-2xl font-medium"
+    >
       {isInDevelopment && (
         <details
           style={{ whiteSpace: 'pre-wrap' }}
@@ -46,7 +48,7 @@ const ErrorBoundaryFallbackUi = (props: ErrorBoundaryStates) => {
           clickHandler={() => window.api.appControls.restartRenderer('error')}
         />
       </div>
-    </div>
+    </EmptyState>
   );
 };
 

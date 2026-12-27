@@ -46,7 +46,7 @@ export const convertToSongData = (song: GetAllSongsReturnType[number]): SongData
     path: song.path,
     songId: song.id,
     addedDate,
-    isAFavorite: song.isFavorite,
+    reaction: song.reaction,
     year: song.year ?? undefined,
     paletteData: parsePaletteFromArtworks(artworks),
     isBlacklisted,
@@ -54,10 +54,20 @@ export const convertToSongData = (song: GetAllSongsReturnType[number]): SongData
     isArtworkAvailable: artworks.length > 0,
     bitrate: song.bitRate ?? undefined,
     sampleRate: song.sampleRate ?? undefined,
-    createdDate: song.createdAt ? new Date(song.createdAt).getTime() : 0,
-    modifiedDate: song.updatedAt ? new Date(song.updatedAt).getTime() : undefined,
+    createdDate: song.fileCreatedAt ? new Date(song.fileCreatedAt).getTime() : 0,
+    modifiedDate: song.fileModifiedAt ? new Date(song.fileModifiedAt).getTime() : undefined,
     discNo: song.diskNumber ?? undefined,
-    noOfChannels: song.noOfChannels ?? undefined
+    noOfChannels: song.noOfChannels ?? undefined,
+    mbid: song.mbid ?? undefined,
+    bpm: song.bpm ?? undefined,
+    initialKey: song.initialKey ?? undefined,
+    replayGainTrackGain: song.replayGainTrackGain ?? undefined,
+    replayGainTrackPeak: song.replayGainTrackPeak ?? undefined,
+    grouping: song.grouping ?? undefined,
+    publisher: song.publisher ?? undefined,
+    isCompilation: song.isCompilation ?? false,
+    bitsPerSample: song.bitsPerSample ?? undefined,
+    isrc: song.isrc ?? undefined
   } satisfies SongData;
 };
 
@@ -67,6 +77,7 @@ export const convertToArtist = (artist: GetAllArtistsReturnType[number]) => {
   return {
     artistId: artist.id,
     name: artist.name,
+    mbid: artist.mbid ?? undefined,
     artworkPaths: parseArtistArtworks(artworks),
     songs: artist.songs.map((s) => ({
       title: s.song.title,
@@ -85,6 +96,7 @@ export const convertToAlbum = (album: GetAllAlbumsReturnType[number]) => {
   return {
     albumId: album.id,
     title: album.title,
+    mbid: album.mbid ?? undefined,
     artworkPaths: parseAlbumArtworks(artworks),
     artists,
     songs: album.songs.map((s) => ({

@@ -5,7 +5,11 @@ import { generateLocalArtworkBuffer } from '@main/updateSong/updateSongId3Tags';
 import { resetArtworkCache } from '../fs/resolveFilePaths';
 import logger from '../logger';
 import { dataUpdateEvent } from '../main';
-import { storeArtworks } from '../other/artworks';
+import {
+  cleanupPreparedArtworks,
+  persistPreparedArtworks,
+  prepareArtworkFiles
+} from '../other/artworks';
 
 // const removePreviousArtwork = async (playlistId: string) => {
 //   const artworkPaths = getPlaylistArtworkPath(playlistId, true);
@@ -16,15 +20,21 @@ import { storeArtworks } from '../other/artworks';
 const addArtworkToAPlaylist = async (playlistId: number, artworkPath: string) => {
   try {
     const buffer = await generateLocalArtworkBuffer(artworkPath || '');
+    const preparedArtworks = await prepareArtworkFiles('playlist', buffer);
 
-    await db.transaction(async (trx) => {
-      // TODO: Remove previous artwork if exists
-      const artworks = await storeArtworks('playlist', buffer, trx);
+    try {
+      await db.transaction(async (trx) => {
+        // TODO: Remove previous artwork if exists
+        const artworks = await persistPreparedArtworks(preparedArtworks, trx);
 
-      if (artworks && artworks.length > 0) {
-        await linkArtworkToPlaylist(playlistId, artworks[0].id, trx);
-      }
-    });
+        if (artworks && artworks.length > 0) {
+          await linkArtworkToPlaylist(playlistId, artworks[0].id, trx);
+        }
+      });
+    } catch (error) {
+      await cleanupPreparedArtworks(preparedArtworks);
+      throw error;
+    }
     resetArtworkCache('playlistArtworks');
     dataUpdateEvent('playlists');
 

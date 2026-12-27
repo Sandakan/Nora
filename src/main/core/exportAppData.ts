@@ -32,7 +32,7 @@ in these config files.
 ***** ***** ***** *****
 `;
 
-const exportAppData = async (localStorageData: string) => {
+const exportAppData = async () => {
   const destinations = await showOpenDialog(DEFAULT_EXPORT_DIALOG_OPTIONS);
   const dbDump = await exportDatabase();
   const userPreferences = await exportUserPreferences();
@@ -47,11 +47,6 @@ const exportAppData = async (localStorageData: string) => {
     {
       filename: 'user_preferences.json',
       dataString: JSON.stringify(userPreferences, null, 2)
-    },
-    // LOCAL STORAGE DATA
-    {
-      filename: 'local_storage.json',
-      dataString: localStorageData
     },
     // WARNING MESSAGE
     {

@@ -21,7 +21,7 @@ export const albumQuery = createQueryKeys('albums', {
     queryFn: () => window.api.albumsData.getAlbumData([data.albumId], 'aToZ', 0, 1)
   }),
   fetchOnlineInfo: (data: { albumId: number }) => ({
-    queryKey: [data.albumId],
-    queryFn: () => window.api.albumsData.getAlbumInfoFromLastFM(data.albumId)
+    queryKey: ['onlineInfo', data.albumId],
+    queryFn: () => window.api.listenBrainz.getOnlineAlbumInfo(data.albumId)
   })
 });

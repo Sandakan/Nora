@@ -1,19 +1,29 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { Link, RouterProvider, createHashHistory, createRouter } from '@tanstack/react-router';
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import './i18n';
+import i18n from './i18n';
+import { settingsQuery } from './queries/settings';
+import { userPreferencesQuery } from './queries/userPreferences';
 // Import the generated route tree
 import { routeTree } from './routeTree.gen';
+
+const ReactQueryDevtools = import.meta.env.DEV
+  ? lazy(() =>
+      import('@tanstack/react-query-devtools').then((mod) => ({
+        default: mod.ReactQueryDevtools
+      }))
+    )
+  : null;
 
 // Create a new router instance
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false, // default: true
-      staleTime: 1000 * 60 * 1 // 1 minutes
+      staleTime: 1000 * 60 * 1, // 1 minute
+      gcTime: 1000 * 60 * 2 // 2 minutes (down from 5 minutes default) to trim unused route caches
     }
   }
 });
@@ -29,7 +39,7 @@ export const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadDelay: 100,
   defaultPreloadStaleTime: 0,
-  defaultViewTransition: true,
+  defaultViewTransition: false,
   defaultPendingMs: 1000, // Show pending component if loader exceeds 1 second
   defaultPendingMinMs: 500, // Ensure pending component is shown for at least 500ms
   // hydrate: (dehydrated) => {
@@ -81,11 +91,49 @@ router.subscribe('onRendered', () => {
   return window.api.windowControls.changePlayerType('normal');
 });
 
-root.render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <ReactQueryDevtools />
-    </QueryClientProvider>
-  </StrictMode>
-);
+async function bootstrap() {
+  try {
+    const [settingsResult] = await Promise.allSettled([
+      queryClient.query({
+        ...settingsQuery.all,
+        staleTime: Infinity
+      }),
+      queryClient.query({
+        ...userPreferencesQuery.keyboardShortcuts,
+        staleTime: Infinity
+      })
+    ]);
+
+    if (settingsResult.status === 'fulfilled' && settingsResult.value?.language) {
+      const requestedLanguage = settingsResult.value.language;
+      try {
+        await i18n.changeLanguage(requestedLanguage);
+      } catch (langError) {
+        console.warn(
+          `[i18n] Failed to switch to language '${requestedLanguage}'. Falling back to 'en'.`,
+          langError
+        );
+        await i18n.changeLanguage('en');
+      }
+    }
+  } catch (error) {
+    console.error('Failed during renderer bootstrap preloading:', error);
+  } finally {
+    root.render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+          {ReactQueryDevtools && (
+            <Suspense fallback={null}>
+              <ReactQueryDevtools />
+            </Suspense>
+          )}
+        </QueryClientProvider>
+      </StrictMode>
+    );
+  }
+}
+
+bootstrap().catch((error) => {
+  console.error('Fatal error during renderer bootstrap:', error);
+});

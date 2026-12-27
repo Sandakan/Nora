@@ -1,6 +1,7 @@
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,7 +10,6 @@ import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import Button from '../Button';
 import Img from '../Img';
 import MultipleSelectionCheckbox from '../MultipleSelectionCheckbox';
-import NavLink from '../NavLink';
 import SongArtist from '../SongsPage/SongArtist';
 
 interface AlbumProp extends Album {
@@ -19,12 +19,12 @@ interface AlbumProp extends Album {
 }
 
 export const Album = (props: AlbumProp) => {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const queue = useSelector(store, (state) => state.queue);
 
   const {
     createQueue,
@@ -50,7 +50,7 @@ export const Album = (props: AlbumProp) => {
         .then((songs) => {
           if (Array.isArray(songs))
             return createQueue(
-              songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+              songs.filter(isSongPlayableInQueue).map((song) => song.songId),
               'album',
               isShuffle,
               props.albumId,
@@ -87,7 +87,7 @@ export const Album = (props: AlbumProp) => {
         .then((songs) => {
           if (Array.isArray(songs))
             return createQueue(
-              songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+              songs.filter(isSongPlayableInQueue).map((song) => song.songId),
               'songs',
               isShuffle,
               undefined,
@@ -120,9 +120,7 @@ export const Album = (props: AlbumProp) => {
       })
       .then((songs) => {
         if (Array.isArray(songs)) {
-          queue.songIds.push(
-            ...songs.filter((song) => !song.isBlacklisted).map((song) => song.songId)
-          );
+          queue.songIds.push(...songs.filter(isSongPlayableInQueue).map((song) => song.songId));
           updateQueueData(undefined, queue.songIds);
           addNewNotifications([
             {
@@ -317,12 +315,12 @@ export const Album = (props: AlbumProp) => {
   );
 
   return (
-    <NavLink
-      to="/main-player/albums/$albumId"
-      params={{ albumId: String(props.albumId) }}
-      preload={isMultipleSelectionEnabled ? false : undefined}
+    <div
+      tabIndex={0}
+      role="button"
+
       // style={{ animationDelay: `${50 * (props.index + 1)}ms` }}
-      className={`album group mr-6 mb-2 flex h-68 w-48 flex-col justify-between overflow-hidden rounded-md p-4 ${
+      className={`album group mr-6 mb-2 flex h-68 w-48 cursor-pointer flex-col justify-between overflow-hidden rounded-md p-4 outline-offset-1 focus-visible:outline! ${
         props.className ?? ''
       } ${
         isAMultipleSelection
@@ -341,6 +339,9 @@ export const Album = (props: AlbumProp) => {
         else if (isMultipleSelectionEnabled && multipleSelectionsData.selectionType === 'album')
           updateMultipleSelections(props.albumId, 'album', isAMultipleSelection ? 'remove' : 'add');
         else showAlbumInfoPage();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') showAlbumInfoPage();
       }}
     >
       <div className="album-cover-and-play-btn-container relative h-[70%] cursor-pointer overflow-hidden">
@@ -396,6 +397,6 @@ export const Album = (props: AlbumProp) => {
           {t('common.songWithCount', { count: props.songs.length })}
         </div>
       </div>
-    </NavLink>
+    </div>
   );
 };

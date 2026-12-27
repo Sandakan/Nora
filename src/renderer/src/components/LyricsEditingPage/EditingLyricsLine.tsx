@@ -1,5 +1,4 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useLyricsEditorSettings } from '@renderer/hooks/useSettings';
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -40,7 +39,7 @@ const reducerFunction = (
 };
 
 const EditingLyricsLine = (props: Props) => {
-  const lyricsEditorSettings = useStore(store, (state) => state.localStorage.lyricsEditorSettings);
+  const { lyricsEditorSettings } = useLyricsEditorSettings();
 
   const { updateSongPosition } = useContext(AppUpdateContext);
   const { t } = useTranslation();

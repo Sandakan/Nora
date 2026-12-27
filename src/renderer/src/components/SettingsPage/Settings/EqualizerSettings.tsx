@@ -1,4 +1,4 @@
-import { LOCAL_STORAGE_DEFAULT_TEMPLATE } from '@renderer/other/appReducer';
+import { DEFAULT_EQUALIZER_PRESET } from '@common/userSettingsDefaults';
 import {
   type ReactNode,
   useContext,
@@ -79,11 +79,11 @@ const EqualizerSettings = () => {
   const { equalizerPreset } = useUserPreferences();
   const { t } = useTranslation();
 
-  const [content, dispatch] = useReducer(reducer, LOCAL_STORAGE_DEFAULT_TEMPLATE.equalizerPreset);
+  const [content, dispatch] = useReducer(reducer, DEFAULT_EQUALIZER_PRESET);
 
   const [selectedPreset, setSelectedPreset] = useState<string>('flat');
   const hasHydratedFromDatabaseRef = useRef(false);
-  const shouldSkipNextSaveRef = useRef(true);
+  const isHydratingRef = useRef(false);
 
   const isTheDefaultPreset = useMemo(() => selectedPreset === 'flat', [selectedPreset]);
 
@@ -94,22 +94,25 @@ const EqualizerSettings = () => {
       return;
     }
 
-    const hydratedEqualizer = { ...LOCAL_STORAGE_DEFAULT_TEMPLATE.equalizerPreset };
+    const hydratedEqualizer = { ...DEFAULT_EQUALIZER_PRESET };
 
     equalizerBandKeys.forEach((key, index) => {
       hydratedEqualizer[key] = bands[index] ?? 0;
     });
 
     hasHydratedFromDatabaseRef.current = true;
-    shouldSkipNextSaveRef.current = true;
+    isHydratingRef.current = true;
+    if (equalizerPreset?.presetName) {
+      setSelectedPreset(equalizerPreset.presetName);
+    }
     dispatch({ type: undefined, data: hydratedEqualizer });
   }, [equalizerPreset]);
 
   useEffect(() => {
     setSelectedPreset(getPresetName(content));
 
-    if (shouldSkipNextSaveRef.current) {
-      shouldSkipNextSaveRef.current = false;
+    if (isHydratingRef.current) {
+      isHydratingRef.current = false;
       return;
     }
 
@@ -118,7 +121,7 @@ const EqualizerSettings = () => {
       return;
     }
 
-    updateEqualizerOptions(content);
+    updateEqualizerOptions(content, getPresetName(content));
   }, [content, updateEqualizerOptions]);
 
   const equalizerBands = useMemo(() => {

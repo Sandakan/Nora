@@ -1,10 +1,9 @@
-import { dispatch, store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { store } from '@renderer/store/store';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n from '../../../i18n';
-import storage from '../../../utils/localStorage';
 import Button from '../../Button';
 import Checkbox from '../../Checkbox';
 import Dropdown, { type DropdownOption } from '../../Dropdown';
@@ -22,21 +21,77 @@ const seekbarScrollIntervals: DropdownOption<string>[] = [
 ];
 
 const AudioPlaybackSettings = () => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences, setPreference } = useUiPreferences();
 
   const { t } = useTranslation();
 
-  const [seekbarScrollInterval, setSeekbarScrollInterval] = useState('5');
-
+  const [seekbarScrollInterval, setSeekbarScrollInterval] = useState(() =>
+    preferences.seekbarScrollInterval.toString()
+  );
   const [playbackRateInterval, setPlaybackRateInterval] = useState(1);
+  const [selectedDevice, setSelectedDevice] = useState('');
+  const [availableDevices, setAvailableDevices] = useState<string[]>([]);
+  const [defaultDeviceName, setDefaultDeviceName] = useState('');
 
   useEffect(() => {
-    const interval = storage.preferences.getPreferences('seekbarScrollInterval');
-    const playbackRate = storage.playback.getPlaybackOptions('playbackRate');
+    const playbackRate = store.state.player.playbackRate || 1;
+    const savedDevice = store.state.selectedAudioDevice || '';
 
     setPlaybackRateInterval(playbackRate);
-    setSeekbarScrollInterval(interval.toString());
+    setSelectedDevice(savedDevice);
+
+    if (window.api?.playback?.listDevices) {
+      window.api.playback
+        .listDevices()
+        .then((devices) => {
+          setAvailableDevices(devices);
+        })
+        .catch((err) => {
+          console.error('[AudioPlaybackSettings] Failed to list audio devices:', err);
+        });
+    }
+    if (window.api?.playback?.getDefaultDevice) {
+      window.api.playback
+        .getDefaultDevice()
+        .then((dev) => {
+          if (dev) setDefaultDeviceName(dev);
+        })
+        .catch((err) => {
+          console.error('[AudioPlaybackSettings] Failed to get default audio device:', err);
+        });
+    }
+
+    let cleanupDevicesListener: (() => void) | undefined;
+    if (window.api?.playback?.onDevicesChanged) {
+      cleanupDevicesListener = window.api.playback.onDevicesChanged(
+        ({ defaultDevice, devices }) => {
+          setAvailableDevices(devices);
+          if (defaultDevice) setDefaultDeviceName(defaultDevice);
+        }
+      );
+    }
+
+    return () => {
+      cleanupDevicesListener?.();
+    };
   }, []);
+
+  const handleDeviceChange = (deviceName: string) => {
+    setSelectedDevice(deviceName);
+    window.api.playback.setAudioDevice(deviceName).catch((err) => {
+      console.error('[AudioPlaybackSettings] Failed to switch audio device:', err);
+    });
+  };
+
+  const deviceOptions: DropdownOption<string>[] = [
+    {
+      label: defaultDeviceName
+        ? `${t('settingsPage.defaultAudioDevice')} (${defaultDeviceName})`
+        : t('settingsPage.defaultAudioDevice'),
+      value: ''
+    },
+    ...availableDevices.map((device) => ({ label: device, value: device }))
+  ];
 
   const playbackRateSeekBarCssProperties: CSSProperties = {};
 
@@ -54,16 +109,28 @@ const AudioPlaybackSettings = () => {
         {t('settingsPage.audioPlayback')}
       </div>
       <ul className="marker:bg-font-color-highlight dark:marker:bg-dark-font-color-highlight list-disc pl-6">
+        <li className="audio-output-device mb-6" id="audioOutputDevice">
+          <div className="description">{t('settingsPage.audioOutputDeviceDescription')}</div>
+          <Dropdown
+            className="mt-4"
+            name="audioOutputDevice"
+            value={selectedDevice}
+            options={deviceOptions}
+            onChange={(e) => {
+              const val = e.currentTarget.value;
+              handleDeviceChange(val);
+            }}
+          />
+        </li>
+
         <li className="secondary-container show-remaining-song-duration mb-4">
           <div className="description">
             {t('settingsPage.showRemainingSongDurationDescription')}
           </div>
           <Checkbox
             id="toggleShowRemainingSongDuration"
-            isChecked={preferences?.showSongRemainingTime}
-            checkedStateUpdateFunction={(state) =>
-              storage.preferences.setPreferences('showSongRemainingTime', state)
-            }
+            isChecked={preferences.showSongRemainingTime}
+            checkedStateUpdateFunction={(state) => setPreference('showSongRemainingTime', state)}
             labelContent={t('settingsPage.showRemainingSongDuration')}
           />
         </li>
@@ -89,8 +156,7 @@ const AudioPlaybackSettings = () => {
                   onChange={(e) => {
                     const val = e.currentTarget.valueAsNumber;
                     setPlaybackRateInterval(val);
-                    storage.playback.setPlaybackOptions('playbackRate', val);
-                    dispatch({ type: 'UPDATE_PLAYBACK_RATE', data: val });
+                    void window.api.playback.setPlaybackRate(val);
                   }}
                   style={playbackRateSeekBarCssProperties}
                   title={`${playbackRateInterval}x`}
@@ -105,8 +171,7 @@ const AudioPlaybackSettings = () => {
               isDisabled={playbackRateInterval === 1}
               clickHandler={() => {
                 setPlaybackRateInterval(1);
-                storage.playback.setPlaybackOptions('playbackRate', 1);
-                dispatch({ type: 'UPDATE_PLAYBACK_RATE', data: 1 });
+                void window.api.playback.setPlaybackRate(1);
               }}
             />
           </div>
@@ -122,7 +187,7 @@ const AudioPlaybackSettings = () => {
             onChange={(e) => {
               const val = e.currentTarget.value;
               setSeekbarScrollInterval(val);
-              storage.preferences.setPreferences('seekbarScrollInterval', parseFloat(val));
+              setPreference('seekbarScrollInterval', Number.parseFloat(val));
             }}
           />
         </li>

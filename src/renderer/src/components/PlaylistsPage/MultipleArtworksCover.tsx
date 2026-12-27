@@ -1,7 +1,6 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { playlistQuery } from '@renderer/queries/playlists';
-import { store } from '@renderer/store/store';
 import { useQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
 import { useMemo } from 'react';
 
 import DefaultImgCover from '../../assets/images/webp/song_cover_default.webp';
@@ -18,14 +17,9 @@ type Props = {
 };
 
 const MultipleArtworksCover = (props: Props) => {
-  const enableArtworkFromSongCovers = useStore(
-    store,
-    (state) => state.localStorage.preferences.enableArtworkFromSongCovers
-  );
-  const shuffleArtworkFromSongCovers = useStore(
-    store,
-    (state) => state.localStorage.preferences.shuffleArtworkFromSongCovers
-  );
+  const {
+    preferences: { enableArtworkFromSongCovers, shuffleArtworkFromSongCovers }
+  } = useUiPreferences();
   const {
     className,
     artworks,

@@ -1,60 +1,60 @@
-import { Client } from 'discord-rpc';
+import { getUserSettings } from '@main/db/queries/settings';
+import { Client, type SetActivity } from '@xhayper/discord-rpc';
 
 import logger from '../logger';
 
-interface DiscordRPCClient {
-  user?: { id: string };
-  on(event: string, handler: (...args: unknown[]) => void): void;
-  login(options: { clientId: string }): Promise<void>;
-  request(cmd: string, args: Record<string, unknown>): Promise<unknown>;
-}
+// Discord activity type 2 renders as "Listening to Nora".
+const LISTENING_ACTIVITY_TYPE = 2;
 
-interface DiscordActivity {
-  details?: string;
-  state?: string;
-  timestamps?: {
-    start?: number;
-    end?: number;
-  };
-  assets?: {
-    large_image?: string;
-    large_text?: string;
-    small_image?: string;
-    small_text?: string;
-  };
-  buttons?: Array<{
-    label: string;
-    url: string;
-  }>;
-  instance?: boolean;
-  type?: number;
-}
-
-const ActivityType = {
-  Game: 0,
-  Streaming: 1,
-  Listening: 2,
-  Watching: 3,
-  Custom: 4,
-  Competing: 5
+const defaultActivity: SetActivity = {
+  details: 'Nora',
+  largeImageKey: 'nora_logo',
+  smallImageKey: 'song_artwork',
+  instance: true,
+  type: LISTENING_ACTIVITY_TYPE
 };
 
-const defaultPayload = {
-  pid: process.pid,
-  activity: {
-    details: 'Nora',
-    assets: {
-      large_image: 'nora_logo',
-      small_image: 'song_artwork'
-    },
-    instance: true,
-    type: ActivityType.Listening
-  } as DiscordActivity
-};
+let discord: Client | null = null;
 
-let discord: DiscordRPCClient | null = null;
+let lastActivity: SetActivity | undefined;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let isLoggingIn = false;
 
-let lastPayload: { pid: number; activity: DiscordActivity };
+const DISCONNECTED_ERROR_NAMES = new Set(['NOT_CONNECTED', 'CONNECTION_ENDED']);
+
+function isDiscordDisconnectedError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    typeof error.name === 'string' &&
+    DISCONNECTED_ERROR_NAMES.has(error.name)
+  );
+}
+
+function logRpcFailure(message: string, error: unknown): void {
+  if (isDiscordDisconnectedError(error)) {
+    logger.debug(`${message} (Discord not connected)`, { error });
+    return;
+  }
+  logger.error(message, { error });
+}
+
+function clearReconnectTimer(): void {
+  if (!reconnectTimer) return;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+}
+
+function scheduleReconnect(delayMs: number): void {
+  if (!discord || discord.isConnected || isLoggingIn || reconnectTimer) return;
+
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    loginRPC();
+  }, delayMs);
+  reconnectTimer.unref();
+}
 
 /**
  * Initializes the Discord RPC client and begins the login/reconnect lifecycle.
@@ -65,59 +65,83 @@ let lastPayload: { pid: number; activity: DiscordActivity };
  */
 function Initialize() {
   if (discord) return;
-  discord = new Client({ transport: 'ipc' }) as unknown as DiscordRPCClient;
-  discord.on('ready', () => {
-    discord?.request('SET_ACTIVITY', lastPayload ?? defaultPayload).catch((error: unknown) => {
-      logger.error('Failed to set initial activity on ready', { error });
-    });
+
+  const DISCORD_CLIENT_ID = import.meta.env.MAIN_VITE_DISCORD_CLIENT_ID;
+  if (!DISCORD_CLIENT_ID) throw new Error('Discord Client ID not found.');
+
+  discord = new Client({ clientId: DISCORD_CLIENT_ID, transport: { type: 'ipc' } });
+  discord.on('ready', async () => {
+    clearReconnectTimer();
+    try {
+      const userSettings = await getUserSettings();
+      if (!userSettings?.enableDiscordRPC) {
+        lastActivity = undefined;
+        return;
+      }
+
+      if (!discord?.isConnected || !discord?.user) return;
+      await discord.user.setActivity(lastActivity ?? defaultActivity);
+    } catch (error) {
+      logRpcFailure('Failed to set initial activity on ready', error);
+    }
   });
   discord.on('disconnected', () => {
-    setTimeout(() => loginRPC(), 1000).unref();
+    scheduleReconnect(1000);
   });
   loginRPC();
 }
 
-/**
- * Attempts to log the IPC Discord RPC client using MAIN_VITE_DISCORD_CLIENT_ID and schedules a
- * retry if login fails.
- *
- * @throws Error - If `MAIN_VITE_DISCORD_CLIENT_ID` is not defined in `import.meta.env`.
- */
-function loginRPC() {
-  const DISCORD_CLIENT_ID = import.meta.env.MAIN_VITE_DISCORD_CLIENT_ID;
-  if (!DISCORD_CLIENT_ID) throw new Error('Discord Client ID not found.');
-  discord?.login({ clientId: DISCORD_CLIENT_ID }).catch(() => {
-    setTimeout(() => loginRPC(), 5000).unref();
-  });
+/** Attempts to log the IPC Discord RPC client in and schedules a retry if login fails. */
+async function loginRPC() {
+  if (!discord || discord.isConnected || isLoggingIn) return;
+
+  clearReconnectTimer();
+  isLoggingIn = true;
+
+  try {
+    await discord.login();
+  } catch {
+    isLoggingIn = false;
+    scheduleReconnect(5000);
+  } finally {
+    isLoggingIn = false;
+  }
 }
 
 /**
- * Updates the cached Discord activity payload and sends it to the connected RPC client.
+ * Updates the cached Discord activity and sends it to the connected RPC client.
  *
- * If `data` is an object, its properties are merged into the activity payload; `instance` is set to
- * `true` and `type` is set to `ActivityType.Listening`. If `data` is `null`, the activity is reset
- * to the module's default activity. The constructed payload is stored as `lastPayload` and
- * dispatched via the Discord RPC `SET_ACTIVITY` request; failures are logged.
+ * `data` is applied as a listening activity. If `data` is `null`, the activity is reset to the
+ * module's default activity. The activity is stored as `lastActivity` so it can be re-applied on
+ * reconnect; failures are logged.
  *
  * @param data - Activity fields to apply to the current presence, or `null` to restore the default
  *   activity
  */
 function setDiscordRPC(data: DiscordActivity | null) {
-  if (!discord?.user) return;
+  const activity: SetActivity = data
+    ? { ...data, instance: true, type: LISTENING_ACTIVITY_TYPE }
+    : { ...defaultActivity };
 
-  const payload = data
-    ? {
-        pid: process.pid,
-        activity: { ...data, instance: true, type: ActivityType.Listening } as DiscordActivity
-      }
-    : { pid: process.pid, activity: { ...defaultPayload.activity } };
+  lastActivity = activity;
 
-  lastPayload = payload;
+  if (!discord?.isConnected || !discord?.user) return;
 
-  logger.debug(JSON.stringify(payload));
-  discord.request('SET_ACTIVITY', payload).catch((error: unknown) => {
-    logger.error('Failed to set Discord activity', { error });
+  logger.debug(JSON.stringify(activity));
+  discord.user.setActivity(activity).catch((error: unknown) => {
+    logRpcFailure('Failed to set Discord activity', error);
   });
 }
 
-export { Initialize, setDiscordRPC };
+/** Clears the cached Discord activity and removes any active Rich Presence from the client. */
+function clearDiscordRPC() {
+  lastActivity = undefined;
+
+  if (!discord?.isConnected || !discord?.user) return;
+
+  discord.user.clearActivity().catch((error: unknown) => {
+    logRpcFailure('Failed to clear Discord activity', error);
+  });
+}
+
+export { Initialize, clearDiscordRPC, setDiscordRPC };

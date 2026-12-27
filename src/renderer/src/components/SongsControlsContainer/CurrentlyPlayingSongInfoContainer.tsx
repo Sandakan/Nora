@@ -1,6 +1,7 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,19 +19,26 @@ const DeleteSongsFromSystemConfrimPrompt = lazy(
 );
 
 const CurrentlyPlayingSongInfoContainer = () => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
   const navigate = useNavigate();
 
   const {
     updateContextMenuData,
     changePromptMenuData,
     toggleMultipleSelections,
-    addNewNotifications
+    addNewNotifications,
+    toggleIsFavorite,
+    toggleIsDisliked
   } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
   const [isNextSongPopupVisible, setIsNextSongPopupVisible] = useState(false);
+
+  // The full screen player is a router route. `updatePlayerType('full')` only
+  // flips a store flag (the reducer ignores it for 'full'), so navigate the
+  // same way the existing full screen button does.
+  const openFullScreenPlayer = () => navigate({ to: '/fullscreen-player' });
 
   const songArtistsImages = useMemo(() => {
     if (
@@ -126,9 +134,30 @@ const CurrentlyPlayingSongInfoContainer = () => {
   }, [currentSongData, t]);
 
   const contextMenuItems = useMemo((): ContextMenuItem[] => {
-    const { title, songId, album, artworkPath, isBlacklisted, isKnownSource } = currentSongData;
+    const { title, songId, album, artworkPath, isBlacklisted, isKnownSource, reaction } =
+      currentSongData;
+    const isLiked = reaction === 'liked';
+    const isDisliked = reaction === 'disliked';
 
     return [
+      {
+        label: t(`song.${isLiked ? 'unlikeSong' : 'likeSong'}`),
+        iconName: 'favorite',
+        iconClassName: isLiked
+          ? 'material-icons-round mr-4 text-xl'
+          : 'material-icons-round-outlined mr-4 text-xl',
+        handlerFunction: () => toggleIsFavorite(!isLiked),
+        isDisabled: !isKnownSource
+      },
+      {
+        label: t(`song.${isDisliked ? 'undislikeSong' : 'dislikeSong'}`),
+        iconName: 'heart_broken',
+        iconClassName: isDisliked
+          ? 'material-icons-round mr-4 text-xl'
+          : 'material-icons-round-outlined mr-4 text-xl',
+        handlerFunction: () => toggleIsDisliked(!isDisliked),
+        isDisabled: !isKnownSource
+      },
       {
         label: t('song.addToPlaylists'),
         iconName: 'playlist_add',
@@ -242,21 +271,34 @@ const CurrentlyPlayingSongInfoContainer = () => {
     preferences?.doNotShowBlacklistSongConfirm,
     showSongInfoPage,
     t,
+    toggleIsDisliked,
+    toggleIsFavorite,
     toggleMultipleSelections
   ]);
 
   return (
     <div className="current-playing-song-info-container grid w-full max-w-full grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 lg:grid-cols-[minmax(0,1fr)]">
       <div
-        className="song-cover-container relativeflex aspect-square h-full items-center justify-center overflow-hidden p-2 lg:hidden"
+        className="song-cover-container group/cover relative flex aspect-square h-full cursor-pointer items-center justify-center overflow-hidden p-2 outline-offset-1 focus-visible:outline! lg:hidden"
         id="currentSongCover"
+        role="button"
+        tabIndex={0}
+        title={t('player.openInFullScreen')}
+        aria-label={t('player.openInFullScreen')}
+        onClick={() => openFullScreenPlayer()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openFullScreenPlayer();
+          }
+        }}
       >
         {/* ${
                !currentSongData.artworkPath &&
                `before:absolute before:h-[85%] before:w-[85%] before:rounded-md before:bg-background-color-2 before:bg-dark-background-color-2 before:content-[''] after:absolute after:h-5 after:w-5 after:animate-spin-ease after:rounded-full after:border-2 after:border-[transparent] after:border-t-font-color-black after:content-[''] dark:after:border-t-font-color-white`
              } */}
         <Img
-          className="aspect-square h-full max-w-full rounded-lg object-cover object-center shadow-xl"
+          className="aspect-square h-full max-w-full rounded-lg object-cover object-center shadow-xl group-hover/cover:brightness-75"
           src={currentSongData.artworkPath}
           fallbackSrc={DefaultSongCover}
           alt="Default song cover"

@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,8 +15,8 @@ type Props = {
 };
 
 const UpNextSongPopup = (props: Props) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const queue = useSelector(store, (state) => state.queue);
 
   const { t } = useTranslation();
   const navigate = useNavigate();

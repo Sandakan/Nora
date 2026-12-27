@@ -36,7 +36,8 @@ export const generateCoverBuffer = async (
           : cover;
         const isWebp = path.extname(imgPath) === '.webp';
 
-        const buffer = isWebp ? await sharp(imgPath).png().toBuffer() : await fs.readFile(imgPath);
+        const fileBuffer = await fs.readFile(imgPath);
+        const buffer = isWebp ? await sharp(fileBuffer).png().toBuffer() : fileBuffer;
 
         return buffer;
       } catch (error) {

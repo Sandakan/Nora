@@ -1,13 +1,14 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useContext, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
-import storage from '../../utils/localStorage';
 import Button from '../Button';
 import Checkbox from '../Checkbox';
 
 const BlacklistSongConfirmPrompt = (props: { songIds: number[]; title?: string }) => {
   const { addNewNotifications, changePromptMenuData } = useContext(AppUpdateContext);
+  const { setPreference } = useUiPreferences();
   const { t } = useTranslation();
 
   const { songIds, title } = props;
@@ -74,8 +75,7 @@ const BlacklistSongConfirmPrompt = (props: { songIds: number[]; title?: string }
             window.api.audioLibraryControls
               .blacklistSongs(songIds)
               .then(() => {
-                if (isDoNotShowAgain)
-                  storage.preferences.setPreferences('isSongIndexingEnabled', isDoNotShowAgain);
+                if (isDoNotShowAgain) setPreference('isSongIndexingEnabled', isDoNotShowAgain);
                 changePromptMenuData(false);
                 return addNewNotifications([
                   {

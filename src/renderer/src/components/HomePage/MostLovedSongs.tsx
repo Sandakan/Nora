@@ -34,7 +34,7 @@ const MostLovedSongs = (props: Props) => {
               artists={song.artists}
               album={song.album}
               palette={song.paletteData}
-              isAFavorite={song.isAFavorite}
+              reaction={song.reaction}
               isBlacklisted={song.isBlacklisted}
               selectAllHandler={selectAllHandler}
             />

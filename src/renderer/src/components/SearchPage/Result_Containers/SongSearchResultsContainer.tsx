@@ -1,6 +1,8 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,12 +20,12 @@ type Props = {
 
 const SongSearchResultsContainer = (props: Props) => {
   const { searchInput, songs, noOfVisibleSongs = 5, isSimilaritySearchEnabled } = props;
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const isMultipleSelectionEnabled = useStore(
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences } = useUiPreferences();
 
   const { toggleMultipleSelections, createQueue, playSong } = useContext(AppUpdateContext);
   const { t } = useTranslation();
@@ -31,7 +33,7 @@ const SongSearchResultsContainer = (props: Props) => {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = songs.filter((song) => !song.isBlacklisted).map((song) => song.songId);
+      const queueSongIds = songs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'songs', false, undefined, false);
       playSong(currSongId, true);
     },
@@ -56,7 +58,7 @@ const SongSearchResultsContainer = (props: Props) => {
                     duration={song.duration}
                     songId={song.songId}
                     path={song.path}
-                    isAFavorite={song.isAFavorite}
+                    reaction={song.reaction}
                     year={song.year}
                     isBlacklisted={song.isBlacklisted}
                     onPlayClick={handleSongPlayBtnClick}

@@ -1,7 +1,7 @@
 import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../../Button';
@@ -13,7 +13,7 @@ const ChangeThemeBtn = () => {
     ...settingsQuery.all,
     select: (data) => ({ isDarkMode: data.isDarkMode })
   });
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
 
   const { t } = useTranslation();
 

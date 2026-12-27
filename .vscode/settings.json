@@ -26,6 +26,7 @@
     "RIELL",
     "samuelmeuli",
     "scrobble",
+    "Smtc",
     "Spicetify",
     "sspai",
     "SYLT",
@@ -70,13 +71,6 @@
     "iconClassName",
     "titleClassName"
   ],
-  "json.schemas": [
-    {
-      "fileMatch": ["../release-notes.json"],
-      "url": "../release-notes-schema.json"
-    }
-  ],
-  "typescript.tsdk": "node_modules\\typescript\\lib",
   "files.readonlyInclude": {
     "**/routeTree.gen.ts": true
   },
@@ -86,5 +80,8 @@
   },
   "editor.wordWrap": "off",
   "gutterpreview.imagePreviewMaxWidth": 0,
-  "editor.defaultFormatter": "oxc.oxc-vscode"
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "[typescript]": {
+    "editor.defaultFormatter": "TypeScriptTeam.native-preview"
+  }
 }
