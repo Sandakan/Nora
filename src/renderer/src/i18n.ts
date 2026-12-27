@@ -12,7 +12,8 @@ export const supportedLanguageCodes = [
   'pt-PT',
   'fr',
   'as',
-  'pl'
+  'pl',
+  'zh'
 ] as const;
 
 export type SupportedLanguageCode = (typeof supportedLanguageCodes)[number];
