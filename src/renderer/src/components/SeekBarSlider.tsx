@@ -1,3 +1,6 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { store } from '@renderer/store/store';
+import { useSelector } from '@tanstack/react-store';
 import {
   type CSSProperties,
   type ChangeEvent,
@@ -8,11 +11,10 @@ import {
   useRef,
   useState
 } from 'react';
+
 import { AppUpdateContext } from '../contexts/AppUpdateContext';
 import calculateTime from '../utils/calculateTime';
 import debounce from '../utils/debounce';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 
 type Props = {
   id: string;
@@ -23,8 +25,8 @@ type Props = {
 };
 
 const SeekBarSlider = (props: Props) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
 
   const { updateSongPosition } = useContext(AppUpdateContext);
 
@@ -139,7 +141,7 @@ const SeekBarSlider = (props: Props) => {
       id={id}
       className={
         className ||
-        "seek-bar-slider before:bg-seekbar-background-color/75 hover:before:bg-font-color-highlight dark:before:bg-dark-seekbar-background-color/75 dark:hover:before:bg-dark-font-color-highlight relative float-left m-0 h-6 w-full appearance-none bg-[transparent] p-0 outline-hidden outline-offset-1 before:absolute before:top-1/2 before:left-0 before:h-1 before:w-[var(--seek-before-width)] before:-translate-y-1/2 before:cursor-pointer before:rounded-3xl before:transition-[width,background] before:content-[''] focus-visible:outline!"
+        "seek-bar-slider before:bg-seekbar-background-color/75 hover:before:bg-font-color-highlight dark:before:bg-dark-seekbar-background-color/75 dark:hover:before:bg-dark-font-color-highlight relative float-left m-0 h-6 w-full appearance-none bg-[transparent] p-0 outline-hidden outline-offset-1 before:absolute before:top-1/2 before:left-0 before:h-1 before:w-[var(--seek-before-width)] before:max-w-full before:-translate-y-1/2 before:cursor-pointer before:rounded-3xl before:transition-[width,background] before:content-[''] focus-visible:outline!"
       }
       min={0}
       max={(currentSongData.duration || 0) >= songPos ? currentSongData.duration || 0 : songPos}

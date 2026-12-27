@@ -1,13 +1,13 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useTranslation } from 'react-i18next';
-import storage from '../../../utils/localStorage';
+
 import Checkbox from '../../Checkbox';
 import { useStore } from '@tanstack/react-store';
 import { store } from '@renderer/store/store';
 import CollapsibleSection from "./CollapsibleSection";
 
 const PreferencesSettings = () => {
-  const userData = useStore(store, (state) => state.userData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences, setPreference } = useUiPreferences();
   const { t } = useTranslation();
 
   return (
@@ -31,9 +31,7 @@ const PreferencesSettings = () => {
             <Checkbox
               id="isSongIndexingEnabled"
               isChecked={preferences?.isSongIndexingEnabled}
-              checkedStateUpdateFunction={(state) =>
-                storage.preferences.setPreferences('isSongIndexingEnabled', state)
-              }
+              checkedStateUpdateFunction={(state) => setPreference('isSongIndexingEnabled', state)}
               labelContent={t('settingsPage.enableSongIndexing')}
             />
           </div>
@@ -48,7 +46,7 @@ const PreferencesSettings = () => {
               id="showTrackNumberAsSongIndex"
               isChecked={preferences?.showTrackNumberAsSongIndex}
               checkedStateUpdateFunction={(state) =>
-                storage.preferences.setPreferences('showTrackNumberAsSongIndex', state)
+                setPreference('showTrackNumberAsSongIndex', state)
               }
               labelContent={t('settingsPage.showTrackNumberAsSongIndex')}
             />
@@ -62,9 +60,9 @@ const PreferencesSettings = () => {
             </div>
             <Checkbox
               id="showArtistArtworkNearSongControls"
-              isChecked={userData !== undefined && preferences?.showArtistArtworkNearSongControls}
+              isChecked={preferences?.showArtistArtworkNearSongControls}
               checkedStateUpdateFunction={(state) =>
-                storage.preferences.setPreferences('showArtistArtworkNearSongControls', state)
+                setPreference('showArtistArtworkNearSongControls', state)
               }
               labelContent={t('settingsPage.showArtistArtworkNearSongControls')}
             />
@@ -80,7 +78,7 @@ const PreferencesSettings = () => {
               id="disableBackgroundArtwork"
               isChecked={preferences?.disableBackgroundArtworks}
               checkedStateUpdateFunction={(state) =>
-                storage.preferences.setPreferences('disableBackgroundArtworks', state)
+                setPreference('disableBackgroundArtworks', state)
               }
               labelContent={t('settingsPage.disableBackgroundArtworks')}
             />
@@ -95,7 +93,7 @@ const PreferencesSettings = () => {
               className="mb-2"
               isChecked={preferences?.enableArtworkFromSongCovers}
               checkedStateUpdateFunction={(state) =>
-                storage.preferences.setPreferences('enableArtworkFromSongCovers', state)
+                setPreference('enableArtworkFromSongCovers', state)
               }
               labelContent={t('settingsPage.enablePlaylistArtworks')}
             />
@@ -104,7 +102,7 @@ const PreferencesSettings = () => {
               isDisabled={!preferences?.enableArtworkFromSongCovers}
               isChecked={preferences?.shuffleArtworkFromSongCovers}
               checkedStateUpdateFunction={(state) =>
-                storage.preferences.setPreferences('shuffleArtworkFromSongCovers', state)
+                setPreference('shuffleArtworkFromSongCovers', state)
               }
               labelContent={t('settingsPage.shuffleArtworkFromSongCovers')}
             />

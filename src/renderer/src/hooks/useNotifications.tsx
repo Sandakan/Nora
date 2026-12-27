@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useTransition } from 'react';
-import { dispatch, store } from '../store/store';
-import throttle from '../utils/throttle';
+
 import parseNotificationFromMain from '../other/parseNotificationFromMain';
+import { dispatch, store } from '../store/store';
 
 export interface UseNotificationsOptions {
   maxNotifications?: number;
@@ -17,26 +17,28 @@ export interface UseNotificationsReturn {
 /**
  * Hook for managing application notifications.
  *
- * Provides functions to add and update notifications in the notification panel.
- * Automatically handles notification limits, deduplication, and main process messages.
+ * Provides functions to add and update notifications in the notification panel. Automatically
+ * handles notification limits, deduplication, and main process messages.
  *
  * @example
- * ```tsx
- * function MyComponent() {
- *   const { addNewNotifications } = useNotifications();
+ *   ```tsx
+ *   function MyComponent() {
+ *     const { addNewNotifications } = useNotifications();
  *
- *   const showSuccess = () => {
- *     addNewNotifications([{
- *       id: 'success',
- *       content: 'Operation completed!',
- *       iconName: 'check_circle',
- *       iconClassName: 'material-icons-round-outlined'
- *     }]);
- *   };
+ *     const showSuccess = () => {
+ *       addNewNotifications([
+ *         {
+ *           id: 'success',
+ *           content: 'Operation completed!',
+ *           iconName: 'check_circle',
+ *           iconClassName: 'material-icons-round-outlined'
+ *         }
+ *       ]);
+ *     };
  *
- *   return <button onClick={showSuccess}>Show Success</button>;
- * }
- * ```
+ *     return <button onClick={showSuccess}>Show Success</button>;
+ *   }
+ *   ```;
  *
  * @param options - Configuration options
  * @param options.maxNotifications - Maximum number of notifications to keep (default: 4)
@@ -83,13 +85,16 @@ export function useNotifications(options?: UseNotificationsOptions): UseNotifica
 
   const displayMessageFromMain = useCallback(
     (_: unknown, messageCode: MessageCodes, data?: Record<string, unknown>) => {
-      // Throttle notifications from main process to avoid overwhelming the UI
-      throttle(() => {
-        const notification = parseNotificationFromMain(messageCode, data);
-        addNewNotifications([notification]);
-      }, 1000)();
+      const notification = parseNotificationFromMain(messageCode, data);
+      if (!notification) return;
+
+      if (messageCode === 'APP_UPDATE_DOWNLOADED' || messageCode === 'APP_UPDATE_ERROR') {
+        updateNotifications((curr) => curr.filter((x) => x.id !== 'APP_UPDATE_PROGRESS'));
+      }
+
+      addNewNotifications([notification]);
     },
-    [addNewNotifications]
+    [addNewNotifications, updateNotifications]
   );
 
   // Set up IPC listener for messages from main process

@@ -1,8 +1,9 @@
-import { useTranslation } from 'react-i18next';
-import Checkbox from '../../Checkbox';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { settingsQuery } from '@renderer/queries/settings';
 import { queryClient } from '@renderer/index';
+import { settingsQuery } from '@renderer/queries/settings';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+
+import Checkbox from '../../Checkbox';
 import CollapsibleSection from "./CollapsibleSection";
 
 const StartupSettings = () => {
@@ -21,6 +22,13 @@ const StartupSettings = () => {
   const { mutate: updateHideWindowOnCloseState } = useMutation({
     mutationFn: (hideOnClose: boolean) =>
       window.api.settings.updateHideWindowOnCloseState(hideOnClose),
+    onSettled: () => {
+      queryClient.invalidateQueries(settingsQuery.all);
+    }
+  });
+
+  const { mutate: updateTraySingleClickBehavior } = useMutation({
+    mutationFn: (enable: boolean) => window.api.settings.updateTraySingleClickBehavior(enable),
     onSettled: () => {
       queryClient.invalidateQueries(settingsQuery.all);
     }
@@ -77,6 +85,15 @@ const StartupSettings = () => {
             isChecked={userSettings ? userSettings.hideWindowOnClose : false}
             checkedStateUpdateFunction={(state) => updateHideWindowOnCloseState(state)}
             labelContent={t('settingsPage.hideWindowOnClose')}
+          />
+        </li>
+        <li className="tray-click-behavior-checkbox-container mt-4">
+          <div className="description">{t('settingsPage.trayClickBehaviorDescription')}</div>
+          <Checkbox
+            id="trayClickBehavior"
+            isChecked={userSettings ? userSettings.traySingleClickTogglesWindow : false}
+            checkedStateUpdateFunction={(state) => updateTraySingleClickBehavior(state)}
+            labelContent={t('settingsPage.traySingleClickTogglesWindow')}
           />
         </li>
       </ul>

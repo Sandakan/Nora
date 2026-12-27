@@ -1,26 +1,24 @@
+import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
+import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
 import Img from '../../Img';
 import SecondaryContainer from '../../SecondaryContainer';
-import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
 import { MostRelevantResult } from '../MostRelevantResult';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
-import { useNavigate } from '@tanstack/react-router';
 
 type Props = { searchResults: SearchResult };
 
 const MostRelevantSearchResultsContainer = (props: Props) => {
   const { searchResults } = props;
 
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
-
+  const { addToNext, addToEnd } = useQueueOperations();
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const { playSong, updateQueueData, createQueue, addNewNotifications } =
-    useContext(AppUpdateContext);
+  const { playSong, createQueue, addNewNotifications } = useContext(AppUpdateContext);
 
   const MostRelevantResults: ReactNode[] = [];
 
@@ -67,22 +65,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
             label: t('common.playNext'),
             iconName: 'shortcut',
             handlerFunction: () => {
-              const newQueue = queue.queue.filter((id) => id !== firstResult.songId);
-              const duplicateSongIndex = queue.queue.indexOf(firstResult.songId);
-
-              const currentSongIndex =
-                queue.currentSongIndex &&
-                duplicateSongIndex !== -1 &&
-                duplicateSongIndex < queue.currentSongIndex
-                  ? queue.currentSongIndex - 1
-                  : undefined;
-
-              newQueue.splice(
-                newQueue.indexOf(currentSongData.songId) + 1 || 0,
-                0,
-                firstResult.songId
-              );
-              updateQueueData(currentSongIndex, newQueue, undefined, false);
+              addToNext([firstResult.songId], { removeDuplicates: false });
               addNewNotifications([
                 {
                   id: `${firstResult.title}PlayNext`,
@@ -103,24 +86,21 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
             label: t('common.addToQueue'),
             iconName: 'queue',
             handlerFunction: () => {
-              updateQueueData(undefined, [...queue.queue, firstResult.songId]);
-              addNewNotifications(
-                [
-                  {
-                    id: `${firstResult.title}AddedToQueue`,
-                    duration: 5000,
-                    content: <span>{t('notifications.addedToQueue', { count: 1 })}</span>,
-                    icon: (
-                      <Img
-                        src={firstResult.artworkPaths?.artworkPath}
-                        alt={t('song.artwork')}
-                        loading="eager"
-                      />
-                    )
-                  }
-                ]
-                // <span className="material-icons-round icon">playlist_add</span>
-              );
+              addToEnd([firstResult.songId], { removeDuplicates: false });
+              addNewNotifications([
+                {
+                  id: `${firstResult.title}AddedToQueue`,
+                  duration: 5000,
+                  content: <span>{t('notifications.addedToQueue', { count: 1 })}</span>,
+                  icon: (
+                    <Img
+                      src={firstResult.artworkPaths?.artworkPath}
+                      alt={t('song.artwork')}
+                      loading="eager"
+                    />
+                  )
+                }
+              ]);
             }
           },
           {
@@ -135,7 +115,10 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
             class: 'info',
             iconName: 'info',
             handlerFunction: () =>
-              navigate({ to: '/main-player/songs/$songId', params: { songId: firstResult.songId } })
+              navigate({
+                to: '/main-player/songs/$songId',
+                params: { songId: String(firstResult.songId) }
+              })
           }
         ]}
       />
@@ -173,7 +156,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'artist',
                       false,
                       firstResult.artistId,
@@ -188,17 +171,17 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
             handlerFunction: () =>
               navigate({
                 to: '/main-player/artists/$artistId',
-                params: { artistId: firstResult.artistId }
+                params: { artistId: String(firstResult.artistId) }
               })
           },
           {
             label: t('common.addToQueue'),
             iconName: 'queue',
             handlerFunction: () => {
-              updateQueueData(undefined, [
-                ...queue.queue,
-                ...firstResult.songs.map((song) => song.songId)
-              ]);
+              addToEnd(
+                firstResult.songs.map((song) => song.songId),
+                { removeDuplicates: false }
+              );
               addNewNotifications([
                 {
                   id: `${firstResult.name}AddedToQueue`,
@@ -252,7 +235,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'album',
                       false,
                       firstResult.albumId,
@@ -265,8 +248,10 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
             label: t('common.addToQueue'),
             iconName: 'queue',
             handlerFunction: () => {
-              queue.queue.push(...firstResult.songs.map((song) => song.songId));
-              updateQueueData(undefined, queue.queue, false);
+              addToEnd(
+                firstResult.songs.map((song) => song.songId),
+                { removeDuplicates: false }
+              );
               addNewNotifications([
                 {
                   id: 'addedToQueue',
@@ -309,7 +294,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'playlist',
                       false,
                       firstResult.playlistId,
@@ -351,7 +336,7 @@ const MostRelevantSearchResultsContainer = (props: Props) => {
                 .then((songs) => {
                   if (Array.isArray(songs))
                     return createQueue(
-                      songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                      songs.filter(isSongPlayableInQueue).map((song) => song.songId),
                       'playlist',
                       false,
                       firstResult.genreId,

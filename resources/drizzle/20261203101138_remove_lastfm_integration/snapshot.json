@@ -1,0 +1,678 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d7f5bb13-7a19-4df3-ac09-ae8ef4d5730e",
+  "prevIds": ["e52e9ed7-c779-413e-b06a-edd04585e35c"],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "albums_lastfm_tags"],
+      "writes": [
+        "s|fk|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "n|fk|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "e|fk|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "n|con|public.albums_lastfm_tags.albums_lastfm_tags_tag_id_lastfm_tags_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.albums_lastfm_tags",
+        "n|sch|public",
+        "e|col|public.albums_lastfm_tags.tag_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "artists_lastfm_tags"],
+      "writes": [
+        "s|fk|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "n|fk|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "e|fk|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "n|con|public.artists_lastfm_tags.artists_lastfm_tags_tag_id_lastfm_tags_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.artists_lastfm_tags",
+        "n|sch|public",
+        "e|col|public.artists_lastfm_tags.tag_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "songs_lastfm_tags"],
+      "writes": [
+        "s|fk|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "n|fk|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "e|fk|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fkey",
+        "n|con|public.songs_lastfm_tags.songs_lastfm_tags_tag_id_lastfm_tags_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.songs_lastfm_tags",
+        "n|sch|public",
+        "e|col|public.songs_lastfm_tags.tag_id"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "albums_lastfm_tags"],
+      "writes": [
+        "s|tbl|public.albums_lastfm_tags",
+        "n|tbl|public.albums_lastfm_tags",
+        "e|tbl|public.albums_lastfm_tags",
+        "n|rel|public.albums_lastfm_tags",
+        "n|type|public.albums_lastfm_tags"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "artist_similarities"],
+      "writes": [
+        "s|tbl|public.artist_similarities",
+        "n|tbl|public.artist_similarities",
+        "e|tbl|public.artist_similarities",
+        "n|rel|public.artist_similarities",
+        "n|type|public.artist_similarities"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "artists_lastfm_tags"],
+      "writes": [
+        "s|tbl|public.artists_lastfm_tags",
+        "n|tbl|public.artists_lastfm_tags",
+        "e|tbl|public.artists_lastfm_tags",
+        "n|rel|public.artists_lastfm_tags",
+        "n|type|public.artists_lastfm_tags"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "lastfm_tags"],
+      "writes": [
+        "s|tbl|public.lastfm_tags",
+        "n|tbl|public.lastfm_tags",
+        "e|tbl|public.lastfm_tags",
+        "n|rel|public.lastfm_tags",
+        "n|type|public.lastfm_tags"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "scrobble_queue"],
+      "writes": [
+        "s|tbl|public.scrobble_queue",
+        "n|tbl|public.scrobble_queue",
+        "e|tbl|public.scrobble_queue",
+        "n|rel|public.scrobble_queue",
+        "n|type|public.scrobble_queue"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "song_similarities"],
+      "writes": [
+        "s|tbl|public.song_similarities",
+        "n|tbl|public.song_similarities",
+        "e|tbl|public.song_similarities",
+        "n|rel|public.song_similarities",
+        "n|type|public.song_similarities"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "songs_lastfm_tags"],
+      "writes": [
+        "s|tbl|public.songs_lastfm_tags",
+        "n|tbl|public.songs_lastfm_tags",
+        "e|tbl|public.songs_lastfm_tags",
+        "n|rel|public.songs_lastfm_tags",
+        "n|type|public.songs_lastfm_tags"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "song_audio_features",
+        "idx_song_audio_features_lastfm_synced"
+      ],
+      "writes": [
+        "s|idx|public.idx_song_audio_features_lastfm_synced",
+        "n|idx|public.idx_song_audio_features_lastfm_synced",
+        "e|idx|public.idx_song_audio_features_lastfm_synced",
+        "n|rel|public.idx_song_audio_features_lastfm_synced"
+      ],
+      "reads": [
+        "e|tbl|public.song_audio_features",
+        "n|sch|public",
+        "e|col|public.song_audio_features.lastfm_synced_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "song_audio_features", "global_listeners"],
+      "writes": [
+        "s|col|public.song_audio_features.global_listeners",
+        "n|col|public.song_audio_features.global_listeners",
+        "e|col|public.song_audio_features.global_listeners"
+      ],
+      "reads": ["n|tbl|public.song_audio_features", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "song_audio_features", "global_playcount"],
+      "writes": [
+        "s|col|public.song_audio_features.global_playcount",
+        "n|col|public.song_audio_features.global_playcount",
+        "e|col|public.song_audio_features.global_playcount"
+      ],
+      "reads": ["n|tbl|public.song_audio_features", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "song_audio_features", "lastfm_synced_at"],
+      "writes": [
+        "s|col|public.song_audio_features.lastfm_synced_at",
+        "n|col|public.song_audio_features.lastfm_synced_at",
+        "e|col|public.song_audio_features.lastfm_synced_at"
+      ],
+      "reads": ["n|tbl|public.song_audio_features", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "send_song_scrobbling_data_to_lastfm"
+      ],
+      "writes": [
+        "s|col|public.user_settings.send_song_scrobbling_data_to_lastfm",
+        "n|col|public.user_settings.send_song_scrobbling_data_to_lastfm",
+        "e|col|public.user_settings.send_song_scrobbling_data_to_lastfm"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "send_song_favorites_data_to_lastfm"
+      ],
+      "writes": [
+        "s|col|public.user_settings.send_song_favorites_data_to_lastfm",
+        "n|col|public.user_settings.send_song_favorites_data_to_lastfm",
+        "e|col|public.user_settings.send_song_favorites_data_to_lastfm"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "send_now_playing_song_data_to_lastfm"
+      ],
+      "writes": [
+        "s|col|public.user_settings.send_now_playing_song_data_to_lastfm",
+        "n|col|public.user_settings.send_now_playing_song_data_to_lastfm",
+        "e|col|public.user_settings.send_now_playing_song_data_to_lastfm"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "user_settings", "lastfm_session_name"],
+      "writes": [
+        "s|col|public.user_settings.lastfm_session_name",
+        "n|col|public.user_settings.lastfm_session_name",
+        "e|col|public.user_settings.lastfm_session_name"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "user_settings", "lastfm_session_key"],
+      "writes": [
+        "s|col|public.user_settings.lastfm_session_key",
+        "n|col|public.user_settings.lastfm_session_key",
+        "e|col|public.user_settings.lastfm_session_key"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_enum",
+      "statementTarget": ["enum", "public", "scrobble_operation_type"],
+      "writes": [
+        "s|enum|public.scrobble_operation_type",
+        "n|enum|public.scrobble_operation_type",
+        "e|enum|public.scrobble_operation_type",
+        "n|type|public.scrobble_operation_type"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_enum",
+      "statementTarget": ["enum", "public", "scrobble_status"],
+      "writes": [
+        "s|enum|public.scrobble_status",
+        "n|enum|public.scrobble_status",
+        "e|enum|public.scrobble_status",
+        "n|type|public.scrobble_status"
+      ],
+      "reads": ["n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"albums_lastfm_tags\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"artist_similarities\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"artists_lastfm_tags\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"lastfm_tags\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"scrobble_queue\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"song_similarities\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"songs_lastfm_tags\"]"
+    },
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"public\",\"scrobble_operation_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"public\",\"scrobble_status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"albums_lastfm_tags\",\"album_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"albums_lastfm_tags\",\"tag_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"albums_lastfm_tags\",\"weight\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"source_artist_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"target_artist_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"target_artist_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"target_artist_name_ci\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"target_mbid\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"target_url\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"match_score\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artist_similarities\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artists_lastfm_tags\",\"artist_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artists_lastfm_tags\",\"tag_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artists_lastfm_tags\",\"weight\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lastfm_tags\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lastfm_tags\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lastfm_tags\",\"name_ci\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lastfm_tags\",\"url\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lastfm_tags\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"song_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"start_time_secs\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"operation_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"track_title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"artist_names\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"retry_count\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"scrobble_queue\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_audio_features\",\"global_listeners\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_audio_features\",\"global_playcount\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_audio_features\",\"lastfm_synced_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"source_song_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"target_song_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"target_title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"target_title_ci\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"target_artist\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"target_artist_ci\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"target_mbid\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"target_url\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"match_score\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"song_similarities\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"songs_lastfm_tags\",\"song_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"songs_lastfm_tags\",\"tag_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"songs_lastfm_tags\",\"weight\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"send_song_scrobbling_data_to_lastfm\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"send_song_favorites_data_to_lastfm\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"send_now_playing_song_data_to_lastfm\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"lastfm_session_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"lastfm_session_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_albums_lastfm_tags_tag_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"uq_artist_similarities_source_target\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_artist_similarities_target\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_artist_similarities_target_mbid\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_artist_similarities_target_name_ci\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_artist_similarities_match_score\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_artists_lastfm_tags_tag_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"uq_lastfm_tags_name_ci\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_scrobble_queue_status_created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_song_audio_features_lastfm_synced\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"uq_song_similarities_source_target\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_song_similarities_target\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_song_similarities_target_mbid\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_song_similarities_target_title_ci\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_song_similarities_match_score\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_songs_lastfm_tags_tag_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"albums_lastfm_tags\",\"albums_lastfm_tags_album_id_albums_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"albums_lastfm_tags\",\"albums_lastfm_tags_tag_id_lastfm_tags_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"artist_similarities\",\"artist_similarities_source_artist_id_artists_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"artist_similarities\",\"artist_similarities_target_artist_id_artists_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"artists_lastfm_tags\",\"artists_lastfm_tags_artist_id_artists_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"artists_lastfm_tags\",\"artists_lastfm_tags_tag_id_lastfm_tags_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"scrobble_queue\",\"scrobble_queue_song_id_songs_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"song_similarities\",\"song_similarities_source_song_id_songs_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"song_similarities\",\"song_similarities_target_song_id_songs_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"songs_lastfm_tags\",\"songs_lastfm_tags_song_id_songs_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"songs_lastfm_tags\",\"songs_lastfm_tags_tag_id_lastfm_tags_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"albums_lastfm_tags\",\"albums_lastfm_tags_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"artists_lastfm_tags\",\"artists_lastfm_tags_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"songs_lastfm_tags\",\"songs_lastfm_tags_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"artist_similarities\",\"artist_similarities_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"lastfm_tags\",\"lastfm_tags_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"scrobble_queue\",\"scrobble_queue_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"song_similarities\",\"song_similarities_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"artist_similarities\",\"chk_artist_similarities_match_score\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"scrobble_queue\",\"chk_scrobble_queue_retry_count_non_negative\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"song_similarities\",\"chk_song_similarities_match_score\"]"
+    }
+  ]
+}

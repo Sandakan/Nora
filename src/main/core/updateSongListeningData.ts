@@ -1,21 +1,38 @@
-import { addSongPlayEvent, addSongSeekEvent, addSongSkipEvent } from '@main/db/queries/listens';
+import { db } from '@main/db/db';
+import {
+  addSongPlayEvent,
+  addSongSeekEvent,
+  addSongSkipEvent,
+  incrementSongSkipCount
+} from '@main/db/queries/listens';
+
 import logger from '../logger';
 import { dataUpdateEvent } from '../main';
 
 const updateSongListeningData = async (
-  songId: string,
+  songId: number,
   dataType: ListeningDataEvents,
-  value: number
+  value: number,
+  chosenByUser = false
 ) => {
   try {
-    logger.debug(`Requested to update listening data.`, { songId, dataType, value });
+    logger.debug(`Requested to update listening data.`, {
+      songId,
+      dataType,
+      value,
+      chosenByUser
+    });
 
-    if (dataType === 'LISTEN' && typeof value === 'number')
-      await addSongPlayEvent(Number(songId), value.toString());
-    else if (dataType === 'SKIP' && typeof value === 'number')
-      await addSongSkipEvent(Number(songId), value.toString());
-    else if (dataType === 'SEEK' && typeof value === 'number')
-      await addSongSeekEvent(Number(songId), value.toString());
+    if (dataType === 'LISTEN' && typeof value === 'number') {
+      const percentage = Number(value.toFixed(3));
+      await addSongPlayEvent(songId, percentage, chosenByUser);
+    } else if (dataType === 'SKIP' && typeof value === 'number') {
+      await db.transaction(async (trx) => {
+        await addSongSkipEvent(songId, value, trx);
+        await incrementSongSkipCount(songId, trx);
+      });
+    } else if (dataType === 'SEEK' && typeof value === 'number')
+      await addSongSeekEvent(songId, value);
     else {
       logger.error(`Requested to update song listening data with unknown data type`, { dataType });
       throw new Error(

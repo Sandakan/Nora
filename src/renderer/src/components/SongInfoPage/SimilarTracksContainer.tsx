@@ -1,73 +1,73 @@
+import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { recommendationQuery } from '@renderer/queries/recommendations';
+import { songQuery } from '@renderer/queries/songs';
+import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
+import { useQuery } from '@tanstack/react-query';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppUpdateContext } from '../../contexts/AppUpdateContext';
-import UnAvailableTrack from './UnAvailableTrack';
-import TitleContainer from '../TitleContainer';
-import Song from '../SongsPage/Song';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { songQuery } from '@renderer/queries/songs';
-import type { SimilarTracksOutput } from '../../../../types/last_fm_similar_tracks_api';
 
-type Props = { songId: string };
+import { AppUpdateContext } from '../../contexts/AppUpdateContext';
+import OnlineTagsAndStats from '../ListenBrainz/OnlineTagsAndStats';
+import Song from '../SongsPage/Song';
+import TitleContainer from '../TitleContainer';
+import UnAvailableTrack from './UnAvailableTrack';
+
+type Props = { songId: number };
 
 const SimilarTracksContainer = (props: Props) => {
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  const queue = useStore(store, (state) => state.localStorage.queue);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const { preferences } = useUiPreferences();
 
-  const { createQueue, playSong, updateQueueData, addNewNotifications } =
-    useContext(AppUpdateContext);
+  const { addToNext } = useQueueOperations();
+  const { createQueue, playSong, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
   const { songId } = props;
 
-  const { data: similarTracks } = useSuspenseQuery({
-    ...songQuery.similarTracks({ songId }),
-    select: (data) => {
-      return data as NonNullable<SimilarTracksOutput>;
-    }
+  const { data: localSimilarSongs = [] } = useQuery(
+    recommendationQuery.similarSongs({ songId, limit: 10 })
+  );
+
+  const { data: onlineSimilarTracks } = useQuery({
+    ...songQuery.fetchSimilarTracks({ songId }),
+    staleTime: 30 * 60 * 1000
   });
 
+  const similarSongs = useMemo(() => {
+    const merged: Array<{ song: SongData }> = [...localSimilarSongs];
+    const seenIds = new Set(localSimilarSongs.map((item) => item.song.songId));
+    for (const track of onlineSimilarTracks?.availableTracks ?? []) {
+      if (track.songData && !seenIds.has(track.songData.songId)) {
+        merged.push({ song: track.songData });
+        seenIds.add(track.songData.songId);
+      }
+    }
+    return merged;
+  }, [localSimilarSongs, onlineSimilarTracks?.availableTracks]);
+
   const handleSongPlayBtnClick = useCallback(
-    (startSongId?: string) => {
-      const songs = similarTracks.sortedAvailTracks.map((song) => song.songData!);
-      const queueSongIds = songs.filter((song) => !song.isBlacklisted).map((song) => song.songId);
+    (startSongId?: number) => {
+      const queueSongIds = similarSongs
+        .map((item) => item.song)
+        .filter(isSongPlayableInQueue)
+        .map((song) => song.songId);
 
       createQueue(queueSongIds, 'songs', false, undefined, !startSongId);
       if (startSongId) playSong(startSongId, true);
     },
-    [similarTracks.sortedAvailTracks, createQueue, playSong]
+    [similarSongs, createQueue, playSong]
   );
 
   const addSongsToPlayNext = useCallback(() => {
-    const songs = similarTracks.sortedAvailTracks.map((song) => song.songData!);
-    const queueSongIds = songs.filter((song) => !song.isBlacklisted).map((song) => song.songId);
+    const queueSongIds = similarSongs
+      .map((item) => item.song)
+      .filter((song) => !song.isBlacklisted)
+      .map((song) => song.songId);
 
-    let currentSongIndex = queue.currentSongIndex ?? queue.queue.indexOf(currentSongData.songId);
-    const duplicateIds: string[] = [];
-
-    const newQueue = queue.queue.filter((id) => {
-      const isADuplicate = queueSongIds.includes(id);
-      if (isADuplicate) duplicateIds.push(id);
-
-      return !isADuplicate;
-    });
-
-    for (const duplicateId of duplicateIds) {
-      const duplicateIdPosition = queue.queue.indexOf(duplicateId);
-
-      if (
-        duplicateIdPosition !== -1 &&
-        duplicateIdPosition < currentSongIndex &&
-        currentSongIndex - 1 >= 0
-      )
-        currentSongIndex -= 1;
-    }
-    newQueue.splice(currentSongIndex + 1, 0, ...queueSongIds);
-    updateQueueData(currentSongIndex, newQueue, undefined, false);
+    addToNext(queueSongIds, { removeDuplicates: false });
     addNewNotifications([
       {
         id: `${queueSongIds.length}PlayNext`,
@@ -78,55 +78,47 @@ const SimilarTracksContainer = (props: Props) => {
         iconName: 'shortcut'
       }
     ]);
-  }, [
-    similarTracks.sortedAvailTracks,
-    queue.currentSongIndex,
-    queue.queue,
-    currentSongData.songId,
-    updateQueueData,
-    addNewNotifications,
-    t
-  ]);
+  }, [similarSongs, addToNext, addNewNotifications, t]);
 
-  const availableSimilarTrackComponents = useMemo(
+  const similarTrackComponents = useMemo(
     () =>
-      similarTracks.sortedAvailTracks.map((track, index) => {
-        const { songData } = track;
-        const song = songData!;
-        return (
-          <Song
-            key={song.songId}
-            index={index}
-            isIndexingSongs={preferences?.isSongIndexingEnabled}
-            title={song.title}
-            artists={song.artists}
-            album={song.album}
-            artworkPaths={song.artworkPaths}
-            duration={song.duration}
-            songId={song.songId}
-            path={song.path}
-            isAFavorite={song.isAFavorite}
-            year={song.year}
-            isBlacklisted={song.isBlacklisted}
-            onPlayClick={handleSongPlayBtnClick}
-          />
-        );
-      }),
-    [handleSongPlayBtnClick, preferences?.isSongIndexingEnabled, similarTracks.sortedAvailTracks]
+      similarSongs.map(({ song }, index) => (
+        <Song
+          key={song.songId}
+          index={index}
+          isIndexingSongs={preferences?.isSongIndexingEnabled}
+          title={song.title}
+          artists={song.artists}
+          album={song.album}
+          artworkPaths={song.artworkPaths}
+          duration={song.duration}
+          songId={song.songId}
+          path={song.path}
+          reaction={song.reaction}
+          year={song.year}
+          isBlacklisted={song.isBlacklisted}
+          onPlayClick={handleSongPlayBtnClick}
+        />
+      )),
+    [handleSongPlayBtnClick, preferences?.isSongIndexingEnabled, similarSongs]
   );
 
-  const unAvailableSimilarTrackComponents = useMemo(
-    () =>
-      similarTracks.sortedUnAvailTracks.map((track) => {
-        const { title, url, artists } = track;
-        return <UnAvailableTrack title={title} artists={artists} url={url} key={url} />;
-      }),
-    [similarTracks.sortedUnAvailTracks]
-  );
+  const hasUnavailableTracks = (onlineSimilarTracks?.unAvailableTracks?.length ?? 0) > 0;
+  const hasOnlineMeta = Boolean(onlineSimilarTracks?.tags || onlineSimilarTracks?.stats);
+
+  if (similarTrackComponents.length === 0 && !hasUnavailableTracks && !hasOnlineMeta) return null;
 
   return (
     <div className="w-full">
-      {availableSimilarTrackComponents.length > 0 && (
+      {hasOnlineMeta && (
+        <OnlineTagsAndStats
+          tags={onlineSimilarTracks?.tags}
+          stats={onlineSimilarTracks?.stats}
+          className="mr-4"
+        />
+      )}
+
+      {similarTrackComponents.length > 0 && (
         <>
           <TitleContainer
             title={t('songInfoPage.similarTracksInLibrary')}
@@ -151,22 +143,32 @@ const SimilarTracksContainer = (props: Props) => {
                 : 'text-font-color-black dark:text-font-color-white'
             } !mt-8 mb-4`}
           />
-          <div className="my-2 flex flex-wrap">{availableSimilarTrackComponents}</div>
+          <div className="my-2 flex flex-wrap">{similarTrackComponents}</div>
         </>
       )}
-      {unAvailableSimilarTrackComponents.length > 0 && (
-        <>
+
+      {hasUnavailableTracks && (
+        <div className="mt-6">
           <TitleContainer
-            title={t('songInfoPage.otherSimilarTracks')}
-            titleClassName="text-xl! text-font-color-black font-normal! dark:text-font-color-white"
+            title={t('songInfoPage.otherSimilarTracks', 'More Similar Tracks on ListenBrainz')}
+            titleClassName="text-lg! text-font-color-black font-normal! dark:text-font-color-white"
             className={`title-container ${
               bodyBackgroundImage
                 ? 'text-font-color-white'
                 : 'text-font-color-black dark:text-font-color-white'
-            } !my-4`}
+            } mb-3`}
           />
-          <div className="flex flex-wrap">{unAvailableSimilarTrackComponents}</div>
-        </>
+          <div className="my-2 flex flex-wrap gap-2">
+            {onlineSimilarTracks!.unAvailableTracks.map((track) => (
+              <UnAvailableTrack
+                key={track.mbid ?? track.title}
+                title={track.title}
+                artists={track.artists}
+                url={track.url}
+              />
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

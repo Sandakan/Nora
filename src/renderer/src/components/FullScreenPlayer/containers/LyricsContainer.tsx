@@ -1,12 +1,14 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { store } from '@renderer/store/store';
+import { useSelector } from '@tanstack/react-store';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import LyricsMetadata from '../../LyricsPage/LyricsMetadata';
-import LyricLine from '../../LyricsPage/LyricLine';
+import useActiveLyricLine from '../../../hooks/useActiveLyricLine';
 import useSkipLyricsLines from '../../../hooks/useSkipLyricsLines';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 import i18n from '../../../i18n';
+import LyricLine from '../../LyricsPage/LyricLine';
+import LyricsMetadata from '../../LyricsPage/LyricsMetadata';
 
 type Props = {
   isLyricsVisible: boolean;
@@ -14,15 +16,16 @@ type Props = {
 };
 
 const LyricsContainer = (props: Props) => {
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
 
   const { isLyricsVisible, setIsLyricsAvailable } = props;
   const { t } = useTranslation();
 
   const [lyrics, setLyrics] = useState<SongLyrics | null | undefined>(null);
   useSkipLyricsLines(lyrics);
+  const activeLineIndex = useActiveLyricLine(lyrics?.lyrics?.parsedLyrics, lyrics?.lyrics?.offset);
 
   useEffect(() => {
     if (isLyricsVisible) {
@@ -83,8 +86,10 @@ const LyricsContainer = (props: Props) => {
           const { originalText: text, end = 0, start = 0 } = lyric;
           return (
             <LyricLine
+              playerType="full"
               key={index}
               index={index}
+              isActive={activeLineIndex === index}
               lyric={text}
               syncedLyrics={{ start, end }}
               translatedLyricLines={lyric.translatedTexts}
@@ -95,8 +100,10 @@ const LyricsContainer = (props: Props) => {
 
         const firstLine = (
           <LyricLine
+            playerType="full"
             key="..."
-            index={0}
+            index={-1}
+            isActive={activeLineIndex === -1}
             lyric="•••"
             syncedLyrics={{
               start: 0,
@@ -113,6 +120,7 @@ const LyricsContainer = (props: Props) => {
         return parsedLyrics.map((line, index) => {
           return (
             <LyricLine
+              playerType="full"
               key={index}
               index={index}
               lyric={line.originalText}
@@ -124,7 +132,7 @@ const LyricsContainer = (props: Props) => {
       }
     }
     return [];
-  }, [lyrics]);
+  }, [activeLineIndex, lyrics]);
 
   const lyricsSource = useMemo(() => {
     if (lyrics && lyrics?.lyrics) {
@@ -144,7 +152,7 @@ const LyricsContainer = (props: Props) => {
 
   return (
     <div
-      className={`mini-player-lyrics-container appear-from-bottom w-ful absolute top-0 flex h-full !max-h-screen w-full !max-w-full flex-col items-start overflow-auto pt-20 pr-[20%] pb-[25%] pl-20 transition-[filter] delay-200 select-none group-focus-within:brightness-50 group-focus-within/fullScreenPlayer:blur-xs group-hover/fullScreenPlayer:blur-xs group-hover/fullScreenPlayer:brightness-50 ${
+      className={`mini-player-lyrics-container appear-from-bottom w-ful absolute top-0 flex h-full max-h-screen! w-full max-w-full! flex-col items-start overflow-auto pt-20 pr-[20%] pb-[25%] pl-20 transition-[filter] delay-200 select-none group-focus-within:brightness-50 group-focus-within/fullScreenPlayer:blur-xs group-hover/fullScreenPlayer:blur-xs group-hover/fullScreenPlayer:brightness-50 ${
         !isCurrentSongPlaying ? 'blur-xs brightness-50' : ''
       }`}
       id="miniPlayerLyricsContainer"

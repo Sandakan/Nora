@@ -1,29 +1,26 @@
+import { store } from '@renderer/store/store';
+import { getRouteApi } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
 /* eslint-disable promise/catch-or-return */
 import { lazy, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { appPreferences } from '../../../../../package.json';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
-
 import useNetworkConnectivity from '../../hooks/useNetworkConnectivity';
-
+import hasDataChanged, { isDataChanged } from '../../utils/hasDataChanged';
 import Button from '../Button';
 import MainContainer from '../MainContainer';
-import SongArtwork from './SongArtwork';
-
-import SongNameInput from './input_containers/SongNameInput';
-import SongYearInput from './input_containers/SongYearInput';
-import SongArtistsInput from './input_containers/SongArtistsInput';
-import SongAlbumInput from './input_containers/SongAlbumInput';
-import SongGenresInput from './input_containers/SongGenresInput';
-import SongComposerInput from './input_containers/SongComposerInput';
-import SongLyricsEditorInput from './input_containers/SongLyricsEditorInput';
-import SongTrackNumberInput from './input_containers/SongTrackNumberInput';
 import SongAlbumArtistsInput from './input_containers/SongAlbumArtistInput';
-
-import hasDataChanged, { isDataChanged } from '../../utils/hasDataChanged';
-import { appPreferences } from '../../../../../package.json';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
+import SongAlbumInput from './input_containers/SongAlbumInput';
+import SongArtistsInput from './input_containers/SongArtistsInput';
+import SongComposerInput from './input_containers/SongComposerInput';
+import SongGenresInput from './input_containers/SongGenresInput';
+import SongLyricsEditorInput from './input_containers/SongLyricsEditorInput';
+import SongNameInput from './input_containers/SongNameInput';
+import SongTrackNumberInput from './input_containers/SongTrackNumberInput';
+import SongYearInput from './input_containers/SongYearInput';
+import SongArtwork from './SongArtwork';
 
 const SongMetadataResultsSelectPage = lazy(() => import('./SongMetadataResultsSelectPrompt'));
 const ResetTagsToDefaultPrompt = lazy(() => import('./ResetTagsToDefaultPrompt'));
@@ -35,7 +32,7 @@ export interface MetadataKeywords {
 }
 
 type ArtistResult = {
-  artistId?: string;
+  artistId?: number;
   name: string;
   artworkPath?: string;
   onlineArtworkPaths?: OnlineArtistArtworks;
@@ -43,19 +40,29 @@ type ArtistResult = {
 
 type AlbumResult = {
   title: string;
-  albumId?: string;
+  albumId?: number;
   noOfSongs?: number;
   artists?: string[];
   artworkPath?: string;
 };
 
-type GenreResult = { genreId?: string; name: string; artworkPath?: string };
+type GenreResult = { genreId?: number; name: string; artworkPath?: string };
 
 const { metadataEditingSupportedExtensions } = appPreferences;
 
-function SongTagsEditingPage() {
-  const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
+interface SongTagsEditingPageProps {
+  routeParams?: { songId: number };
+}
+
+const songTagsEditRouteApi = getRouteApi('/main-player/songs/$songId/edit');
+
+function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
+  const { songId: routeSongId } = songTagsEditRouteApi.useParams({
+    select: (params) => ({ songId: Number(params.songId) })
+  });
+  const effectiveRouteParams = routeParams ?? { songId: routeSongId };
+  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
 
   const { addNewNotifications, changePromptMenuData, updateCurrentSongData } =
     useContext(AppUpdateContext);
@@ -83,15 +90,25 @@ function SongTagsEditingPage() {
   const [genreResults, setGenreResults] = useState<GenreResult[]>([]);
 
   const [isMetadataUpdatesPending, setIsMetadataUpdatesPending] = useState(false);
+  const [fetchedSongPath, setFetchedSongPath] = useState<string>('');
 
-  const { songId, songPath, isKnownSource } = useMemo(
-    () => ({
-      songId: currentlyActivePage.data?.songId as string,
+  // Support both new route params and old Redux state for backwards compatibility
+  const { songId, songPath, isKnownSource } = useMemo(() => {
+    if (effectiveRouteParams?.songId) {
+      // New routing: use fetched path if available
+      return {
+        songId: effectiveRouteParams.songId,
+        songPath: fetchedSongPath,
+        isKnownSource: true
+      };
+    }
+    // Old routing (deprecated): from Redux state
+    return {
+      songId: currentlyActivePage.data?.songId as number,
       songPath: currentlyActivePage.data?.songPath as string,
       isKnownSource: (currentlyActivePage.data?.isKnownSource as boolean) ?? true
-    }),
-    [currentlyActivePage.data]
-  );
+    };
+  }, [effectiveRouteParams?.songId, fetchedSongPath, currentlyActivePage.data]);
 
   const pathExt = useMemo(() => window.api.utils.getExtension(songPath), [songPath]);
 
@@ -104,7 +121,7 @@ function SongTagsEditingPage() {
   const getSongId3Tags = useCallback(() => {
     if (songId)
       window.api.songUpdates
-        .getSongId3Tags(isKnownSource ? songId : songPath, isKnownSource)
+        .getSongId3Tags(isKnownSource ? String(songId) : songPath, isKnownSource)
         .then((res) => {
           if (res) {
             console.log(res);
@@ -125,6 +142,28 @@ function SongTagsEditingPage() {
   useEffect(() => {
     getSongId3Tags();
   }, [getSongId3Tags]);
+
+  // Fetch song path when using new route params
+  useEffect(() => {
+    if (!routeParams?.songId) return;
+
+    let isMounted = true;
+    setFetchedSongPath('');
+
+    window.api.audioLibraryControls
+      .getSongInfo([routeParams.songId])
+      .then((songs) => {
+        if (isMounted && songs && songs.length > 0) {
+          setFetchedSongPath(songs[0].path);
+        }
+        return undefined;
+      })
+      .catch((err) => console.error('Failed to fetch song path:', err));
+
+    return () => {
+      isMounted = false;
+    };
+  }, [routeParams?.songId]);
 
   useEffect(() => {
     const manageMetadataUpdatesInSongsTagsEditingPage = (e: Event) => {
@@ -282,7 +321,7 @@ function SongTagsEditingPage() {
     console.log(songInfo);
     window.api.songUpdates
       .updateSongId3Tags(
-        isKnownSource ? songId : songPath,
+        isKnownSource ? String(songId) : songPath,
         songInfo,
         songId === currentSongData.songId,
         isKnownSource
@@ -305,7 +344,7 @@ function SongTagsEditingPage() {
           //   },
           // ]);
           return window.api.songUpdates.getSongId3Tags(
-            isKnownSource ? songId : songPath,
+            isKnownSource ? String(songId) : songPath,
             isKnownSource
           );
         }
@@ -417,12 +456,12 @@ function SongTagsEditingPage() {
                     ? songInfo.artists.map((x) => x.name).join(', ')
                     : t('common.unknownArtist')}
                 </div>
-                <div className="song-album">{songInfo.album?.title}</div>
+                <div className="song-album">{songInfo.albums?.[0]?.title}</div>
                 <Button
                   label={t('songTagsEditingPage.searchMetadataOnInternet')}
                   iconName="download"
                   iconClassName="mr-2"
-                  className="download-data-from-lastfm-btn mt-4 w-fit"
+                  className="download-data-from-net-btn mt-4 w-fit"
                   clickHandler={fetchSongDataFromNet}
                   tooltipLabel={isOnline ? undefined : t('common.noInternet')}
                   isDisabled={!isOnline}
@@ -444,7 +483,7 @@ function SongTagsEditingPage() {
               <SongAlbumArtistsInput
                 artistResults={albumArtistResults}
                 albumArtistKeyword={albumArtistKeyword}
-                songAlbum={songInfo.album}
+                songAlbum={songInfo.albums?.[0]}
                 songAlbumArtists={songInfo.albumArtists}
                 updateAlbumArtistKeyword={updateAlbumArtistKeyword}
                 updateSongInfo={updateSongInfo}
@@ -455,7 +494,7 @@ function SongTagsEditingPage() {
                 albumResults={albumResults}
                 updateAlbumKeyword={updateAlbumKeyword}
                 updateSongInfo={updateSongInfo}
-                songAlbum={songInfo.album}
+                songAlbum={songInfo.albums?.[0]}
               />
               {/* SONG GENRES */}
               <SongGenresInput
@@ -479,7 +518,7 @@ function SongTagsEditingPage() {
                 songId={songId}
                 songArtists={songInfo.artists}
                 songPath={songPath}
-                album={songInfo.album?.title}
+                album={songInfo.albums?.[0]?.title}
                 duration={songInfo.duration}
                 synchronizedLyrics={songInfo.synchronizedLyrics}
                 unsynchronizedLyrics={songInfo.unsynchronizedLyrics}

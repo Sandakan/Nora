@@ -1,5 +1,7 @@
 import { useId } from 'react';
+
 import Img from '../Img';
+import { parseMarkdownLinks } from './parseReleaseNoteText';
 
 export interface VersionNoteProps {
   note: string;
@@ -11,7 +13,7 @@ const VersionNote = (props: VersionNoteProps) => {
   const key = useId();
   return (
     <li className="mb-1 font-normal last:mb-4 dark:font-light" key={key}>
-      {note}
+      {parseMarkdownLinks(note)}
       {artworkPath && (
         <>
           <br />

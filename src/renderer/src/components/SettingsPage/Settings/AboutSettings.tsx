@@ -1,30 +1,27 @@
+import { settingsQuery } from '@renderer/queries/settings';
+import { store } from '@renderer/store/store';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useContext, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
-
-import Img from '../../Img';
-import Hyperlink from '../../Hyperlink';
-import Button from '../../Button';
-import AppStats from './AppStats';
-
-import calculateElapsedTime from '../../../utils/calculateElapsedTime';
-import storage from '../../../utils/localStorage';
-
-import { version, author, homepage, bugs, urls } from '../../../../../../package.json';
-import openSourceLicenses from '../../../../../../open_source_licenses.txt?raw';
 import appLicense from '../../../../../../LICENSE.txt?raw';
-import localReleaseNotes from '../../../../../../release-notes.json';
-
-import AppIcon from '../../../assets/images/webp/logo_light_mode.webp';
-import GithubDarkIcon from '../../../assets/images/svg/github.svg';
-import GithubLightIcon from '../../../assets/images/svg/github-white.svg';
-import DiscordDarkIcon from '../../../assets/images/svg/discord_light_mode.svg';
+import openSourceLicenses from '../../../../../../open_source_licenses.txt?raw';
+import { version, author, homepage, bugs, urls } from '../../../../../../package.json';
 import DiscordLightIcon from '../../../assets/images/svg/discord_dark_mode.svg';
+import DiscordDarkIcon from '../../../assets/images/svg/discord_light_mode.svg';
+import GithubLightIcon from '../../../assets/images/svg/github-white.svg';
+import GithubDarkIcon from '../../../assets/images/svg/github.svg';
+import AppIcon from '../../../assets/images/webp/logo_light_mode.webp';
 import SLFlag from '../../../assets/images/webp/sl-flag.webp';
-import { store } from '@renderer/store/store';
 import { useStore } from '@tanstack/react-store';
 import CollapsibleSection from "./CollapsibleSection";
+import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
+import calculateElapsedTime from '../../../utils/calculateElapsedTime';
+import Button from '../../Button';
+import Hyperlink from '../../Hyperlink';
+import Img from '../../Img';
+import AppStats from './AppStats';
 
 const ReleaseNotesPrompt = lazy(() => import('../../ReleaseNotesPrompt/ReleaseNotesPrompt'));
 const ResetAppConfirmationPrompt = lazy(() => import('../ResetAppConfirmationPrompt'));
@@ -34,27 +31,20 @@ const ClearLocalStoragePrompt = lazy(() => import('../ClearLocalStoragePrompt'))
 const OpenLinkConfirmPrompt = lazy(() => import('../../OpenLinkConfirmPrompt'));
 
 const AboutSettings = () => {
-  const isDarkMode = useStore(store, (state) => state.isDarkMode);
+  const {
+    data: { isDarkMode }
+  } = useSuspenseQuery({
+    ...settingsQuery.all,
+    select: (data) => ({ isDarkMode: data.isDarkMode })
+  });
+  const appUpdateInfo = useSelector(store, (state) => state.appUpdateInfo);
   const { changePromptMenuData, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
-  const currentVersionReleasedDate = useMemo(() => {
-    const { versions } = localReleaseNotes;
+  const buildTime =
+    typeof __APP_BUILD_TIME__ !== 'undefined' ? __APP_BUILD_TIME__ : new Date().toISOString();
 
-    for (let i = 0; i < versions.length; i += 1) {
-      if (versions[i].version === version) {
-        return versions[i].releaseDate;
-      }
-    }
-    return undefined;
-  }, []);
-
-  const elapsed = useMemo(() => {
-    if (currentVersionReleasedDate) {
-      return calculateElapsedTime(currentVersionReleasedDate);
-    }
-    return undefined;
-  }, [currentVersionReleasedDate]);
+  const elapsed = useMemo(() => calculateElapsedTime(buildTime), [buildTime]);
 
   return (
     <li className="main-container about-container" id="about-settings-container">
@@ -79,21 +69,19 @@ const AboutSettings = () => {
                   <>
                     &bull;{' '}
                     <span
-                      title={
-                        currentVersionReleasedDate
-                          ? t('settingsPage.releasedOn', {
-                              val: new Date(currentVersionReleasedDate),
-                              formatParams: {
-                                val: {
-                                  weekday: 'long',
-                                  year: 'numeric',
-                                  month: 'long',
-                                  day: 'numeric'
-                                }
-                              }
-                            })
-                          : undefined
-                      }
+                      title={t('settingsPage.builtOn', {
+                        val: new Date(buildTime),
+                        formatParams: {
+                          val: {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          }
+                        }
+                      })}
                     >
                       ({elapsed.elapsedString})
                     </span>
@@ -237,6 +225,35 @@ const AboutSettings = () => {
             }
           />
           <Button
+            iconName={appUpdateInfo.state === 'DOWNLOADED' ? 'restart_alt' : 'system_update'}
+            iconClassName="material-icons-round-outlined"
+            className="check-for-updates-btn mb-4"
+            label={
+              appUpdateInfo.state === 'DOWNLOADED'
+                ? t('common.restartAndInstall', 'Restart & Install')
+                : appUpdateInfo.state === 'DOWNLOADING'
+                  ? t('releaseNotesPrompt.downloadingUpdate', {
+                      defaultValue: 'Downloading update... ({{progress}}%)',
+                      progress:
+                        typeof appUpdateInfo.downloadProgress === 'number'
+                          ? appUpdateInfo.downloadProgress
+                          : 0
+                    })
+                  : t('settingsPage.checkForUpdates', 'Check for updates')
+            }
+            isDisabled={appUpdateInfo.state === 'CHECKING' || appUpdateInfo.state === 'DOWNLOADING'}
+            pendingAnimationOnDisabled={
+              appUpdateInfo.state === 'CHECKING' || appUpdateInfo.state === 'DOWNLOADING'
+            }
+            clickHandler={() => {
+              if (appUpdateInfo.state === 'DOWNLOADED') {
+                void window.api.appUpdates.quitAndInstallUpdate();
+              } else {
+                void window.api.appUpdates.checkForUpdates({ isManual: true });
+              }
+            }}
+          />
+          <Button
             iconName="receipt_long"
             className="open-source-licenses-btn mb-4"
             label={t('settingsPage.openSourceLicenses')}
@@ -354,7 +371,7 @@ const AboutSettings = () => {
               setIsPending(true);
 
               return window.api.settingsHelpers
-                .exportAppData(JSON.stringify(storage.getAllItems()))
+                .exportAppData()
                 .finally(() => {
                   setIsDisabled(false);
                   setIsPending(false);
@@ -373,10 +390,6 @@ const AboutSettings = () => {
 
               return window.api.settingsHelpers
                 .importAppData()
-                .then((res) => {
-                  if (res) storage.setAllItems(res);
-                  return undefined;
-                })
                 .finally(() => {
                   setIsDisabled(false);
                   setIsPending(false);

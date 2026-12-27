@@ -1,17 +1,24 @@
 import { createReadStream, existsSync, statSync } from 'fs';
-import logger from './logger';
-import mime from 'mime';
-import { net } from 'electron';
 import { pathToFileURL } from 'url';
+
+import { net } from 'electron';
+import mime from 'mime';
+
+import logger from './logger';
 
 export const handleFileProtocol = async (req: GlobalRequest) => {
   try {
     const { pathname } = new URL(req.url);
-    const decodedPath = decodeURI(pathname);
+    const decodedPath = decodeURIComponent(pathname);
+    // Only strip leading slashes on Windows where the drive letter path (e.g. "C:/Users/...")
+    // must not start with a slash. On Linux/macOS the path is absolute and REQUIRES the
+    // leading slash, otherwise it becomes a cwd-relative path and breaks when the app
+    // is not launched from the filesystem root.
     const filePath =
-      process.platform === 'darwin' ? decodedPath : decodedPath.replace(/^[/\\]{1,2}/gm, '');
+      process.platform === 'win32' ? decodedPath.replace(/^[/\\]{1,2}/gm, '') : decodedPath;
 
     if (!existsSync(filePath)) {
+      logger.warn('File not found via nora:// protocol', { url: req.url, filePath });
       return new Response('File not found', { status: 404 });
     }
 
@@ -32,7 +39,14 @@ export const handleFileProtocol = async (req: GlobalRequest) => {
       const start = parseInt(parts[0], 10);
       const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
 
-      if (start >= fileSize || end >= fileSize || start > end) {
+      if (
+        Number.isNaN(start) ||
+        Number.isNaN(end) ||
+        start < 0 ||
+        start >= fileSize ||
+        end >= fileSize ||
+        start > end
+      ) {
         return new Response(null, {
           status: 416,
           headers: { ...headers, 'Content-Range': `bytes */${fileSize}` }
@@ -55,6 +69,8 @@ export const handleFileProtocol = async (req: GlobalRequest) => {
               // Stream might be closed, ignore the error
               if (controller.desiredSize !== null) {
                 controller.error(error);
+              } else {
+                fileStream.destroy();
               }
             }
           });
@@ -62,7 +78,7 @@ export const handleFileProtocol = async (req: GlobalRequest) => {
           fileStream.on('end', () => {
             try {
               controller.close();
-            } catch (error) {
+            } catch {
               // Stream might already be closed, ignore the error
             }
           });
@@ -70,7 +86,7 @@ export const handleFileProtocol = async (req: GlobalRequest) => {
           fileStream.on('error', (error) => {
             try {
               controller.error(error);
-            } catch (err) {
+            } catch {
               // Stream might already be closed, ignore the error
             }
           });

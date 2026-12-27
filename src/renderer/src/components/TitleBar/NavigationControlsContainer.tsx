@@ -1,10 +1,11 @@
-import { useTranslation } from 'react-i18next';
-import Button from '../Button';
-import { useStore } from '@tanstack/react-store';
-import { store } from '../../store/store';
 import { useRouter } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
+import { useTranslation } from 'react-i18next';
 
-type Props = { disableHomeButton?: boolean };
+import { store } from '../../store/store';
+import Button from '../Button';
+
+type Props = { disableHomeButton?: boolean; className?: string };
 
 const NavigationControlsContainer = (props: Props) => {
   const { history, navigate } = useRouter();
@@ -13,16 +14,18 @@ const NavigationControlsContainer = (props: Props) => {
 
   // const canGoForward = history.index < history.entries.length - 1;
 
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  // const pageHistoryIndex = useStore(store, (state) => state.navigationHistory.pageHistoryIndex);
-  // const noOfPagesInHistory = useStore(store, (state) => state.navigationHistory.history.length - 1);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  // const pageHistoryIndex = useSelector(store, (state) => state.navigationHistory.pageHistoryIndex);
+  // const noOfPagesInHistory = useSelector(store, (state) => state.navigationHistory.history.length - 1);
 
   const { t } = useTranslation();
 
-  const { disableHomeButton = false } = props;
+  const { disableHomeButton = false, className = '' } = props;
 
   return (
-    <div className="navigation-controls-container flex w-fit items-center justify-between gap-2">
+    <div
+      className={`navigation-controls-container flex w-fit items-center justify-between gap-2 ${className}`}
+    >
       <Button
         iconName="arrow_back"
         iconClassName="material-icons-round-outlined text-xl!"

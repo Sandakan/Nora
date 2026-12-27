@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "skills": {
+    "drizzle": {
+      "source": "./node_modules/drizzle-kit/skills",
+      "sourceType": "local",
+      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9"
+    },
+    "migrate-oxfmt": {
+      "source": "oxc-project/oxc",
+      "sourceType": "github",
+      "computedHash": "fc449b4f93e2735ee0826d99d84c6a3b2d615fa9fece4153db9246a8dd497c09"
+    },
+    "migrate-oxlint": {
+      "source": "oxc-project/oxc",
+      "sourceType": "github",
+      "computedHash": "cda2f068d90f131aa28a1838c42c43bdad1be0c5a522dd0901dd938c0878efcb"
+    }
+  }
+}

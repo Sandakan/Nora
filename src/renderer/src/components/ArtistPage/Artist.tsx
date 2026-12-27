@@ -1,8 +1,10 @@
 import { store } from '@renderer/store/store';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
 import DefaultArtistCover from '../../assets/images/webp/artist_cover_default.webp';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import Button from '../Button';
@@ -13,26 +15,26 @@ import NavLink from '../NavLink';
 interface ArtistProp {
   index: number;
   className?: string;
-  artistId: string;
+  artistId: number;
   name: string;
   artworkPaths: ArtworkPaths;
-  songIds: string[];
+  songIds: number[];
   onlineArtworkPaths?: {
     picture_small: string;
     picture_medium: string;
   };
   isAFavorite: boolean;
-  selectAllHandler?: (_upToId?: string) => void;
+  selectAllHandler?: (_upToId?: number) => void;
   appearFromBottom?: boolean;
 }
 
 export const Artist = (props: ArtistProp) => {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const queue = useSelector(store, (state) => state.queue);
 
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -50,7 +52,11 @@ export const Artist = (props: ArtistProp) => {
   const [isAFavorite, setIsAFavorite] = useState(props.isAFavorite);
 
   const goToArtistInfoPage = useCallback(
-    () => navigate({ to: '/main-player/artists/$artistId', params: { artistId: props.artistId } }),
+    () =>
+      navigate({
+        to: '/main-player/artists/$artistId',
+        params: { artistId: String(props.artistId) }
+      }),
     [navigate, props.artistId]
   );
 
@@ -61,7 +67,7 @@ export const Artist = (props: ArtistProp) => {
         .then((songs) => {
           if (Array.isArray(songs))
             return createQueue(
-              songs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+              songs.filter(isSongPlayableInQueue).map((song) => song.songId),
               'artist',
               isShuffle,
               props.artistId,
@@ -90,7 +96,7 @@ export const Artist = (props: ArtistProp) => {
         .then((songsData) => {
           if (Array.isArray(songsData) && songsData.length > 0) {
             return createQueue(
-              songsData.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+              songsData.filter(isSongPlayableInQueue).map((song) => song.songId),
               'artist',
               isShuffling,
               props.artistId,
@@ -152,7 +158,7 @@ export const Artist = (props: ArtistProp) => {
                 .map((artist) => artist.songs.map((song) => song.songId))
                 .flat();
               const uniqueSongIds = [...new Set(songIds)];
-              updateQueueData(undefined, [...queue.queue, ...uniqueSongIds], false);
+              updateQueueData(undefined, [...queue.songIds, ...uniqueSongIds], false);
               return addNewNotifications([
                 {
                   id: `${uniqueSongIds.length}AddedToQueueFromMultiSelection`,
@@ -164,7 +170,7 @@ export const Artist = (props: ArtistProp) => {
               ]);
             });
           }
-          updateQueueData(undefined, [...queue.queue, ...props.songIds], false, false);
+          updateQueueData(undefined, [...queue.songIds, ...props.songIds], false, false);
           return addNewNotifications([
             {
               id: 'addSongsToQueue',
@@ -250,7 +256,7 @@ export const Artist = (props: ArtistProp) => {
     playArtistSongsForMultipleSelections,
     playArtistSongs,
     updateQueueData,
-    queue.queue,
+    queue.songIds,
     props.songIds,
     props.artistId,
     addNewNotifications,
@@ -294,7 +300,7 @@ export const Artist = (props: ArtistProp) => {
   return (
     <NavLink
       to="/main-player/artists/$artistId"
-      params={{ artistId: props.artistId }}
+      params={{ artistId: String(props.artistId) }}
       preload={isMultipleSelectionEnabled ? false : undefined}
       // style={{ animationDelay: `${50 * (props.index + 1)}ms` }}
       className={`artist ${appearFromBottom && 'appear-from-bottom'} hover:bg-background-color-2/50 dark:hover:bg-dark-background-color-2/50 mr-2 flex h-44 w-40 cursor-pointer flex-col justify-between overflow-hidden rounded-lg p-4 ${

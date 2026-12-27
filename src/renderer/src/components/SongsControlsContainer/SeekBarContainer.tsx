@@ -1,12 +1,14 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { store } from '@renderer/store/store';
+import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
+
 import calculateTime from '../../utils/calculateTime';
 import SeekBarSlider from '../SeekBarSlider';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 
 const SeekBarContainer = () => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
 
   const [songPos, setSongPos] = useState(0);
 

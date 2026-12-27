@@ -27,6 +27,9 @@ export interface ButtonProps {
   pendingAnimationOnDisabled?: boolean;
   style?: CSSProperties;
   onContextMenu?: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => void;
+  onDoubleClick?: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => void;
+  onMouseEnter?: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => void;
+  onMouseLeave?: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => void;
   removeFocusOnClick?: boolean;
   children?: string;
 }
@@ -44,6 +47,9 @@ const Button = memo((props: ButtonProps) => {
     tooltipLabel = label,
     pendingAnimationOnDisabled = false,
     onContextMenu,
+    onDoubleClick,
+    onMouseEnter,
+    onMouseLeave,
     isDisabled = false,
     isVisible = true,
     style,
@@ -96,9 +102,17 @@ const Button = memo((props: ButtonProps) => {
           clickHandler(e, updateIsDisabled, updateIsPending);
         }
       }}
+      onDoubleClick={(e) => {
+        if (!isButtonDisabled && onDoubleClick) {
+          if (removeFocusOnClick) e.currentTarget.blur();
+          onDoubleClick(e);
+        }
+      }}
       title={tooltipLabel || label}
       disabled={isButtonDisabled}
       onContextMenu={onContextMenu}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       style={style}
     >
       {isStatusPending && isButtonDisabled ? (

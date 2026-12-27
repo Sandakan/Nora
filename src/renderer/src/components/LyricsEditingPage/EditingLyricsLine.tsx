@@ -1,11 +1,10 @@
+import { useLyricsEditorSettings } from '@renderer/hooks/useSettings';
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 
+import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import Button from '../Button';
 import EditingLyricWord from './EditingLyricWord';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 
 interface Props extends ExtendedEditingLyricsLineData {
   isPlaying: boolean;
@@ -40,7 +39,7 @@ const reducerFunction = (
 };
 
 const EditingLyricsLine = (props: Props) => {
-  const lyricsEditorSettings = useStore(store, (state) => state.localStorage.lyricsEditorSettings);
+  const { lyricsEditorSettings } = useLyricsEditorSettings();
 
   const { updateSongPosition } = useContext(AppUpdateContext);
   const { t } = useTranslation();

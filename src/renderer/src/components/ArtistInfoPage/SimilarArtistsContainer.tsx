@@ -1,30 +1,25 @@
+import { store } from '@renderer/store/store';
+import { useStore } from '@tanstack/react-store';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Artist } from '../ArtistPage/Artist';
-import UnAvailableArtist from './UnAvailableArtist';
 import TitleContainer from '../TitleContainer';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
+import UnAvailableArtist from './UnAvailableArtist';
 
 type Props = { similarArtists: SimilarArtistInfo };
 
-const SimilarArtistsContainer = (props: Props) => {
+const SimilarArtistsContainer = ({ similarArtists }: Props) => {
   const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-
   const { t } = useTranslation();
 
-  const { similarArtists } = props;
-  //   const [similarArtists, setSimilarArtists] = useState<SimilarArtistInfo>(
-  //     { availableArtists: [], unAvailableArtists: [] },
-  //   );
-
   const { availArtistComponents, unAvailArtistComponents } = useMemo(() => {
-    if (similarArtists) {
-      const { availableArtists = [], unAvailableArtists = [] } = similarArtists;
+    const { availableArtists = [], unAvailableArtists = [] } = similarArtists;
 
-      const availableArtistsComponents = availableArtists.map((availArtist, index) => {
-        const artistData = availArtist.artistData!;
+    const availableArtistsComponents = availableArtists
+      .filter((a): a is SimilarArtist & { artistData: Artist } => Boolean(a.artistData))
+      .map((availArtist, index) => {
+        const artistData = availArtist.artistData;
         return (
           <Artist
             index={index}
@@ -36,33 +31,32 @@ const SimilarArtistsContainer = (props: Props) => {
             onlineArtworkPaths={artistData.onlineArtworkPaths}
             songIds={artistData.songs.map((song) => song.songId)}
             isAFavorite={artistData.isAFavorite}
-            //   selectAllHandler={selectAllHandler}
           />
         );
       });
 
-      const unAvailableArtistsComponents = unAvailableArtists.map((unAvailArtist) => {
-        const { name, url } = unAvailArtist;
-        return <UnAvailableArtist key={url} name={name} url={url} />;
-      });
+    const unAvailableArtistsComponents = unAvailableArtists.map((unAvailArtist) => (
+      <UnAvailableArtist
+        key={unAvailArtist.mbid ?? unAvailArtist.url}
+        name={unAvailArtist.name}
+        url={unAvailArtist.url}
+      />
+    ));
 
-      return {
-        unAvailArtistComponents: unAvailableArtistsComponents,
-        availArtistComponents: availableArtistsComponents
-      };
-    }
     return {
-      unAvailArtistComponents: [],
-      availArtistComponents: []
+      availArtistComponents: availableArtistsComponents,
+      unAvailArtistComponents: unAvailableArtistsComponents
     };
   }, [similarArtists]);
+
+  if (availArtistComponents.length === 0 && unAvailArtistComponents.length === 0) return null;
 
   return (
     <div className="pl-8">
       {availArtistComponents.length > 0 && (
         <>
           <TitleContainer
-            title={t('artistInfoPage.similarArtistsInLibrary')}
+            title={t('artistInfoPage.similarArtistsInLibrary', 'Similar Artists in Your Library')}
             titleClassName="text-2xl! text-font-color-black dark:text-font-color-white"
             className={`title-container ${
               bodyBackgroundImage
@@ -76,7 +70,7 @@ const SimilarArtistsContainer = (props: Props) => {
       {unAvailArtistComponents.length > 0 && (
         <>
           <TitleContainer
-            title={t('artistInfoPage.otherSimilarArtists')}
+            title={t('artistInfoPage.otherSimilarArtists', 'Other Similar Artists')}
             titleClassName="text-2xl! text-font-color-black font-normal! dark:text-font-color-white"
             className={`title-container ${
               bodyBackgroundImage

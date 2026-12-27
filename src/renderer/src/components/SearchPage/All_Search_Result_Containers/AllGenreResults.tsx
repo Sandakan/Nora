@@ -1,9 +1,10 @@
+import { store } from '@renderer/store/store';
+import { useSelector } from '@tanstack/react-store';
+
+import useSelectAllHandler from '../../../hooks/useSelectAllHandler';
 import Genre from '../../GenresPage/Genre';
 import SecondaryContainer from '../../SecondaryContainer';
-import useSelectAllHandler from '../../../hooks/useSelectAllHandler';
 import VirtualizedGrid from '../../VirtualizedGrid';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 
 type Props = { genreData: Genre[] };
 
@@ -11,7 +12,7 @@ const MIN_ITEM_WIDTH = 320;
 const MIN_ITEM_HEIGHT = 180;
 
 const AllGenreResults = (prop: Props) => {
-  const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
+  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
 
   const { genreData } = prop;
 

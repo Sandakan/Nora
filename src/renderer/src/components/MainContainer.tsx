@@ -11,6 +11,7 @@ import {
   type UIEvent,
   forwardRef
 } from 'react';
+
 import ErrorBoundary from './ErrorBoundary';
 
 interface MainContainerProp {
@@ -58,7 +59,7 @@ const MainContainer = forwardRef((props: MainContainerProp, ref: ForwardedRef<HT
         onScroll={onScroll}
         role={(role ?? focusable) ? 'none' : undefined}
         ref={ref}
-        tabIndex={focusable ? 1 : undefined}
+        tabIndex={focusable ? 0 : undefined}
         onFocus={onFocus}
         onBlur={onBlur}
         autoFocus={focusable && autoFocus}

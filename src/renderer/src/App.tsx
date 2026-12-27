@@ -1,47 +1,44 @@
 // ? BASE IMPORTS
-import { lazy, useCallback, useEffect, useMemo, useRef } from 'react';
+import { lazy, useCallback, useMemo, useRef } from 'react';
+
 import './assets/styles/styles.css';
 import 'material-symbols/rounded.css';
-
+// ? MAIN APP COMPONENTS
+import ErrorBoundary from './components/ErrorBoundary';
 // ? CONTEXTS
 import { AppUpdateContext, type AppUpdateContextType } from './contexts/AppUpdateContext';
-import { initializeQueue } from './other/queueSingleton';
 // import { SongPositionContext } from './contexts/SongPositionContext';
-
+import { useAppLifecycle } from './hooks/useAppLifecycle';
+import { useAppUpdates } from './hooks/useAppUpdates';
+import { useAudioPlayer } from './hooks/useAudioPlayer';
+import { useContextMenu } from './hooks/useContextMenu';
+import { useDataSync } from './hooks/useDataSync';
+import { useDynamicTheme } from './hooks/useDynamicTheme';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useMultiSelection } from './hooks/useMultiSelection';
 // ? HOOKS
 import useNetworkConnectivity from './hooks/useNetworkConnectivity';
-import { useAudioPlayer } from './hooks/useAudioPlayer';
-import { useWindowManagement } from './hooks/useWindowManagement';
 import { useNotifications } from './hooks/useNotifications';
-import { useDynamicTheme } from './hooks/useDynamicTheme';
-import { useMultiSelection } from './hooks/useMultiSelection';
-import { usePromptMenu } from './hooks/usePromptMenu';
-import { useContextMenu } from './hooks/useContextMenu';
-import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { useAppLifecycle } from './hooks/useAppLifecycle';
-import { useDataSync } from './hooks/useDataSync';
-import { useMediaSession } from './hooks/useMediaSession';
-import { useDiscordRpc } from './hooks/useDiscordRpc';
-import { useAppUpdates } from './hooks/useAppUpdates';
-import { useListeningData } from './hooks/useListeningData';
-import { useQueueManagement } from './hooks/useQueueManagement';
 import { usePlaybackErrors } from './hooks/usePlaybackErrors';
 import { usePlaybackSettings } from './hooks/usePlaybackSettings';
 import { usePlayerControl } from './hooks/usePlayerControl';
 import { usePlayerNavigation } from './hooks/usePlayerNavigation';
-
-// ? MAIN APP COMPONENTS
-import ErrorBoundary from './components/ErrorBoundary';
+import { usePromptMenu } from './hooks/usePromptMenu';
+import { useQueueManagement } from './hooks/useQueueManagement';
+import { useUpNextPopup } from './hooks/useUpNextPopup';
+import { useUserPreferences } from './hooks/useUserPreferences';
+import { useWindowManagement } from './hooks/useWindowManagement';
 
 // ? PROMPTS
 const SongUnplayableErrorPrompt = lazy(() => import('./components/SongUnplayableErrorPrompt'));
 
 // ? SCREENS
 
-// ? UTILS
-import { dispatch, store } from './store/store';
 // import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 import { Outlet } from '@tanstack/react-router';
+
+// ? UTILS
+import { dispatch, store } from './store/store';
 
 // ? / / / / / / /  PLAYER DEFAULT OPTIONS / / / / / / / / / / / / / /
 // player.addEventListener('player/trackchange', (e) => {
@@ -57,19 +54,21 @@ updateNetworkStatus();
 window.addEventListener('online', updateNetworkStatus);
 window.addEventListener('offline', updateNetworkStatus);
 
-// console.log('Command line args', window.api.properties.commandLineArgs);
+/**
+ * Root application component that bootstraps the audio player/queue, initializes app-wide hooks and
+ * integrations, and provides update/context values to the UI tree.
+ *
+ * Initializes the queue singleton, audio player and queue wiring, playback/error handling, window
+ * and queue management, media session and OS integrations, keyboard shortcuts, app lifecycle, and
+ * other global hooks (network, theme, notifications, preferences, data sync). Wraps the routed UI
+ * in an ErrorBoundary and supplies AppUpdateContext to descendants.
+ *
+ * @returns The top-level React element containing the application UI and providers
+ */
 
 export default function App() {
-  // ? INITIALIZE QUEUE (singleton with store sync)
-  // This must be called before useAudioPlayer to ensure queue is ready
-  useEffect(() => {
-    initializeQueue();
-  }, []);
-
-  // ? INITIALIZE PLAYER AND QUEUE (singleton instances via custom hooks)
+  // ? INITIALIZE PLAYER AND QUEUE (thin IPC client adapters)
   const player = useAudioPlayer();
-  const audio = player.audio;
-  const playerQueue = player.queue; // Access properties directly from AudioPlayer instance
 
   // const [content, dispatch] = useReducer(reducer, DEFAULT_REDUCER_DATA);
   // // Had to use a Ref in parallel with the Reducer to avoid an issue that happens when using content.* not giving the intended data in useCallback functions even though it was added as a dependency of that function.
@@ -102,6 +101,10 @@ export default function App() {
   // Note: Global click listener is now handled automatically inside the hook
   const { updateContextMenuData } = useContextMenu();
 
+  // ? INITIALIZE USER PREFERENCES
+  // User preferences hook loads keyboard shortcuts, equalizer preset, and ignored items from database
+  useUserPreferences();
+
   // ? INITIALIZE KEYBOARD SHORTCUTS
   // Keyboard shortcuts hook handles all keyboard shortcuts and their actions
   // Will be initialized after all other dependencies are defined
@@ -112,8 +115,9 @@ export default function App() {
   useDataSync();
 
   // ? INITIALIZE PLAYBACK ERRORS
-  // Playback errors hook handles error management and retry logic
-  const { managePlaybackErrors } = usePlaybackErrors(audio, changePromptMenuData);
+  // Playback errors hook subscribes to Main PlaybackService error events
+  const skipForwardRef = useRef<(() => void) | undefined>(undefined);
+  usePlaybackErrors(player, changePromptMenuData, skipForwardRef);
 
   // ? INITIALIZE PLAYBACK SETTINGS
   // Playback settings hook handles repeat, volume, mute, position, favorites, and equalizer
@@ -122,53 +126,29 @@ export default function App() {
     toggleMutedState,
     updateVolume,
     updateSongPosition,
+    setCurrentSongReaction,
     toggleIsFavorite,
+    toggleIsDisliked,
     updateEqualizerOptions
-  } = usePlaybackSettings(audio);
-
-  // ? INITIALIZE LISTENING DATA
-  // Listening data hook handles recording song playback sessions for analytics
-  const { recordListeningData } = useListeningData(audio);
-
-  // ? WIRE UP LISTENING DATA RECORDING TO PLAYER EVENTS
-  // Listen for songLoaded events from AudioPlayer to record listening data
-  useEffect(() => {
-    const handleSongLoaded = (songData: AudioPlayerData) => {
-      recordListeningData(songData.songId, songData.duration, false, true);
-    };
-
-    player.on('songLoaded', handleSongLoaded);
-
-    return () => {
-      player.off('songLoaded', handleSongLoaded);
-    };
-  }, [player, recordListeningData]);
+  } = usePlaybackSettings(player);
 
   // ? INITIALIZE PLAYER CONTROL
-  // Player control hook handles play/pause, song loading, and player state management
   const {
     toggleSongPlayback,
     playSong,
     playSongFromUnknownSource,
     updateCurrentSongData,
     clearAudioPlayerData,
-    updateCurrentSongPlaybackState,
-    refStartPlay
-  } = usePlayerControl(
-    player, // Pass AudioPlayer instance instead of audio element
-    playerQueue,
-    recordListeningData,
-    managePlaybackErrors,
-    changePromptMenuData,
-    addNewNotifications
-  );
+    updateCurrentSongPlaybackState
+  } = usePlayerControl(player, changePromptMenuData, addNewNotifications);
 
   // ? INITIALIZE PLAYER NAVIGATION
-  // Player navigation hook handles skip forward/backward and queue navigation
-  // Songs are auto-loaded by AudioPlayer on queue position changes
   const { changeQueueCurrentSongIndex, handleSkipBackwardClick, handleSkipForwardClick } =
-    usePlayerNavigation(player, playerQueue, toggleSongPlayback, recordListeningData);
+    usePlayerNavigation();
+  skipForwardRef.current = handleSkipForwardClick;
 
+  // ? UP NEXT POPUP TRIGGER
+  const { registerUpNextPopupFn, showUpNextSongPopup } = useUpNextPopup();
   // ? INITIALIZE APP UPDATES
   // App updates hook handles checking for updates and showing release notes
   const { updateAppUpdatesState } = useAppUpdates({
@@ -204,29 +184,13 @@ export default function App() {
     toggleQueueShuffle,
     toggleShuffling,
     changeUpNextSongData
-  } = useQueueManagement({
-    playerQueue,
-    playSong
-  });
+  } = useQueueManagement();
 
   const updatePlayerType = useCallback((type: PlayerTypes) => {
     if (store.state.playerType !== type) {
       dispatch({ type: 'UPDATE_PLAYER_TYPE', data: type });
     }
   }, []);
-
-  // ? INITIALIZE MEDIA SESSION
-  // Media session hook handles OS-level media controls and browser media notifications
-  useMediaSession(audio, {
-    toggleSongPlayback,
-    handleSkipBackwardClick,
-    handleSkipForwardClick,
-    updateSongPosition
-  });
-
-  // ? INITIALIZE DISCORD RPC
-  // Discord RPC hook handles Discord Rich Presence integration
-  useDiscordRpc(audio);
 
   // Set up keyboard shortcuts with all required dependencies
   useKeyboardShortcuts({
@@ -238,34 +202,24 @@ export default function App() {
     toggleShuffling,
     toggleRepeat,
     toggleIsFavorite,
+    toggleIsDisliked,
     addNewNotifications,
     updatePlayerType,
     toggleMultipleSelections,
     changePromptMenuData
   });
 
-  // Initialize app lifecycle (startup, localStorage sync, queue initialization, event listeners)
+  // Initialize app lifecycle (startup, playback/queue initialization, event listeners)
   // Must be called after all dependencies are defined
   // This hook now manages all player event listeners, IPC controls, and lifecycle events
   useAppLifecycle({
-    audio: player, // Pass AudioPlayer instance
-    playerQueue,
-    toggleShuffling,
-    toggleRepeat,
+    audio: player,
     playSongFromUnknownSource,
-    playSong,
-    createQueue,
-    changeUpNextSongData,
-    managePlaybackErrors,
-    toggleSongPlayback,
-    handleSkipBackwardClick,
-    handleSkipForwardClick,
-    refStartPlay,
     windowManagement
   });
 
-  const appUpdateContextValues: AppUpdateContextType = useMemo(
-    () => ({
+  const appUpdateContextValues = useMemo<AppUpdateContextType>(() => {
+    const contextValue: AppUpdateContextType = {
       updateCurrentSongData,
       updateContextMenuData,
       changePromptMenuData,
@@ -280,13 +234,17 @@ export default function App() {
       updatePlayerType,
       handleSkipBackwardClick,
       handleSkipForwardClick,
+      showUpNextSongPopup,
+      registerUpNextPopupFn,
       updateSongPosition,
       updateVolume,
       toggleMutedState,
       toggleRepeat,
       toggleShuffling,
       toggleQueueShuffle,
+      setCurrentSongReaction,
       toggleIsFavorite,
+      toggleIsDisliked,
       toggleSongPlayback,
       updateQueueData,
       clearAudioPlayerData,
@@ -295,39 +253,43 @@ export default function App() {
       toggleMultipleSelections,
       updateAppUpdatesState,
       updateEqualizerOptions
-    }),
-    [
-      updateCurrentSongData,
-      updateContextMenuData,
-      changePromptMenuData,
-      changeUpNextSongData,
-      updatePromptMenuHistoryIndex,
-      playSong,
-      addNewNotifications,
-      updateNotifications,
-      createQueue,
-      changeQueueCurrentSongIndex,
-      updateCurrentSongPlaybackState,
-      updatePlayerType,
-      handleSkipBackwardClick,
-      handleSkipForwardClick,
-      updateSongPosition,
-      updateVolume,
-      toggleMutedState,
-      toggleRepeat,
-      toggleShuffling,
-      toggleQueueShuffle,
-      toggleIsFavorite,
-      toggleSongPlayback,
-      updateQueueData,
-      clearAudioPlayerData,
-      updateBodyBackgroundImage,
-      updateMultipleSelections,
-      toggleMultipleSelections,
-      updateAppUpdatesState,
-      updateEqualizerOptions
-    ]
-  );
+    };
+    return contextValue;
+  }, [
+    updateCurrentSongData,
+    updateContextMenuData,
+    changePromptMenuData,
+    changeUpNextSongData,
+    updatePromptMenuHistoryIndex,
+    playSong,
+    addNewNotifications,
+    updateNotifications,
+    createQueue,
+    changeQueueCurrentSongIndex,
+    updateCurrentSongPlaybackState,
+    updatePlayerType,
+    handleSkipBackwardClick,
+    handleSkipForwardClick,
+    showUpNextSongPopup,
+    registerUpNextPopupFn,
+    updateSongPosition,
+    updateVolume,
+    toggleMutedState,
+    toggleRepeat,
+    toggleShuffling,
+    toggleQueueShuffle,
+    setCurrentSongReaction,
+    toggleIsFavorite,
+    toggleIsDisliked,
+    toggleSongPlayback,
+    updateQueueData,
+    clearAudioPlayerData,
+    updateBodyBackgroundImage,
+    updateMultipleSelections,
+    toggleMultipleSelections,
+    updateAppUpdatesState,
+    updateEqualizerOptions
+  ]);
 
   return (
     <ErrorBoundary>

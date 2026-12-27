@@ -1,12 +1,11 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useTranslation } from 'react-i18next';
-import storage from '../../../utils/localStorage';
+
 import Checkbox from '../../Checkbox';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 import CollapsibleSection from "./CollapsibleSection";
 
 const AccessibilitySettings = () => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences, setPreference } = useUiPreferences();
   const { t } = useTranslation();
 
   return (
@@ -29,10 +28,8 @@ const AccessibilitySettings = () => {
           <Checkbox
             id="enableReducedMotion"
             labelContent={t('settingsPage.enableReducedMotion')}
-            isChecked={preferences?.isReducedMotion}
-            checkedStateUpdateFunction={(state) =>
-              storage.preferences.setPreferences('isReducedMotion', state)
-            }
+            isChecked={preferences.isReducedMotion}
+            checkedStateUpdateFunction={(state) => setPreference('isReducedMotion', state)}
           />
         </li>
       </ul>

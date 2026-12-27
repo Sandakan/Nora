@@ -1,12 +1,8 @@
 import { type DragEvent, type RefObject, useCallback, useEffect } from 'react';
-import { lazy } from 'react';
-import { appPreferences } from '../../../../package.json';
-import { store } from '../store/store';
 
-// Lazy load prompts
-const UnsupportedFileMessagePrompt = lazy(
-  () => import('../components/UnsupportedFileMessagePrompt')
-);
+import { appPreferences } from '../../../../package.json';
+import { UnsupportedFileMessagePrompt } from '../components/LazyPrompts';
+import { store } from '../store/store';
 
 export interface UseWindowManagementOptions {
   changePromptMenuData?: (isVisible: boolean, prompt?: React.ReactNode, className?: string) => void;
@@ -16,18 +12,12 @@ export interface UseWindowManagementOptions {
 /**
  * Hook for managing window-related interactions and behaviors.
  *
- * This hook provides functions for:
- * - Window blur/focus state management
- * - Fullscreen state management
- * - Drag-and-drop file handling
- * - Title bar updates with current song information
- *
- * @param appRef - Reference to the main app container element
- * @param options - Configuration options for window management
+ * This hook provides functions for: - Window blur/focus state management - Fullscreen state
+ * management - Drag-and-drop file handling - Title bar updates with current song information
  *
  * @example
- * ```tsx
- * function App() {
+ *   ```tsx
+ *   function App() {
  *   const appRef = useRef<HTMLDivElement>(null);
  *
  *   // Define handlers first
@@ -36,23 +26,25 @@ export interface UseWindowManagementOptions {
  *
  *   // Then use the hook
  *   const windowMgmt = useWindowManagement(appRef, {
- *     changePromptMenuData,
- *     fetchSongFromUnknownSource
+ *   changePromptMenuData,
+ *   fetchSongFromUnknownSource
  *   });
  *
  *   return (
- *     <div
- *       ref={appRef}
- *       onDragEnter={windowMgmt.addSongDropPlaceholder}
- *       onDragLeave={windowMgmt.removeSongDropPlaceholder}
- *       onDrop={windowMgmt.onSongDrop}
- *     >
- *       {children}
- *     </div>
+ *   <div
+ *   ref={appRef}
+ *   onDragEnter={windowMgmt.addSongDropPlaceholder}
+ *   onDragLeave={windowMgmt.removeSongDropPlaceholder}
+ *   onDrop={windowMgmt.onSongDrop}
+ *   >
+ *   {children}
+ *   </div>
  *   );
- * }
- * ```
+ *   }
+ *   ```;
  *
+ * @param appRef - Reference to the main app container element
+ * @param options - Configuration options for window management
  * @returns Window management functions and event handlers
  */
 export function useWindowManagement(
@@ -153,27 +145,30 @@ export function useWindowManagement(
   );
 
   /**
-   * Updates the browser/window title bar with current song information.
+   * Updates the browser/window title bar with current song information prefixed with "Nora".
    * Displays song title and artist names if available.
    */
   const addSongTitleToTitleBar = useCallback(() => {
-    if (store.state.currentSongData.title && store.state.currentSongData.artists)
-      document.title = `${store.state.currentSongData.title} - ${
-        Array.isArray(store.state.currentSongData.artists) &&
-        store.state.currentSongData.artists.map((artist) => artist.name).join(', ')
-      }`;
+    const { title, artists } = store.state.currentSongData;
+    if (title) {
+      const artistNames = Array.isArray(artists)
+        ? artists
+            .map((artist) => artist.name)
+            .filter(Boolean)
+            .join(', ')
+        : '';
+      document.title = artistNames ? `Nora — ${title} - ${artistNames}` : `Nora — ${title}`;
+    }
   }, []);
 
-  /**
-   * Resets the browser/window title bar to the default "Nora" title.
-   */
+  /** Resets the browser/window title bar to the default "Nora" title. */
   const resetTitleBarInfo = useCallback(() => {
     document.title = `Nora`;
   }, []);
 
   /**
-   * Sets up event listeners for window state changes (blur, focus, fullscreen).
-   * Automatically cleans up listeners on unmount.
+   * Sets up event listeners for window state changes (blur, focus, fullscreen). Automatically
+   * cleans up listeners on unmount.
    */
   useEffect(() => {
     // Setup window state listeners

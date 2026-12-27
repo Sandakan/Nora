@@ -1,14 +1,12 @@
+import { queryClient } from '@renderer/index';
+import { searchQuery } from '@renderer/queries/search';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../Button';
-import Img from '../Img';
+import EmptyState from '../EmptyState';
 import RecentSearchResult from './RecentSearchResult';
-
-import SearchSomethingImage from '../../assets/images/svg/Flying kite_Monochromatic.svg';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { queryClient } from '@renderer/index';
-import { searchQuery } from '@renderer/queries/search';
 
 type Props = {
   searchInput: string;
@@ -20,7 +18,7 @@ type Props = {
 const SearchStartPlaceholder = (props: Props) => {
   const { t } = useTranslation();
 
-  const { searchResults, searchInput, updateSearchInput } = props;
+  const { searchInput, updateSearchInput } = props;
 
   const { data: recentSearchResults } = useSuspenseQuery(searchQuery.recentResults);
 
@@ -58,25 +56,11 @@ const SearchStartPlaceholder = (props: Props) => {
   return (
     <>
       {searchInput.trim() === '' && (
-        <div className="search-start-placeholder active appear-from-bottom relative flex h-full! w-full flex-col items-center justify-center text-center">
-          <Img
-            src={SearchSomethingImage}
-            className={
-              searchResults?.songs.length === 0 &&
-              searchResults?.artists.length === 0 &&
-              searchResults?.albums.length === 0 &&
-              searchResults?.playlists.length === 0 &&
-              searchResults?.genres.length === 0 &&
-              searchInput.trim() === ''
-                ? 'mb-4 w-60 max-w-full'
-                : ''
-            }
-            alt=""
-          />
-
-          <div className="description text-font-color-black dark:text-font-color-white text-xl">
-            {t('searchPage.searchForAnythingInLibrary')}
-          </div>
+        <EmptyState
+          iconName="category_search"
+          title={t('searchPage.searchForAnythingInLibrary')}
+          className="search-start-placeholder active appear-from-bottom relative h-full!"
+        >
           <div className="recent-search-results-container mt-4 flex w-[clamp(12.5rem,90%,50rem)] flex-wrap items-center justify-center">
             {recentSearchResultComponents}
           </div>
@@ -95,7 +79,7 @@ const SearchStartPlaceholder = (props: Props) => {
               pendingClassName="mr-2"
             />
           )}
-        </div>
+        </EmptyState>
       )}
     </>
   );

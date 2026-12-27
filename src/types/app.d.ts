@@ -1,14 +1,12 @@
-import NodeID3 from 'node-id3';
+import type { db } from '@main/db/db';
+import type { GetAllSongListeningDataReturnType } from '@main/db/queries/listens';
 import { ReactElement, ReactNode } from 'react';
+import { resources } from 'src/renderer/src/i18n';
+
+import { api } from '../preload';
 import { ButtonProps } from '../renderer/src/components/Button';
 import { DropdownOption } from '../renderer/src/components/Dropdown';
 import { songSortTypes } from '../renderer/src/components/SongsPage/SongOptions';
-import { api } from '../preload';
-import { LastFMSessionData } from './last_fm_api';
-import { SimilarArtist, Tag } from './last_fm_artist_info_api';
-import { resources } from 'src/renderer/src/i18n';
-import type { db } from '@main/db/db';
-import type { GetAllSongListeningDataReturnType } from '@main/db/queries/listens';
 
 declare global {
   interface Window {
@@ -19,6 +17,11 @@ declare global {
   type LogMessageTypes = 'INFO' | 'WARN' | 'ERROR';
 
   type IpcChannels =
+    | 'app/checkForUpdates'
+    | 'app/getAppUpdateStatus'
+    | 'app/updateStateChange'
+    | 'app/downloadUpdate'
+    | 'app/quitAndInstallUpdate'
     | 'app/beforeQuitEvent'
     | 'app/Close'
     | 'app/minimize'
@@ -31,7 +34,7 @@ declare global {
     | 'app/addMusicFolder'
     | 'app/getSong'
     | 'app/getAllSongs'
-    | 'app/toggleLikeSongs'
+    | 'app/setSongReaction'
     | 'app/saveUserData'
     | 'app/getUserData'
     | 'app/search'
@@ -60,6 +63,7 @@ declare global {
     | 'app/dataUpdateEvent'
     | 'app/toggleMiniPlayer'
     | 'app/toggleAutoLaunch'
+    | 'app/updateTraySingleClickBehavior'
     | 'app/getFolderData'
     | 'app/restartRenderer'
     | 'app/restartApp'
@@ -69,31 +73,73 @@ declare global {
     | 'app/player/skipForward'
     | 'app/player/skipBackward'
     | 'app/player/toggleSongPlaybackState'
-    | 'app/player/skipBackward';
+    | 'app/player/skipBackward'
+    | 'app/audioEngine/ping'
+    | 'app/audioEngine/play'
+    | 'app/audioEngine/pause'
+    | 'app/audioEngine/resume'
+    | 'app/audioEngine/stop'
+    | 'app/audioEngine/seek'
+    | 'app/audioEngine/setVolume'
+    | 'app/audioEngine/setVolumeWithRamp'
+    | 'app/audioEngine/getPosition'
+    | 'app/audioEngine/getDuration'
+    | 'app/audioEngine/getDefaultDevice'
+    | 'app/audioEngine/listDevices'
+    | 'app/audioEngine/setDevice'
+    | 'app/audioEngine/setPlaybackRate'
+    | 'app/audioEngine/setEqBand'
+    | 'app/audioEngine/resetEq'
+    | 'app/recommendations/getPersonalized'
+    | 'app/recommendations/getSimilarSongsForTrack'
+    | 'app/recommendations/getSongRadioQueue'
+    | 'app/recommendations/getIndexingStatus'
+    | 'app/recommendations/pauseIndexing'
+    | 'app/recommendations/resumeIndexing'
+    | 'app/recommendations/reindex'
+    | 'app/recommendations/indexingProgress'
+    | 'app/listenBrainz/connect'
+    | 'app/listenBrainz/disconnect'
+    | 'app/listenBrainz/getSessionStatus'
+    | 'app/listenBrainz/flushQueue'
+    | 'app/listenBrainz/getOnlineAlbumInfo'
+    | 'app/listenBrainz/getSimilarTracks';
 
   interface ImageCoverData {
     format: string;
     data: Buffer;
   }
 
+  type SongReaction = 'neutral' | 'liked' | 'disliked';
+
   // ? Song data related types
 
   interface SavableSongData {
-    songId: string;
+    songId: number;
     title: string;
     duration: number;
-    artists?: { artistId: string; name: string }[];
-    album?: { albumId: string; name: string };
-    genres?: { genreId: string; name: string }[];
-    albumArtists?: { artistId: string; name: string }[];
+    artists?: { artistId: number; name: string }[];
+    album?: { albumId: number; name: string };
+    genres?: { genreId: number; name: string }[];
+    albumArtists?: { artistId: number; name: string }[];
     bitrate?: number;
     trackNo?: number;
     discNo?: number;
     noOfChannels?: number;
     year?: number;
     sampleRate?: number;
+    mbid?: string;
+    bpm?: number;
+    initialKey?: string;
+    replayGainTrackGain?: number;
+    replayGainTrackPeak?: number;
+    grouping?: string;
+    publisher?: string;
+    isCompilation?: boolean;
+    bitsPerSample?: number;
+    isrc?: string;
     paletteId?: string;
-    isAFavorite: boolean;
+    reaction: SongReaction;
     isArtworkAvailable: boolean;
     path: string;
     createdDate?: number;
@@ -113,8 +159,67 @@ declare global {
     paletteData?: PaletteData;
   }
 
+  interface SongAudioFeaturesData {
+    songId: number;
+    rmsEnergy: number | null;
+    crestFactor: number | null;
+    zeroCrossingRate: number | null;
+    spectralCentroid: number | null;
+    lowEnergyRatio: number | null;
+    midEnergyRatio: number | null;
+    highEnergyRatio: number | null;
+    estimatedBpm: number | null;
+    pulseClarity: number | null;
+    featureVersion: number;
+    globalListeners?: number | null;
+    globalPlaycount?: number | null;
+    updatedAt: string | null;
+  }
+
+  interface FeatureIndexingStatus {
+    status: 'idle' | 'indexing' | 'paused' | 'complete';
+    totalSongs: number;
+    indexedSongs: number;
+    remainingSongs: number;
+    percentage: number;
+    currentSong?: {
+      songId: number;
+      title: string;
+      artists?: string;
+    } | null;
+  }
+
+  interface RecommendedSongResult {
+    song: SongData;
+    score: number;
+    reason: string;
+    matchType: 'acoustic' | 'circadian' | 'rediscovery' | 'genre';
+  }
+
   interface PaletteData extends NodeVibrantPalette {
     paletteId: string;
+  }
+
+  // Mirrors SetActivity from @xhayper/discord-rpc; timestamps are in milliseconds.
+  interface DiscordActivity {
+    details?: string;
+    detailsUrl?: string;
+    state?: string;
+    stateUrl?: string;
+    startTimestamp?: number;
+    endTimestamp?: number;
+    largeImageKey?: string;
+    largeImageText?: string;
+    largeImageUrl?: string;
+    smallImageKey?: string;
+    smallImageText?: string;
+    smallImageUrl?: string;
+    buttons?: Array<{
+      label: string;
+      url: string;
+    }>;
+    // 0 = app name, 1 = state (artist), 2 = details (title)
+    statusDisplayType?: 0 | 1 | 2;
   }
 
   interface NodeVibrantPalette {
@@ -135,10 +240,10 @@ declare global {
   }
 
   interface AudioPlayerData {
-    songId: string;
+    songId: number;
     title: string;
     artists?: {
-      artistId: string;
+      artistId: number;
       name: string;
       artworkPath?: string;
       onlineArtworkPaths?: OnlineArtistArtworks;
@@ -147,8 +252,9 @@ declare global {
     artwork?: string | Buffer | Uint8Array;
     artworkPath?: string;
     path: string;
-    isAFavorite: boolean;
-    album?: { albumId: string; name: string };
+    reaction: SongReaction;
+    album?: { albumId: number; name: string };
+    year?: number;
     paletteData?: PaletteData;
     isKnownSource: boolean;
     isBlacklisted: boolean;
@@ -156,14 +262,14 @@ declare global {
 
   interface AudioInfo {
     title: string;
-    artists?: { artistId: string; name: string }[];
-    album?: { albumId: string; name: string };
+    artists?: { artistId: number; name: string }[];
+    album?: { albumId: number; name: string };
     duration: number;
     artworkPaths: ArtworkPaths;
     path: string;
-    songId: string;
+    songId: number;
     addedDate: number;
-    isAFavorite: boolean;
+    reaction: SongReaction;
     year?: number;
     paletteData?: PaletteData;
     isBlacklisted: boolean;
@@ -181,14 +287,22 @@ declare global {
   }
 
   interface ToggleLikeSongReturnValue {
-    likes: string[];
-    dislikes: string[];
+    likes: number[];
+    dislikes: number[];
+  }
+
+  interface SetSongReactionReturnValue {
+    liked: number[];
+    disliked: number[];
+    neutral: number[];
+    clearedLikes: number[];
+    clearedDislikes: number[];
   }
 
   // ? Song listening data related types
 
   interface SongListeningData {
-    songId: string;
+    songId: number;
     playEvents: { playbackPercentage: string; createdAt: Date }[];
     skipEvents: { position: string; createdAt: Date }[];
     seekEvents: { position: string; createdAt: Date }[];
@@ -220,7 +334,7 @@ declare global {
 
   type LyricsRequestTypes = 'ONLINE_ONLY' | 'OFFLINE_ONLY' | 'ANY';
 
-  type LyricsSource = 'IN_SONG_LYRICS' | 'MUSIXMATCH' | string;
+  type LyricsSource = 'IN_SONG_LYRICS' | string;
 
   export type SyncedLyricsLineWord = {
     text: string;
@@ -284,7 +398,7 @@ declare global {
     duration: number;
   }
 
-  // node-id3 synchronisedLyrics types.
+  // Lyrics frame types used by in-song metadata.
   type UnsynchronisedLyrics =
     | {
         language: string;
@@ -296,27 +410,19 @@ declare global {
     | Array<{
         /**
          * 3 letter ISO 639-2 language code, for example: eng
+         *
          * @see {@link https://id3.org/ISO%20639-2 ISO 639-2}
          */
         language: string;
-        /**
-         * Absolute time unit:
-         * {@link TagConstants.TimeStampFormat}
-         */
+        /** Absolute time unit used by the stored synced lyrics format. */
         timeStampFormat: number;
-        /**
-         * {@link TagConstants.SynchronisedLyrics.ContentType}
-         */
+        /** Content type for the stored synced lyrics format. */
         contentType: number;
-        /**
-         * Content descriptor
-         */
+        /** Content descriptor */
         shortText?: string;
         synchronisedText: Array<{
           text: string;
-          /**
-           * Absolute time in unit according to `timeStampFormat`.
-           */
+          /** Absolute time in unit according to `timeStampFormat`. */
           timeStamp: number;
         }>;
       }>
@@ -330,7 +436,7 @@ declare global {
 
   interface Queue {
     currentSongIndex: number | null;
-    queue: string[];
+    songIds: number[];
     queueBeforeShuffle?: number[];
     queueId?: string;
     queueType: QueueTypes;
@@ -342,7 +448,7 @@ declare global {
     path: string;
     artworkPath: string;
     duration: number;
-    songId: string;
+    songId: number;
   }
 
   type QueueTypes =
@@ -387,20 +493,14 @@ declare global {
     | 'recentSearches'
     | 'preferences.isMiniPlayerAlwaysOnTop'
     | 'preferences.autoLaunchApp'
-    | 'preferences.isMusixmatchLyricsEnabled'
     | 'preferences.hideWindowOnClose'
     | 'preferences.openWindowAsHiddenOnSystemStart'
-    | 'preferences.sendSongScrobblingDataToLastFM'
-    | 'preferences.sendSongFavoritesDataToLastFM'
-    | 'preferences.sendNowPlayingSongDataToLastFM'
     | 'preferences.saveLyricsInLrcFilesForSupportedSongs'
     | 'preferences.autoTranslateLyrics'
     | 'preferences.autoConvertLyrics'
     | 'preferences.enableDiscordRPC'
     | 'preferences.saveVerboseLogs'
-    | 'customMusixmatchUserToken'
     | 'customLrcFilesSaveLocation'
-    | 'lastFmSessionData'
     | 'storageMetrics'
     | PageSortTypes;
 
@@ -409,11 +509,20 @@ declare global {
     | 'CHECKING'
     | 'LATEST'
     | 'OLD'
+    | 'DOWNLOADING'
+    | 'DOWNLOADED'
     | 'ERROR'
     | 'NO_NETWORK_CONNECTION';
 
+  interface AppUpdateStatus {
+    state: AppUpdatesState;
+    latestVersion?: string;
+    downloadProgress?: number;
+    errorMessage?: string;
+  }
+
   interface Blacklist {
-    songBlacklist: string[];
+    songBlacklist: number[];
     folderBlacklist: string[];
   }
 
@@ -425,14 +534,17 @@ declare global {
     openWindowMaximizedOnStart: boolean;
     openWindowAsHiddenOnSystemStart: boolean;
     isMiniPlayerAlwaysOnTop: boolean;
-    isMusixmatchLyricsEnabled: boolean;
     hideWindowOnClose: boolean;
-    sendSongScrobblingDataToLastFM: boolean;
-    sendSongFavoritesDataToLastFM: boolean;
-    sendNowPlayingSongDataToLastFM: boolean;
+    traySingleClickTogglesWindow: boolean;
     saveLyricsInLrcFilesForSupportedSongs: boolean;
     enableDiscordRPC: boolean;
     saveVerboseLogs: boolean;
+    enableSmartAutoPlay: boolean;
+    sendSongScrobblingDataToListenBrainz: boolean;
+    sendNowPlayingSongDataToListenBrainz: boolean;
+    sendSongFavoritesDataToListenBrainz: boolean;
+    listenBrainzUsername: string | null;
+    listenBrainzServerUrl: string | null;
     mainWindowX: number | null;
     mainWindowY: number | null;
     miniPlayerX: number | null;
@@ -441,12 +553,27 @@ declare global {
     mainWindowHeight: number | null;
     miniPlayerWidth: number | null;
     miniPlayerHeight: number | null;
-    windowState: string;
+    zoomFactor: number;
+    windowState: WindowState;
     recentSearches: string[];
     customLrcFilesSaveLocation: string | null;
-    lastFmSessionName: string | null;
-    lastFmSessionKey: string | null;
+    uiPreferences: Preferences;
+    sortingStates: SortingStates;
+    filteringStates: FilteringStates;
+    lyricsEditorSettings: LyricsEditorSettings;
   }
+
+  type UserSettingsUpdate = Partial<
+    Omit<
+      UserSettings,
+      'uiPreferences' | 'sortingStates' | 'filteringStates' | 'lyricsEditorSettings'
+    >
+  > & {
+    uiPreferences?: Partial<Preferences>;
+    sortingStates?: Partial<SortingStates>;
+    filteringStates?: Partial<FilteringStates>;
+    lyricsEditorSettings?: Partial<LyricsEditorSettings>;
+  };
 
   interface UserData extends UserSettings {}
 
@@ -465,7 +592,7 @@ declare global {
   type WindowState = 'maximized' | 'normal' | 'minimized';
   interface MusicFolderData {
     path: string;
-    stats: {
+    stats?: {
       lastModifiedDate: Date;
       lastChangedDate: Date;
       fileCreatedDate: Date;
@@ -484,7 +611,7 @@ declare global {
   }
 
   interface MusicFolder extends FolderStructure {
-    songIds: string[];
+    songIds: number[];
     isBlacklisted: boolean;
     subFolders: MusicFolder[];
   }
@@ -521,7 +648,7 @@ declare global {
   }
 
   interface CurrentSong {
-    songId: string | null;
+    songId: number | null;
     stoppedPosition: number;
     playlistId?: string;
   }
@@ -537,6 +664,7 @@ declare global {
     currentSong: CurrentSong;
     volume: Volume;
     playbackRate: number;
+    selectedAudioDevice?: string;
   }
 
   type EqualizerBandFilters =
@@ -602,15 +730,14 @@ declare global {
     preset: Equalizer;
   }[];
 
-  interface EqualizerPresetDropdownOptions
-    extends DropdownOption<EqualierPresetDropdownOptionValues> {
+  interface EqualizerPresetDropdownOptions extends DropdownOption<EqualierPresetDropdownOptionValues> {
     preset?: Equalizer;
   }
 
   interface IgnoredDuplicates {
-    artists: string[];
-    albums: string[];
-    genres: string[];
+    artists: number[];
+    albums: number[];
+    genres: number[];
   }
 
   interface SortingStates {
@@ -620,6 +747,21 @@ declare global {
     albumsPage?: AlbumSortTypes;
     genresPage?: GenreSortTypes;
     musicFoldersPage?: FolderSortTypes;
+    playlistDetailPage?: SongSortTypes;
+    albumDetailPage?: SongSortTypes;
+    genreDetailPage?: SongSortTypes;
+    artistDetailPage?: SongSortTypes;
+    folderDetailPage?: SongSortTypes;
+    perItem?: Record<string, SongSortTypes>;
+  }
+
+  interface FilteringStates {
+    songsPage?: SongFilterTypes;
+    artistsPage?: ArtistFilterTypes;
+    playlistDetailPage?: SongFilterTypes;
+    genreDetailPage?: SongFilterTypes;
+    folderDetailPage?: SongFilterTypes;
+    perItem?: Record<string, SongFilterTypes>;
   }
 
   interface LyricsEditorSettings {
@@ -627,7 +769,45 @@ declare global {
     editNextAndCurrentStartAndEndTagsAutomatically: boolean;
   }
 
+  type ShortcutActionId =
+    | 'playPause'
+    | 'toggleMute'
+    | 'nextSong'
+    | 'prevSong'
+    | 'tenSecondsForward'
+    | 'tenSecondsBackward'
+    | 'upVolume'
+    | 'downVolume'
+    | 'toggleShuffle'
+    | 'toggleRepeat'
+    | 'toggleFavorite'
+    | 'toggleDislike'
+    | 'upPlaybackRate'
+    | 'downPlaybackRate'
+    | 'resetPlaybackRate'
+    | 'openAppShortcutsPrompt'
+    | 'goHome'
+    | 'goBack'
+    | 'goForward'
+    | 'openMiniPlayer'
+    | 'goToLyrics'
+    | 'goToQueue'
+    | 'goToSearch'
+    | 'selectMultipleItems'
+    | 'playNextLyricsLine'
+    | 'playPrevLyricsLine'
+    | 'selectNextLyricsLine'
+    | 'selectPrevLyricsLine'
+    | 'selectCustomLyricsLine'
+    | 'toggleTheme'
+    | 'toggleMiniPlayerAlwaysOnTop'
+    | 'reload'
+    | 'openDevtools';
+
+  type ShortcutOverrides = Partial<Record<ShortcutActionId, string[]>>;
+
   interface Shortcut {
+    id: ShortcutActionId;
     label: string;
     keys: string[];
   }
@@ -658,44 +838,43 @@ declare global {
   type QueueEventCallback<T = unknown> = (data: T) => void;
 
   interface QueueEventData {
-    positionChange: { oldPosition: number; newPosition: number; currentSongId: string | null };
-    queueChange: { queue: string[]; length: number };
-    songAdded: { songId: string; position: number };
-    songRemoved: { songId: string; position: number };
+    positionChange: {
+      oldPosition: number;
+      newPosition: number;
+      currentSongId: number | null;
+    };
+    queueChange: { queue: number[]; length: number };
+    songAdded: { songId: number; position: number };
+    songRemoved: { songId: number; position: number };
     queueCleared: Record<string, never>;
-    queueReplaced: { oldQueue: string[]; newQueue: string[]; newPosition: number };
-    shuffled: { originalQueue: string[]; shuffledQueue: string[]; positions: number[] };
-    restored: { restoredQueue: string[] };
+    queueReplaced: {
+      oldQueue: number[];
+      newQueue: number[];
+      newPosition: number;
+    };
+    shuffled: {
+      originalQueue: number[];
+      shuffledQueue: number[];
+      positions: number[];
+    };
+    restored: { restoredQueue: number[] };
     metadataChange: { queueId?: string; queueType?: QueueTypes };
   }
 
   interface PlayerQueueJson {
-    songIds: string[];
+    songIds: number[];
     position: number;
     queueBeforeShuffle?: number[];
     metadata?: PlayerQueueMetadata;
   }
 
-  interface LocalStorage {
-    preferences: Preferences;
-    playback: Playback;
-    queue: PlayerQueueJson;
-    ignoredSeparateArtists: string[];
-    ignoredSongsWithFeatArtists: string[];
-    ignoredDuplicates: IgnoredDuplicates;
-    sortingStates: SortingStates;
-    equalizerPreset: Equalizer;
-    lyricsEditorSettings: LyricsEditorSettings;
-    keyboardShortcuts: ShortcutCategoryList;
-  }
-
   // ? Playlists related types
 
   interface SavablePlaylist {
-    playlistId: 'Favorites' | 'History' | string;
+    playlistId: number;
     name: string;
-    /** song ids of the songs in the playlist */
-    songs: string[];
+    /** Song ids of the songs in the playlist */
+    songs: number[];
     createdDate: Date;
     isArtworkAvailable: boolean;
   }
@@ -707,11 +886,11 @@ declare global {
   // ? Genre related types
 
   interface SavableGenre {
-    genreId: string;
+    genreId: number;
     name: string;
     songs: {
       title: string;
-      songId: string;
+      songId: number;
     }[];
     artworkName?: string;
     paletteId?: string;
@@ -725,15 +904,16 @@ declare global {
   // ? Albums related types
 
   interface SavableAlbum {
-    albumId: string;
+    albumId: number;
     title: string;
+    mbid?: string;
     artists?: {
       name: string;
-      artistId: string;
+      artistId: number;
     }[];
     songs: {
       title: string;
-      songId: string;
+      songId: number;
     }[];
     year?: number;
     artworkName?: string;
@@ -746,14 +926,15 @@ declare global {
   // ? Artists related types
 
   interface SavableArtist {
-    artistId: string;
+    artistId: number;
+    mbid?: string;
     songs: {
       title: string;
-      songId: string;
+      songId: number;
     }[];
     albums?: {
       title: string;
-      albumId: string;
+      albumId: number;
     }[];
     name: string;
     isAFavorite: boolean;
@@ -765,11 +946,30 @@ declare global {
     artworkPaths: ArtworkPaths;
   }
 
-  interface ArtistInfo extends Artist {
-    artistPalette?: NodeVibrantPalette;
-    artistBio?: string;
-    similarArtists?: SimilarArtistInfo;
-    tags?: Tag[];
+  interface Tag {
+    name: string;
+    url?: string;
+    count?: number;
+  }
+
+  interface ListenBrainzStats {
+    totalListenCount?: number;
+    totalUserCount?: number;
+  }
+
+  interface ListenBrainzSessionStatus {
+    isConnected: boolean;
+    username?: string;
+    serverUrl: string;
+    isOfficialServer: boolean;
+  }
+
+  interface SimilarArtist {
+    name: string;
+    mbid?: string;
+    url: string;
+    score?: number;
+    artistData?: Artist;
   }
 
   interface SimilarArtistInfo {
@@ -777,12 +977,47 @@ declare global {
     unAvailableArtists: SimilarArtist[];
   }
 
+  interface OnlineAlbumInfo {
+    mbid?: string;
+    tags?: Tag[];
+    stats?: ListenBrainzStats;
+    listenBrainzUrl?: string;
+    musicBrainzUrl?: string;
+  }
+
+  interface SimilarTrack {
+    title: string;
+    artists: string[];
+    mbid?: string;
+    url: string;
+    score?: number;
+    songData?: SongData;
+  }
+
+  interface SimilarTracksOutput {
+    availableTracks: SimilarTrack[];
+    unAvailableTracks: SimilarTrack[];
+    tags?: Tag[];
+    stats?: ListenBrainzStats;
+  }
+
+  interface ArtistInfo extends Artist {
+    artistPalette?: NodeVibrantPalette;
+    similarArtists?: SimilarArtistInfo;
+    tags?: Tag[];
+    stats?: ListenBrainzStats;
+    listenBrainzUrl?: string;
+    musicBrainzUrl?: string;
+  }
+
   interface ArtistInfoFromNet {
     artistArtworks?: OnlineArtistArtworks;
     artistPalette?: PaletteData;
-    artistBio?: string;
-    similarArtists: SimilarArtistInfo;
-    tags: Tag[];
+    similarArtists?: SimilarArtistInfo;
+    tags?: Tag[];
+    stats?: ListenBrainzStats;
+    listenBrainzUrl?: string;
+    musicBrainzUrl?: string;
   }
 
   interface OnlineArtistArtworks {
@@ -917,6 +1152,11 @@ declare global {
     | 'SONG_WHITELISTED'
     | 'FOLDER_BLACKLISTED'
     | 'FOLDER_WHITELISTED'
+    | 'APP_UPDATE_AVAILABLE'
+    | 'APP_UPDATE_NOT_AVAILABLE'
+    | 'APP_UPDATE_PROGRESS'
+    | 'APP_UPDATE_DOWNLOADED'
+    | 'APP_UPDATE_ERROR'
     | 'PENDING_METADATA_UPDATES_SAVED'
     | 'FOLDER_PARSED_FOR_DIRECTORIES'
     | 'RESET_SUCCESSFUL'
@@ -927,7 +1167,10 @@ declare global {
     | 'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE'
     | 'LYRICS_CONVERT_SUCCESS'
     | 'RESET_CONVERTED_LYRICS_SUCCESS'
-    | 'LASTFM_LOGIN_SUCCESS'
+    | 'ENCRYPTION_UNAVAILABLE'
+    | 'LISTENBRAINZ_LOGIN_SUCCESS'
+    | 'LISTENBRAINZ_LOGIN_FAILED'
+    | 'LISTENBRAINZ_DISCONNECTED'
     | 'APPDATA_EXPORT_STARTED'
     | 'APPDATA_IMPORT_STARTED'
     | 'APPDATA_EXPORT_SUCCESS'
@@ -941,7 +1184,8 @@ declare global {
     | 'SONG_REPARSE_SUCCESS'
     | 'ADDED_SONGS_TO_PLAYLIST'
     | 'ARTWORK_SAVED'
-    | 'RESYNC_SUCCESSFUL';
+    | 'RESYNC_SUCCESSFUL'
+    | 'QUEUE_RESTARTED_FROM_TOP';
 
   interface MessageToRendererData extends Record<string, unknown> {
     total?: number;
@@ -999,7 +1243,7 @@ declare global {
 
   interface MultipleSelectionData {
     isEnabled: boolean;
-    multipleSelections: string[];
+    multipleSelections: number[];
     selectionType?: QueueTypes;
   }
 
@@ -1020,6 +1264,7 @@ declare global {
     menuItems: ContextMenuItem[];
     pageX: number;
     pageY: number;
+    isHoverTriggered?: boolean;
   }
 
   interface ContextMenuItem {
@@ -1040,15 +1285,20 @@ declare global {
     | 'sortingStates.artistsPage'
     | 'sortingStates.playlistsPage'
     | 'sortingStates.albumsPage'
-    | 'sortingStates.artistsPage'
-    | 'sortingStates.genresPage';
+    | 'sortingStates.genresPage'
+    | 'sortingStates.playlistDetailPage'
+    | 'sortingStates.albumDetailPage'
+    | 'sortingStates.genreDetailPage'
+    | 'sortingStates.artistDetailPage';
 
   type SongFilterTypes =
     | 'notSelected'
     | 'blacklistedSongs'
     | 'whitelistedSongs'
     | 'favorites'
-    | 'nonFavorites';
+    | 'nonFavorites'
+    | 'dislikedSongs'
+    | 'nonDislikedSongs';
 
   type SongSortTypes = (typeof songSortTypes)[number];
 
@@ -1105,6 +1355,16 @@ declare global {
 
   type PromiseFunctionReturn = Promise<{ success: boolean; message?: string }>;
 
+  interface UnparsableSong {
+    id: number;
+    path: string;
+    errorMessage: string;
+    fileModifiedAt: string | Date;
+    isDismissed: boolean;
+    createdAt: string | Date;
+    updatedAt: string | Date;
+  }
+
   // ? Data updated event related types
 
   type DataUpdateEventTypes =
@@ -1120,7 +1380,9 @@ declare global {
     | 'songs/listeningData/listens'
     | 'songs/listeningData/inNoOfPlaylists'
     | 'songs/likes'
+    | 'songs/dislikes'
     | 'songs/lyrics'
+    | 'songs/unparsableSongs'
     | 'artists'
     | 'artists/likes'
     | 'artists/newArtist'
@@ -1162,7 +1424,7 @@ declare global {
 
   interface DataUpdateEvent {
     dataType: DataUpdateEventTypes;
-    eventData: { data?: string[]; message?: string }[];
+    eventData: { data?: number[]; message?: string }[];
   }
 
   interface DetailAvailableEvent<DetailType> extends Event {
@@ -1198,21 +1460,21 @@ declare global {
   // ? SongTags related types
   type SongTagsAlbumData = {
     title: string;
-    albumId?: string;
+    albumId?: number;
     noOfSongs?: number;
     artists?: string[];
     artworkPath?: string;
   };
 
   type SongTagsArtistData = {
-    artistId?: string;
+    artistId?: number;
     name: string;
     artworkPath?: string;
     onlineArtworkPaths?: OnlineArtistArtworks;
   };
 
   type SongTagsGenreData = {
-    genreId?: string;
+    genreId?: number;
     name: string;
     artworkPath?: string;
   };
@@ -1236,13 +1498,15 @@ declare global {
 
   interface SongOutsideLibraryData {
     title: string;
-    songId: string;
+    songId: number;
     duration: number;
     path: string;
     artworkPath?: string;
   }
 
-  interface NodeID3Tags extends NodeID3.Tags {
+  interface NodeID3Tags {
+    synchronisedLyrics?: SynchronisedLyrics;
+    unsynchronisedLyrics?: UnsynchronisedLyrics;
     image: string;
   }
 
@@ -1288,7 +1552,7 @@ declare global {
 
   // ? Song metadata results related types
 
-  export type SongMetadataSource = 'LAST_FM' | 'GENIUS' | 'DEEZER' | 'ITUNES' | 'MUSIXMATCH';
+  export type SongMetadataSource = 'GENIUS' | 'DEEZER' | 'ITUNES';
 
   interface SongMetadataResultFromInternet {
     title: string;
@@ -1341,11 +1605,12 @@ declare global {
   }
 
   type Routes = 'lyrics-editor';
-  type LyricsEditorRouteState = { songId: string; lyrics?: LyricData[] };
+  type LyricsEditorRouteState = { songId: number; lyrics?: LyricData[] };
   interface RouteStates {
     'lyrics-editor': LyricsEditorRouteState;
   }
 
   type DB = typeof db;
   type DBTransaction = Parameters<Parameters<DB['transaction']>[0]>[0];
+  const __APP_BUILD_TIME__: string;
 }

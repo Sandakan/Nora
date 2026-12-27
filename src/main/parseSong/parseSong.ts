@@ -1,71 +1,164 @@
 import fs from 'fs/promises';
 import path from 'path';
-import * as musicMetaData from 'music-metadata';
+
+import { db } from '@main/db/db';
+import { linkArtworksToSong } from '@main/db/queries/artworks';
+import { isSongWithPathAvailable, saveSong } from '@main/db/queries/songs';
+import { removeUnparsableSongByPath, upsertUnparsableSong } from '@main/db/queries/unparsableSongs';
+import type { songs } from '@main/db/schema';
+import { File } from 'node-taglib-sharp';
 
 import logger from '../logger';
 import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { storeArtworks } from '../other/artworks';
 import { generatePalettes } from '../other/generatePalette';
+import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
+import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
 import manageAlbumsOfParsedSong from './manageAlbumsOfParsedSong';
 import manageArtistsOfParsedSong from './manageArtistsOfParsedSong';
 import manageGenresOfParsedSong from './manageGenresOfParsedSong';
-import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
-import { isSongWithPathAvailable, saveSong } from '@main/db/queries/songs';
-import type { songs } from '@main/db/schema';
-import { db } from '@main/db/db';
-import { linkArtworksToSong } from '@main/db/queries/artworks';
 // import { timeEnd, timeStart } from './utils/measureTimeUsage';
 
 const pathsQueue = new Set<string>();
 export const ARTIST_SEPARATOR_REGEX = /[,&]/gm;
+
+const TRANSIENT_ERROR_CODES = new Set(['EBUSY', 'EAGAIN', 'EACCES', 'EPERM', 'EMFILE', 'ENFILE']);
+export const RETRY_DELAYS_MS = [500, 1000, 2000, 4000] as const;
+
+export const isTransientParseError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code && TRANSIENT_ERROR_CODES.has(code)) return true;
+  return /\b(ebusy|eagain|eacces|eperm|resource busy|locked)\b/i.test(error.message);
+};
+
+export const isIncompleteFileParseError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  return /mpeg audio header not found|end of stream|unexpected eof|corrupt|invalid.*header/i.test(
+    error.message
+  );
+};
+
+export interface TryToParseSongOptions {
+  retryIncompleteFile?: boolean;
+}
+
+export const waitForDelay = (ms: number, abortSignal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (abortSignal?.aborted) {
+      reject(abortSignal.reason ?? new Error('Aborted'));
+      return;
+    }
+
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortSignal?.reason ?? new Error('Aborted'));
+    };
+
+    const timer = setTimeout(() => {
+      abortSignal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+
+    abortSignal?.addEventListener('abort', onAbort, { once: true });
+  });
 
 export const tryToParseSong = (
   songPath: string,
   folderId?: number,
   reparseToSync = false,
   generatePalettesAfterParsing = false,
-  noRendererMessages = false
+  noRendererMessages = false,
+  abortSignal?: AbortSignal,
+  options?: TryToParseSongOptions
 ) => {
-  let timeOutId: NodeJS.Timeout;
-
   const songFileName = path.basename(songPath);
   const isSongInPathsQueue = pathsQueue.has(songPath);
+  const retryIncompleteFile = options?.retryIncompleteFile ?? false;
 
   // Here paths queue is used to prevent parsing the same song multiple times due to the event being fired multiple times for the same song even before they are parsed. So if the same is going to start the parsing process, it will stop the process if the song path is in the songPaths queue.
   if (!isSongInPathsQueue) {
     pathsQueue.add(songPath);
 
-    const tryParseSong = async (errRetryCount = 0): Promise<void> => {
+    const runWithRetry = async (): Promise<void> => {
       try {
-        await parseSong(songPath, folderId, reparseToSync, noRendererMessages);
-        logger.debug(`song added to the library.`, { songPath });
-        if (generatePalettesAfterParsing) setTimeout(generatePalettes, 1500);
+        for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+          if (abortSignal?.aborted) {
+            throw abortSignal.reason ?? new Error('Song parsing aborted');
+          }
 
-        dataUpdateEvent('songs/newSong');
-        pathsQueue.delete(songPath);
-      } catch (error) {
-        if (errRetryCount < 5) {
-          // THIS ERROR OCCURRED WHEN THE APP STARTS READING DATA WHILE THE SONG IS STILL WRITING TO THE DISK. POSSIBLE SOLUTION IS TO SET A TIMEOUT AND REDO THE PROCESS.
-          if (timeOutId) clearTimeout(timeOutId);
-          logger.debug('Failed to parse song data. Retrying in 5 seconds. (error: read error)', {
-            error
-          });
-          timeOutId = setTimeout(() => tryParseSong(errRetryCount + 1), 5000);
-        } else {
-          logger.debug(
-            `Failed to parse a newly added song while the app is open. Failed 5 of 5 retry efforts.`,
-            { error }
-          );
-          sendMessageToRenderer({
-            messageCode: 'PARSE_FAILED',
-            data: { name: songFileName }
-          });
-          throw error;
+          try {
+            await parseSong(songPath, folderId, reparseToSync, noRendererMessages, true);
+            logger.debug(`song added to the library.`, { songPath });
+            const removedUnparsable = await removeUnparsableSongByPath(songPath).catch((err) => {
+              logger.debug('Failed to clear unparsable song record after parse success.', {
+                err,
+                songPath
+              });
+              return false;
+            });
+            if (removedUnparsable) {
+              dataUpdateEvent('songs/unparsableSongs');
+            }
+            if (generatePalettesAfterParsing) setTimeout(generatePalettes, 1500);
+
+            dataUpdateEvent('songs/newSong');
+            return;
+          } catch (error) {
+            const isRetryable =
+              isTransientParseError(error) ||
+              (retryIncompleteFile && isIncompleteFileParseError(error));
+            const canRetry = isRetryable && attempt < RETRY_DELAYS_MS.length;
+            if (!canRetry) {
+              logger.error('Error occurred when parsing a song.', {
+                error,
+                absoluteFilePath: songPath
+              });
+              logger.debug(
+                isRetryable
+                  ? `Failed to parse a newly added song while the app is open. Failed ${RETRY_DELAYS_MS.length} of ${RETRY_DELAYS_MS.length} retry efforts.`
+                  : 'Failed to parse song due to a non-retryable error.',
+                { error, songPath }
+              );
+
+              const stats = await fs.stat(songPath).catch(() => undefined);
+              if (stats) {
+                await upsertUnparsableSong({
+                  path: songPath,
+                  errorMessage: error instanceof Error ? error.message : String(error),
+                  fileModifiedAt: stats.mtime
+                })
+                  .then(() => {
+                    dataUpdateEvent('songs/unparsableSongs');
+                  })
+                  .catch((dbError) => {
+                    logger.debug('Failed to record unparsable song.', { dbError, songPath });
+                  });
+              }
+
+              if (!noRendererMessages) {
+                sendMessageToRenderer({
+                  messageCode: 'PARSE_FAILED',
+                  data: { name: songFileName, path: songPath }
+                });
+              }
+              throw error;
+            }
+
+            const delayMs = RETRY_DELAYS_MS[attempt];
+            logger.debug(
+              `Failed to parse song data. Retrying in ${delayMs}ms (attempt ${attempt + 1}/${RETRY_DELAYS_MS.length}).`,
+              { error, songPath }
+            );
+            await waitForDelay(delayMs, abortSignal);
+          }
         }
+      } finally {
+        pathsQueue.delete(songPath);
       }
     };
 
-    return tryParseSong();
+    return runWithRetry();
   }
   logger.info('Song parsing ignored because it is not eligible.', {
     songPath,
@@ -82,10 +175,23 @@ export const parseSong = async (
   absoluteFilePath: string,
   folderId?: number,
   reparseToSync = false,
-  noRendererMessages = false
+  noRendererMessages = false,
+  suppressErrorLog = false
 ): Promise<SongData | undefined> => {
   // const start = timeStart();
   logger.debug(`Starting the parsing process of song '${path.basename(absoluteFilePath)}'.`);
+
+  // Check if already parsing this file (prevents concurrent parses of same file)
+  const isSongInParseQueue = parseQueue.has(absoluteFilePath);
+  if (isSongInParseQueue) {
+    logger.debug('Song not eligable for parsing.', {
+      absoluteFilePath,
+      reason: {
+        isSongInParseQueue
+      }
+    });
+    return undefined;
+  }
 
   // const start1 = timeEnd(start, 'Time to fetch songs,artists,albums,genres');
 
@@ -101,16 +207,15 @@ export const parseSong = async (
     //  logger.debug('song stream not readable', undefined, 'ERROR');
 
     const stats = await fs.stat(absoluteFilePath);
-    const metadata: musicMetaData.IAudioMetadata = await musicMetaData.parseFile(absoluteFilePath);
+    const file = File.createFromPath(absoluteFilePath);
+    const metadata = file.tag;
 
     // songFileStream.close();
 
     // const start2 = timeEnd(start1, 'Time to fetch stats and parse metadata');
 
     const isSongAvailable = await isSongWithPathAvailable(absoluteFilePath);
-    const isSongInParseQueue = parseQueue.has(absoluteFilePath);
-    const isSongEligibleForParsing =
-      metadata && (reparseToSync || !isSongAvailable) && !isSongInParseQueue;
+    const isSongEligibleForParsing = metadata && (reparseToSync || !isSongAvailable);
 
     if (isSongEligibleForParsing) {
       parseQueue.add(absoluteFilePath);
@@ -118,7 +223,7 @@ export const parseSong = async (
       // timeEnd(start2, 'Time to start organizing metadata');
 
       const songTitle =
-        metadata.common.title ||
+        metadata.title ||
         path.basename(absoluteFilePath, path.extname(absoluteFilePath)) ||
         'Unknown Title';
 
@@ -137,21 +242,40 @@ export const parseSong = async (
       // if (metadata.common.lyrics)
       //   consolelogger.debug(metadata.common.title, metadata.common.lyrics);
 
-      const artistsData = getArtistNamesFromSong(metadata.common.artist);
-      const albumArtistsData = getArtistNamesFromSong(metadata.common.albumartist);
-      const albumData = getAlbumInfoFromSong(metadata.common.album);
-      const genresData = getGenreInfoFromSong(metadata.common.genre);
+      const artistsData = getArtistNamesFromSong(metadata.performers.join(', '));
+      const albumArtistsData = getArtistNamesFromSong(metadata.albumArtists.join(', '));
+      const albumData = getAlbumInfoFromSong(metadata.album);
+      const genresData = getGenreInfoFromSong(metadata.genres);
 
       const songInfo: typeof songs.$inferInsert = {
         title: songTitle,
-        duration: getSongDurationFromSong(metadata.format.duration).toFixed(2),
-        year: metadata.common?.year || undefined,
+        duration: Number(
+          getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2)
+        ),
+        year: metadata.year || undefined,
         path: absoluteFilePath,
-        sampleRate: metadata.format.sampleRate,
-        bitRate: metadata?.format?.bitrate ? Math.ceil(metadata.format.bitrate) : undefined,
-        noOfChannels: metadata?.format?.numberOfChannels,
-        diskNumber: metadata?.common?.disk?.no ?? undefined,
-        trackNumber: metadata?.common?.track?.no ?? undefined,
+        sampleRate: file.properties.audioSampleRate,
+        bitRate: file.properties.audioBitrate ? Math.ceil(file.properties.audioBitrate) : undefined,
+        noOfChannels: file.properties.audioChannels,
+        diskNumber: metadata.disc ?? undefined,
+        trackNumber: metadata.track ?? undefined,
+        mbid: metadata.musicBrainzTrackId || undefined,
+        bpm:
+          metadata.beatsPerMinute && metadata.beatsPerMinute > 0
+            ? Math.round(metadata.beatsPerMinute)
+            : undefined,
+        initialKey: metadata.initialKey || undefined,
+        replayGainTrackGain: !Number.isNaN(metadata.replayGainTrackGain)
+          ? metadata.replayGainTrackGain
+          : undefined,
+        replayGainTrackPeak: !Number.isNaN(metadata.replayGainTrackPeak)
+          ? metadata.replayGainTrackPeak
+          : undefined,
+        grouping: metadata.grouping || undefined,
+        publisher: metadata.publisher || undefined,
+        isCompilation: Boolean(metadata.isCompilation),
+        bitsPerSample: file.properties.bitsPerSample || undefined,
+        isrc: metadata.isrc || undefined,
         fileCreatedAt: stats ? stats.birthtime : new Date(),
         fileModifiedAt: stats ? stats.mtime : new Date(),
         folderId
@@ -162,14 +286,15 @@ export const parseSong = async (
 
         const artworkData = await storeArtworks(
           'songs',
-          metadata.common?.picture?.at(0)
-            ? Buffer.from(metadata.common.picture[0].data)
-            : undefined,
+          metadata.pictures?.at(0) ? metadata.pictures[0].data.toByteArray() : undefined,
           trx
         );
 
         const linkedArtworks = await linkArtworksToSong(
-          artworkData.map((artwork) => ({ songId: songData.id, artworkId: artwork.id })),
+          artworkData.map((artwork) => ({
+            songId: songData.id,
+            artworkId: artwork.id
+          })),
           trx
         );
 
@@ -182,7 +307,8 @@ export const parseSong = async (
             songYear: songData.year,
             artists: artistsData,
             albumArtists: albumArtistsData,
-            albumName: albumData
+            albumName: albumData,
+            mbid: metadata.musicBrainzReleaseId || undefined
           },
           trx
         );
@@ -202,7 +328,8 @@ export const parseSong = async (
           {
             artworkId: artworkData[0].id,
             songId: songData.id,
-            songArtists: artistsData
+            songArtists: artistsData,
+            mbid: metadata.musicBrainzArtistId || undefined
           },
           trx
         );
@@ -219,7 +346,11 @@ export const parseSong = async (
         // );
 
         const { newGenres, relevantGenres } = await manageGenresOfParsedSong(
-          { artworkId: artworkData[0].id, songId: songData.id, songGenres: genresData },
+          {
+            artworkId: artworkData[0].id,
+            songId: songData.id,
+            songGenres: genresData
+          },
           trx
         );
 
@@ -237,6 +368,11 @@ export const parseSong = async (
         };
       });
 
+      // Asynchronously trigger acoustic feature extraction
+      indexSongAudioFeatures(res.songData.id, absoluteFilePath).catch((err) => {
+        logger.debug('Background feature extraction deferred/failed', { err });
+      });
+
       logger.debug(`Song parsing completed successfully.`, {
         songId: res.songData.id,
         title: res.songData.title,
@@ -245,7 +381,7 @@ export const parseSong = async (
         genreCount: res.relevantGenres.length
       });
 
-      dataUpdateEvent('songs/newSong', [res.songData.id.toString()]);
+      dataUpdateEvent('songs/newSong', [res.songData.id]);
 
       parseQueue.delete(absoluteFilePath);
 
@@ -253,34 +389,39 @@ export const parseSong = async (
 
       // const start15 = timeEnd(start, 'Time to finish the parsing process.');
 
-      if (res.newArtists.length > 0)
+      if (res.newArtists.length > 0) {
         dataUpdateEvent(
           'artists/newArtist',
-          res.newArtists.map((x) => x.id.toString())
+          res.newArtists.map((x) => x.id)
         );
-      if (res.relevantArtists.length > 0)
+      }
+      if (res.relevantArtists.length > 0) {
         dataUpdateEvent(
           'artists',
-          res.relevantArtists.map((x) => x.id.toString())
+          res.relevantArtists.map((x) => x.id)
         );
-      if (res.newAlbum) dataUpdateEvent('albums/newAlbum', [res.newAlbum.id.toString()]);
-      if (res.relevantAlbum) dataUpdateEvent('albums', [res.relevantAlbum.id.toString()]);
-      if (res.newGenres.length > 0)
+      }
+      if (res.newAlbum) dataUpdateEvent('albums/newAlbum', [res.newAlbum.id]);
+      if (res.relevantAlbum) dataUpdateEvent('albums', [res.relevantAlbum.id]);
+      if (res.newGenres.length > 0) {
         dataUpdateEvent(
           'genres/newGenre',
-          res.newGenres.map((x) => x.id.toString())
+          res.newGenres.map((x) => x.id)
         );
-      if (res.relevantGenres.length > 0)
+      }
+      if (res.relevantGenres.length > 0) {
         dataUpdateEvent(
           'genres',
-          res.relevantGenres.map((x) => x.id.toString())
+          res.relevantGenres.map((x) => x.id)
         );
+      }
 
-      if (!noRendererMessages)
+      if (!noRendererMessages) {
         sendMessageToRenderer({
           messageCode: 'PARSE_SUCCESSFUL',
-          data: { name: songTitle, songId: res.songData.id.toString() }
+          data: { name: songTitle, songId: res.songData.id }
         });
+      }
 
       // timeEnd(
       //   start15,
@@ -294,13 +435,17 @@ export const parseSong = async (
     logger.debug('Song not eligable for parsing.', {
       absoluteFilePath,
       reason: {
-        isSongArrayAvailable: true,
-        isSongInParseQueue
+        isSongArrayAvailable: true
       }
     });
     return undefined;
   } catch (error) {
-    logger.error(`Error occurred when parsing a song.`, { error, absoluteFilePath });
+    if (!suppressErrorLog) {
+      logger.error(`Error occurred when parsing a song.`, {
+        error,
+        absoluteFilePath
+      });
+    }
     throw error;
   } finally {
     parseQueue.delete(absoluteFilePath);

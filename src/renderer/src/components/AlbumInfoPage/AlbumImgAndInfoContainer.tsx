@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+
 import calculateTimeFromSeconds from '../../utils/calculateTimeFromSeconds';
 import Img from '../Img';
 import SongArtist from '../SongsPage/SongArtist';
@@ -32,7 +33,12 @@ const AlbumImgAndInfoContainer = (props: Props) => {
             />
           ];
 
-          if ((artists?.length ?? 1) - 1 !== i) arr.push(<span className="mr-1">,</span>);
+          if ((artists?.length ?? 1) - 1 !== i)
+            arr.push(
+              <span key={`separator-${artist.artistId || i}`} className="mr-1">
+                ,
+              </span>
+            );
 
           return arr;
         })

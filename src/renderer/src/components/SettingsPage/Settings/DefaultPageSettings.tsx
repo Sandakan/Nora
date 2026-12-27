@@ -1,12 +1,11 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useTranslation } from 'react-i18next';
-import storage from '../../../utils/localStorage';
+
 import Dropdown from '../../Dropdown';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
-import CollapsibleSection from "./CollapsibleSection";
+import CollapsibleSection from './CollapsibleSection';
 
 const DefaultPageSettings = () => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences, setPreference } = useUiPreferences();
 
   const { t } = useTranslation();
 
@@ -39,10 +38,7 @@ const DefaultPageSettings = () => {
               { label: t('common.genre_other'), value: 'Genres' }
             ]}
             onChange={(e) => {
-              storage.preferences.setPreferences(
-                'defaultPageOnStartUp',
-                e.target.value as DefaultPages
-              );
+              setPreference('defaultPageOnStartUp', e.target.value as DefaultPages);
             }}
           />
         </li>

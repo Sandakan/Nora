@@ -1,4 +1,6 @@
-import { TagConstants } from 'node-id3';
+import detectChinese from '@neos21/detect-chinese';
+
+import isHangul from './isHangul';
 // import logger from '../main/logger';
 import isLyricsSynced, {
   EXTENDED_SYNCED_LYRICS_LINE_REGEX,
@@ -6,12 +8,11 @@ import isLyricsSynced, {
   SYNCED_LYRICS_REGEX,
   isAnExtendedSyncedLyricsLine
 } from './isLyricsSynced';
-import Kuroshiro from '@sglkc/kuroshiro';
-import detectChinese from '@neos21/detect-chinese';
-import { pinyin } from 'pinyin-pro';
-import isHangul from 'romaja/src/hangul/isHangul.js';
 
-export type SyncedLyricsInput = NonNullable<NodeID3Tags['synchronisedLyrics']>[number];
+export type SyncedLyricsInput = NonNullable<SynchronisedLyrics>[number];
+
+export const SYNCHRONISED_LYRICS_TIME_STAMP_FORMAT_MILLISECONDS = 2;
+export const SYNCHRONISED_LYRICS_CONTENT_TYPE_LYRICS = 1;
 
 export const INSTRUMENTAL_LYRIC_IDENTIFIER = '♪';
 const TITLE_MATCH_REGEX = /^\[ti:(?<title>.+)\]$/gm;
@@ -86,7 +87,7 @@ const getSecondsFromLyricsLine = (lyric: string) => {
 };
 
 const getSecondsFromExtendedTimeStamp = (text: string) => {
-  const extendedReplaceRegex = /[<>\[\]]/gm;
+  const extendedReplaceRegex = /[<>[\]]/gm;
 
   const [sec, ms] = text.replaceAll(extendedReplaceRegex, '').split(':');
   extendedReplaceRegex.lastIndex = 0;
@@ -160,7 +161,7 @@ const getExtendedSyncedLineInfo = (
       return extendedSyncLines;
     }
     return line;
-  } catch (error) {
+  } catch {
     return line;
   }
 };
@@ -249,11 +250,17 @@ const parseTranslatedLyricsText = (lines: string[]): TranslatedLyricLine[] => {
   });
 };
 
+// Matches Hiragana, Katakana, and CJK Unified Ideographs (equivalent to Kuroshiro.Util.isJapanese)
+const JAPANESE_CHAR_REGEX =
+  /[\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF\uFF65-\uFF9F\u4E00-\u9FAF\u3400-\u4DBF]/;
+// Matches CJK Unified Ideographs used for Chinese text detection without loading pinyin-pro dictionaries
+const CHINESE_CHAR_REGEX = /[\u4E00-\u9FFF\u3400-\u4DBF]/;
+
 const getPrecentageJP = (str: string) => {
   if (!str) return 0;
   let count = 0;
   for (const c of str) {
-    if (Kuroshiro.Util.isJapanese(c)) count++;
+    if (JAPANESE_CHAR_REGEX.test(c)) count++;
   }
   return count / str.length;
 };
@@ -264,7 +271,7 @@ const getPrecentageCN = (str: string) => {
   if (detection.language === 'cn') return 1;
   let count = 0;
   for (let i = 0; i < str.length; i++) {
-    if (pinyin(str[i]) != str[i]) count++;
+    if (CHINESE_CHAR_REGEX.test(str[i])) count++;
   }
   return count / str.length;
 };
@@ -415,7 +422,7 @@ export const parseSyncedLyricsFromAudioDataSource = (
 ): LyricsData | undefined => {
   const { timeStampFormat, synchronisedText, shortText } = input;
 
-  if (timeStampFormat === TagConstants.TimeStampFormat.MILLISECONDS) {
+  if (timeStampFormat === SYNCHRONISED_LYRICS_TIME_STAMP_FORMAT_MILLISECONDS) {
     const metadata = parseMetadataFromShortText(shortText);
 
     const lyrics: LyricLine[] = synchronisedText.map((line, index, arr) => {

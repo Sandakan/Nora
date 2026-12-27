@@ -1,0 +1,2 @@
+CREATE INDEX "idx_songs_file_created_at" ON "songs" ("file_created_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "idx_songs_file_modified_at" ON "songs" ("file_modified_at" DESC NULLS LAST);

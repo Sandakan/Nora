@@ -1,23 +1,22 @@
+import { updateRouteState } from '@renderer/store/routeStateStore';
+import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import isLyricsSynced, { isLyricsEnhancedSynced } from '../../../../../common/isLyricsSynced';
+import parseLyrics from '../../../../../common/parseLyrics';
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
+import useNetworkConnectivity from '../../../hooks/useNetworkConnectivity';
 import Button from '../../Button';
 import Hyperlink from '../../Hyperlink';
-import { type LyricData } from '../../LyricsEditingPage/LyricsEditingPage';
-import useNetworkConnectivity from '../../../hooks/useNetworkConnectivity';
-import parseLyrics from '../../../../../common/parseLyrics';
-import isLyricsSynced, { isLyricsEnhancedSynced } from '../../../../../common/isLyricsSynced';
-import { useQuery } from '@tanstack/react-query';
-import { settingsQuery } from '@renderer/queries/settings';
 
 type CurrentLyricsTYpe = 'synced' | 'unsynced';
 
 type Props = {
   songTitle: string;
-  songId: string;
+  songId: number;
   songArtists?: {
-    artistId?: string | undefined;
+    artistId?: number | undefined;
     name: string;
     artworkPath?: string | undefined;
     onlineArtworkPaths?: OnlineArtistArtworks | undefined;
@@ -33,7 +32,7 @@ type Props = {
 };
 
 const SongLyricsEditorInput = (props: Props) => {
-  const { data: userData } = useQuery(settingsQuery.all);
+  const navigate = useNavigate();
 
   const { addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
@@ -179,26 +178,30 @@ const SongLyricsEditorInput = (props: Props) => {
   );
 
   const goToLyricsEditor = useCallback(() => {
-    if (synchronizedLyrics || unsynchronizedLyrics) {
-      const lyrics = currentLyricsType === 'synced' ? synchronizedLyrics : unsynchronizedLyrics;
-      let lines: LyricData[] = [];
-      const { parsedLyrics } = parseLyrics(lyrics as string);
+    const lyricsToEdit = currentLyricsType === 'synced' ? synchronizedLyrics : unsynchronizedLyrics;
 
-      lines = parsedLyrics.map((lyric) => ({
+    if (lyricsToEdit) {
+      const { parsedLyrics } = parseLyrics(lyricsToEdit);
+      const lines: LyricData[] = parsedLyrics.map((lyric) => ({
         text: lyric.originalText,
         start: lyric.start,
         end: lyric.end
       }));
 
-      // TODO: Implement lyrics editor page navigation
-      // changeCurrentActivePage('LyricsEditor', {
-      //   lyrics: lines,
-      //   songId,
-      //   songTitle,
-      //   isEditingEnhancedSyncedLyrics: currentLyricsType === 'synced' && isLyricsEnhancedSynced
-      // });
+      updateRouteState('lyrics-editor', { lyrics: lines, songId });
+      navigate({
+        to: '/main-player/lyrics/editor/$songId',
+        params: { songId: String(songId) },
+        search: {
+          songTitle,
+          isEditingEnhancedSyncedLyrics:
+            currentLyricsType === 'synced' && synchronizedLyrics
+              ? isLyricsEnhancedSynced(synchronizedLyrics)
+              : false
+        }
+      });
     }
-  }, [currentLyricsType, songId, songTitle, synchronizedLyrics, unsynchronizedLyrics]);
+  }, [navigate, songId, songTitle, currentLyricsType, synchronizedLyrics, unsynchronizedLyrics]);
 
   return (
     <div className="song-lyrics-editor-container col-span-2 grid w-[95%] grid-cols-[minmax(50%,65%)_1fr] gap-8">
@@ -325,15 +328,9 @@ const SongLyricsEditorInput = (props: Props) => {
           className="download-synced-lyrics-btn"
           iconClassName="mr-2"
           clickHandler={downloadSyncedLyrics}
-          isDisabled={!(isOnline && userData?.isMusixmatchLyricsEnabled)}
+          isDisabled={!isOnline}
           isVisible={currentLyricsType === 'synced'}
-          tooltipLabel={
-            isOnline
-              ? userData?.isMusixmatchLyricsEnabled
-                ? undefined
-                : t('songTagsEditingPage.musixmatchNotEnabled')
-              : t('common.noInternet')
-          }
+          tooltipLabel={isOnline ? undefined : t('common.noInternet')}
         />
         <Button
           key={2}

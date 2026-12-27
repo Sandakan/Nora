@@ -1,39 +1,23 @@
-import { lazy, useCallback, useRef } from 'react';
+import { useEffect } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import log from '../utils/log';
 
-const ErrorPrompt = lazy(() => import('../components/ErrorPrompt'));
+import { ErrorPrompt } from '../components/LazyPrompts';
+import type PlaybackClient from '../other/playbackClient';
 
 /**
- * Hook for managing playback errors and retry logic.
- *
- * This hook handles audio player errors, tracks repetitive error counts,
- * and provides error recovery mechanisms. It displays error prompts when
- * errors exceed threshold limits.
- *
- * @param player - The HTMLAudioElement instance
- * @param changePromptMenuData - Function to show error prompts to user
- * @returns Object containing error management functions
- *
- * @example
- * ```tsx
- * const { managePlaybackErrors, resetErrorCount } = usePlaybackErrors(player, changePromptMenuData);
- *
- * // Use in error handler
- * player.addEventListener('error', (err) => managePlaybackErrors(err));
- * ```
+ * Subscribes to Main-process PlaybackService error events and surfaces a prompt when a fatal
+ * playback error occurs while the window is visible.
  */
 export function usePlaybackErrors(
-  player: HTMLAudioElement,
-  changePromptMenuData: (isVisible?: boolean, prompt?: React.ReactNode | null) => void
+  player: PlaybackClient,
+  changePromptMenuData: (isVisible?: boolean, prompt?: React.ReactNode | null) => void,
+  skipSongRef?: React.MutableRefObject<(() => void) | undefined>
 ) {
   const { t } = useTranslation();
-  const repetitivePlaybackErrorsCountRef = useRef(0);
 
-  const managePlaybackErrors = useCallback(
-    (appError: unknown) => {
-      const playerErrorData = player.error;
-      console.error(appError, playerErrorData);
+  useEffect(() => {
+    return player.onErrorEvent((err) => {
+      if (!err.fatal) return;
 
       const prompt = (
         <ErrorPrompt
@@ -45,49 +29,18 @@ export function usePlaybackErrors(
                 br: <br />,
                 details: (
                   <details className="mt-4">
-                    {playerErrorData
-                      ? `CODE ${playerErrorData.code} : ${playerErrorData.message}`
-                      : t('player.noErrorMessage')}
+                    {`CODE ${err.code} : ${err.message || t('player.noErrorMessage')}`}
                   </details>
                 )
               }}
             />
           }
           showSendFeedbackBtn
+          onSkipSong={skipSongRef?.current ? () => skipSongRef.current?.() : undefined}
         />
       );
 
-      if (repetitivePlaybackErrorsCountRef.current > 5) {
-        changePromptMenuData(true, prompt);
-        return log(
-          'Playback errors exceeded the 5 errors limit.',
-          { appError, playerErrorData },
-          'ERROR'
-        );
-      }
-
-      repetitivePlaybackErrorsCountRef.current += 1;
-      const prevSongPosition = player.currentTime;
-      log(`Error occurred in the player.`, { appError, playerErrorData }, 'ERROR');
-
-      if (player.src && playerErrorData) {
-        player.load();
-        player.currentTime = prevSongPosition;
-      } else {
-        player.pause();
-        changePromptMenuData(true, prompt);
-      }
-      return undefined;
-    },
-    [changePromptMenuData, player, t]
-  );
-
-  const resetErrorCount = useCallback(() => {
-    repetitivePlaybackErrorsCountRef.current = 0;
-  }, []);
-
-  return {
-    managePlaybackErrors,
-    resetErrorCount
-  };
+      changePromptMenuData(true, prompt);
+    });
+  }, [player, changePromptMenuData, skipSongRef, t]);
 }

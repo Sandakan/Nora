@@ -18,6 +18,7 @@
     "mbid",
     "Motrix's",
     "nsis",
+    "oxlint",
     "phin",
     "pmmmwh",
     "pyong",
@@ -25,6 +26,7 @@
     "RIELL",
     "samuelmeuli",
     "scrobble",
+    "Smtc",
     "Spicetify",
     "sspai",
     "SYLT",
@@ -58,7 +60,7 @@
     "*.{css,sass,scss}.d.ts": true,
     "**/routeTree.gen.ts": true
   },
-  "cSpell.ignoreWords": [ "asar", "edata", "prettierrc" ],
+  "cSpell.ignoreWords": ["asar", "edata", "prettierrc"],
   "rpc.enabled": true,
   "docwriter.hotkey.windows": "Alt + .",
   "tailwindCSS.emmetCompletions": true,
@@ -69,13 +71,6 @@
     "iconClassName",
     "titleClassName"
   ],
-  "json.schemas": [
-    {
-      "fileMatch": [ "../release-notes.json" ],
-      "url": "../release-notes-schema.json"
-    }
-  ],
-  "typescript.tsdk": "node_modules\\typescript\\lib",
   "files.readonlyInclude": {
     "**/routeTree.gen.ts": true
   },
@@ -84,6 +79,9 @@
     "textMateRules": []
   },
   "editor.wordWrap": "off",
-  "window.zoomLevel": -1,
-  "gutterpreview.imagePreviewMaxWidth": 0
+  "gutterpreview.imagePreviewMaxWidth": 0,
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "[typescript]": {
+    "editor.defaultFormatter": "TypeScriptTeam.native-preview"
+  }
 }

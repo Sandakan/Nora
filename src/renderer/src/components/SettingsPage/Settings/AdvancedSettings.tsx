@@ -1,9 +1,10 @@
-import { useTranslation } from 'react-i18next';
-import Checkbox from '../../Checkbox';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { settingsQuery } from '@renderer/queries/settings';
 import { queryClient } from '@renderer/index';
-import CollapsibleSection from "./CollapsibleSection";
+import { settingsQuery } from '@renderer/queries/settings';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+
+import Checkbox from '../../Checkbox';
+import CollapsibleSection from './CollapsibleSection';
 
 const AdvancedSettings = () => {
   const { data: userSettings } = useQuery(settingsQuery.all);

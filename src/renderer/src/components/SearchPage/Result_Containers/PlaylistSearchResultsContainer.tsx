@@ -1,13 +1,14 @@
+import { store } from '@renderer/store/store';
+import { useNavigate } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
+import useSelectAllHandler from '../../../hooks/useSelectAllHandler';
 import Button from '../../Button';
 import { Playlist } from '../../PlaylistsPage/Playlist';
 import SecondaryContainer from '../../SecondaryContainer';
-import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
-import useSelectAllHandler from '../../../hooks/useSelectAllHandler';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
-import { useNavigate } from '@tanstack/react-router';
 
 type Props = {
   playlists: Playlist[];
@@ -18,8 +19,8 @@ type Props = {
 
 const PlaylistSearchResultsContainer = (props: Props) => {
   const { playlists, searchInput, noOfVisiblePlaylists = 4, isSimilaritySearchEnabled } = props;
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const isMultipleSelectionEnabled = useStore(
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );

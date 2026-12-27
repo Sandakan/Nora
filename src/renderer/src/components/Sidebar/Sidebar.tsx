@@ -1,15 +1,15 @@
+import { store } from '@renderer/store/store';
+import { linkOptions } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ErrorBoundary from '../ErrorBoundary';
 import SideBarItem from './SideBarItem';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
-import { linkOptions } from '@tanstack/react-router';
 
 const Sidebar = memo(() => {
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  // const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  // const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
 
   const { t } = useTranslation();
 

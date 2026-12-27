@@ -1,15 +1,11 @@
+import { useLyricsEditorSettings } from '@renderer/hooks/useSettings';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import storage from '../../utils/localStorage';
-import debounce from '../../utils/debounce';
-
 import Checkbox from '../Checkbox';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 
 const LyricsEditorSettingsPrompt = () => {
-  const lyricsEditorSettings = useStore(store, (state) => state.localStorage.lyricsEditorSettings);
+  const { lyricsEditorSettings, setLyricsEditorSetting } = useLyricsEditorSettings();
   const { t } = useTranslation();
 
   const [offset, setOffset] = useState(lyricsEditorSettings.offset || 0);
@@ -31,10 +27,7 @@ const LyricsEditorSettingsPrompt = () => {
             id="editNextAndCurrentStartAndEndTagsAutomatically"
             isChecked={lyricsEditorSettings.editNextAndCurrentStartAndEndTagsAutomatically}
             checkedStateUpdateFunction={(state) =>
-              storage.lyricsEditorSettings.setLyricsEditorSettings(
-                'editNextAndCurrentStartAndEndTagsAutomatically',
-                state
-              )
+              setLyricsEditorSetting('editNextAndCurrentStartAndEndTagsAutomatically', state)
             }
             labelContent={t(
               'lyricsEditorSettingsPrompt.editNextAndCurrentStartAndEndTagsAutomatically'
@@ -56,9 +49,9 @@ const LyricsEditorSettingsPrompt = () => {
             onChange={(e) => {
               const newOffset = e.currentTarget.valueAsNumber;
               setOffset(newOffset);
-              debounce(() => {
-                storage.lyricsEditorSettings.setLyricsEditorSettings('offset', newOffset);
-              }, 250);
+              if (!Number.isNaN(newOffset)) {
+                setLyricsEditorSetting('offset', newOffset, 250);
+              }
             }}
           />
         </li>

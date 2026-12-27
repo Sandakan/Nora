@@ -1,69 +1,122 @@
 import fs from 'fs/promises';
 import path from 'path';
-import * as musicMetaData from 'music-metadata';
 
-import { removeArtwork, storeArtworks } from '../other/artworks';
+import { db } from '@main/db/db';
+import { linkArtworksToSong } from '@main/db/queries/artworks';
+import { getSongByPath, updateSongByPath } from '@main/db/queries/songs';
+import type { songs } from '@main/db/schema';
+import { convertToSongData } from '@main/utils/convert';
+import { File } from 'node-taglib-sharp';
+
+import { toPathKey } from '../fs/folderPathUtils';
 import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
+import logger from '../logger';
+import { dataUpdateEvent, sendMessageToRenderer } from '../main';
+import { removeArtwork, storeArtworks } from '../other/artworks';
+import { generatePalettes } from '../other/generatePalette';
+import { indexSongAudioFeatures } from '../recommendations/featureIndexer';
 import {
   removeDeletedAlbumDataOfSong,
   removeDeletedArtistDataOfSong,
   removeDeletedArtworkDataOfSong,
   removeDeletedGenreDataOfSong
 } from '../removeSongsFromLibrary';
-import { dataUpdateEvent, sendMessageToRenderer } from '../main';
-import logger from '../logger';
+import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
+import manageAlbumsOfParsedSong from './manageAlbumsOfParsedSong';
+import manageArtistsOfParsedSong from './manageArtistsOfParsedSong';
+import manageGenresOfParsedSong from './manageGenresOfParsedSong';
 import {
   getAlbumInfoFromSong,
   getArtistNamesFromSong,
   getGenreInfoFromSong,
-  getSongDurationFromSong
+  getSongDurationFromSong,
+  isIncompleteFileParseError,
+  isTransientParseError,
+  RETRY_DELAYS_MS,
+  waitForDelay
 } from './parseSong';
-import manageAlbumsOfParsedSong from './manageAlbumsOfParsedSong';
-import manageArtistsOfParsedSong from './manageArtistsOfParsedSong';
-import manageGenresOfParsedSong from './manageGenresOfParsedSong';
-import { generatePalettes } from '../other/generatePalette';
-import manageAlbumArtistOfParsedSong from './manageAlbumArtistOfParsedSong';
-import { getSongByPath, updateSongByPath } from '@main/db/queries/songs';
-import { convertToSongData } from '../../common/convert';
-import { db } from '@main/db/db';
-import { linkArtworksToSong } from '@main/db/queries/artworks';
-import type { songs } from '@main/db/schema';
 
-const reParseSong = async (filePath: string) => {
-  const songPath = removeDefaultAppProtocolFromFilePath(filePath);
+const inFlightReparses = new Map<string, Promise<SongData | undefined>>();
+
+const readSongFileWithRetry = async (songPath: string) => {
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const stats = await fs.stat(songPath);
+      const file = File.createFromPath(songPath);
+      return { stats, file };
+    } catch (error) {
+      const isRetryable = isTransientParseError(error) || isIncompleteFileParseError(error);
+      if (!isRetryable || attempt >= RETRY_DELAYS_MS.length) {
+        throw error;
+      }
+
+      const delayMs = RETRY_DELAYS_MS[attempt];
+      logger.debug(
+        `Failed to read song metadata during reparse. Retrying in ${delayMs}ms (attempt ${attempt + 1}/${RETRY_DELAYS_MS.length}).`,
+        { error, songPath }
+      );
+      await waitForDelay(delayMs);
+    }
+  }
+
+  throw new Error(`Exhausted retries reading song file: ${songPath}`);
+};
+
+const runReParseSong = async (
+  filePath: string,
+  songPath: string
+): Promise<SongData | undefined> => {
   const songData = await getSongByPath(songPath);
   try {
     if (songData) {
       const song = convertToSongData(songData);
       const { songId, isArtworkAvailable, artworkPaths: oldArtworkPaths } = song;
-      const stats = await fs.stat(songPath);
-      const metadata = await musicMetaData.parseFile(songPath);
+      const { stats, file } = await readSongFileWithRetry(songPath);
+      const metadata = file.tag;
 
       const songTitle =
-        metadata.common.title || path.basename(songPath, path.extname(songPath)) || 'Unknown Title';
+        metadata.title || path.basename(songPath, path.extname(songPath)) || 'Unknown Title';
 
       if (metadata) {
-        if (isArtworkAvailable && !oldArtworkPaths.isDefaultArtwork) {
-          await removeArtwork(oldArtworkPaths);
-        }
-
         const updatedSong: Partial<typeof songs.$inferInsert> = {
           title: songTitle,
-          duration: getSongDurationFromSong(metadata.format.duration).toFixed(2),
-          year: metadata.common?.year || undefined,
-          sampleRate: metadata.format.sampleRate,
-          bitRate: metadata?.format?.bitrate ? Math.ceil(metadata.format.bitrate) : undefined,
-          noOfChannels: metadata?.format?.numberOfChannels,
-          diskNumber: metadata?.common?.disk?.no ?? undefined,
-          trackNumber: metadata?.common?.track?.no ?? undefined,
+          duration: Number(
+            getSongDurationFromSong(file.properties.durationMilliseconds / 1000).toFixed(2)
+          ),
+          year: metadata.year || undefined,
+          path: songPath,
+          sampleRate: file.properties.audioSampleRate,
+          bitRate: file.properties.audioBitrate
+            ? Math.ceil(file.properties.audioBitrate)
+            : undefined,
+          noOfChannels: file.properties.audioChannels,
+          diskNumber: metadata.disc ?? undefined,
+          trackNumber: metadata.track ?? undefined,
+          mbid: metadata.musicBrainzTrackId || songData.mbid || undefined,
+          bpm:
+            metadata.beatsPerMinute && metadata.beatsPerMinute > 0
+              ? Math.round(metadata.beatsPerMinute)
+              : undefined,
+          initialKey: metadata.initialKey || undefined,
+          replayGainTrackGain: !Number.isNaN(metadata.replayGainTrackGain)
+            ? metadata.replayGainTrackGain
+            : undefined,
+          replayGainTrackPeak: !Number.isNaN(metadata.replayGainTrackPeak)
+            ? metadata.replayGainTrackPeak
+            : undefined,
+          grouping: metadata.grouping || undefined,
+          publisher: metadata.publisher || undefined,
+          isCompilation: Boolean(metadata.isCompilation),
+          bitsPerSample: file.properties.bitsPerSample || undefined,
+          isrc: metadata.isrc || undefined,
           fileCreatedAt: stats ? stats.birthtime : new Date(),
           fileModifiedAt: stats ? stats.mtime : new Date()
         };
 
-        const artistsData = getArtistNamesFromSong(metadata.common.artist);
-        const albumArtistsData = getArtistNamesFromSong(metadata.common.albumartist);
-        const albumData = getAlbumInfoFromSong(metadata.common.album);
-        const genresData = getGenreInfoFromSong(metadata.common.genre);
+        const artistsData = getArtistNamesFromSong(metadata.performers.join(', '));
+        const albumArtistsData = getArtistNamesFromSong(metadata.albumArtists.join(', '));
+        const albumData = getAlbumInfoFromSong(metadata.album);
+        const genresData = getGenreInfoFromSong(metadata.genres);
 
         await db.transaction(async (trx) => {
           await removeDeletedArtistDataOfSong(song, trx);
@@ -73,13 +126,11 @@ const reParseSong = async (filePath: string) => {
 
           // No need to delete playlists, play events, seek events, or skip events as they will be the same even after re-parsing.
 
-          updateSongByPath(songPath, updatedSong, trx);
+          await updateSongByPath(songPath, updatedSong, trx);
 
           const artworkData = await storeArtworks(
             'songs',
-            metadata.common?.picture?.at(0)
-              ? Buffer.from(metadata.common.picture[0].data)
-              : undefined,
+            metadata.pictures?.at(0) ? metadata.pictures[0].data.toByteArray() : undefined,
             trx
           );
 
@@ -92,10 +143,11 @@ const reParseSong = async (filePath: string) => {
             {
               songId: songData.id,
               artworkId: artworkData[0].id,
-              songYear: songData.year,
+              songYear: updatedSong.year ?? songData.year,
               artists: artistsData,
               albumArtists: albumArtistsData,
-              albumName: albumData
+              albumName: albumData,
+              mbid: metadata.musicBrainzReleaseId || undefined
             },
             trx
           );
@@ -104,7 +156,8 @@ const reParseSong = async (filePath: string) => {
             {
               artworkId: artworkData[0].id,
               songId: songData.id,
-              songArtists: artistsData
+              songArtists: artistsData,
+              mbid: metadata.musicBrainzArtistId || undefined
             },
             trx
           );
@@ -133,12 +186,29 @@ const reParseSong = async (filePath: string) => {
           };
         });
 
+        // Delete previous artwork files only after the new artwork and DB transaction commit
+        // so a transient Windows lock never leaves the song pointing at deleted artwork.
+        if (isArtworkAvailable && !oldArtworkPaths.isDefaultArtwork) {
+          await removeArtwork(oldArtworkPaths).catch((err) => {
+            logger.warn('Failed to remove previous artwork files after reparsing song.', {
+              err,
+              songPath,
+              oldArtworkPaths
+            });
+          });
+        }
+
+        // Trigger background audio feature extraction
+        indexSongAudioFeatures(songData.id, songPath).catch((err) => {
+          logger.debug('Background feature extraction deferred/failed on reparse', { err });
+        });
+
         logger.debug(`Song reparsed successfully.`, {
           songPath: song?.path
         });
         sendMessageToRenderer({
           messageCode: 'SONG_REPARSE_SUCCESS',
-          data: { title: song.title }
+          data: { title: songTitle }
         });
 
         dataUpdateEvent('songs/updatedSong', [songId]);
@@ -153,8 +223,24 @@ const reParseSong = async (filePath: string) => {
     return undefined;
   } catch (error) {
     logger.error('Error occurred when re-parsing the song.', { error, filePath });
-    return sendMessageToRenderer({ messageCode: 'SONG_REPARSE_FAILED' });
+    sendMessageToRenderer({ messageCode: 'SONG_REPARSE_FAILED' });
+    return undefined;
   }
+};
+
+const reParseSong = (filePath: string): Promise<SongData | undefined> => {
+  const songPath = removeDefaultAppProtocolFromFilePath(filePath);
+  const pathKey = toPathKey(songPath);
+  const existing = inFlightReparses.get(pathKey);
+  if (existing) {
+    return existing;
+  }
+
+  const task = runReParseSong(filePath, songPath).finally(() => {
+    inFlightReparses.delete(pathKey);
+  });
+  inFlightReparses.set(pathKey, task);
+  return task;
 };
 
 export default reParseSong;

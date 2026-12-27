@@ -1,13 +1,12 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import useSelectAllHandler from '../../hooks/useSelectAllHandler';
 
+import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
+import useSelectAllHandler from '../../hooks/useSelectAllHandler';
 import Button from '../Button';
 import SecondaryContainer from '../SecondaryContainer';
 import SongCard from '../SongsPage/SongCard';
-
-import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
-import { useNavigate } from '@tanstack/react-router';
 
 type Props = { recentlyPlayedSongs: SongData[]; noOfVisibleSongs: number };
 
@@ -35,7 +34,7 @@ const RecentlyPlayedSongs = (props: Props) => {
               artists={song.artists}
               album={song.album}
               palette={song.paletteData}
-              isAFavorite={song.isAFavorite}
+              reaction={song.reaction}
               isBlacklisted={song.isBlacklisted}
               selectAllHandler={selectAllHandler}
             />

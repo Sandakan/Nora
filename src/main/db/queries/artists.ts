@@ -1,6 +1,6 @@
 import { db } from '@db/db';
-import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { albumsArtists, artists, artistsSongs } from '@db/schema';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 export const isArtistWithNameAvailable = async (name: string, trx: DB | DBTransaction = db) => {
   const data = await trx.select({}).from(artists).where(eq(artists.name, name)).limit(1);
@@ -10,7 +10,7 @@ export const isArtistWithNameAvailable = async (name: string, trx: DB | DBTransa
 
 export const getArtistWithName = async (name: string, trx: DB | DBTransaction = db) => {
   const data = await trx.query.artists.findFirst({
-    where: (a) => eq(a.nameCI, name) // citext column for case-insensitive match
+    where: { nameCI: name } // citext column for case-insensitive match
   });
 
   return data;
@@ -18,7 +18,7 @@ export const getArtistWithName = async (name: string, trx: DB | DBTransaction = 
 
 export const getArtistById = async (id: number, trx: DB | DBTransaction = db) => {
   const data = await trx.query.artists.findFirst({
-    where: (a) => eq(a.id, id),
+    where: { id },
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
@@ -28,7 +28,7 @@ export const getArtistById = async (id: number, trx: DB | DBTransaction = db) =>
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -56,9 +56,18 @@ export const linkSongToArtist = async (
   songId: number,
   trx: DB | DBTransaction = db
 ) => {
-  return trx.insert(artistsSongs).values({ artistId, songId }).returning();
+  return trx.insert(artistsSongs).values({ artistId, songId }).onConflictDoNothing().returning();
 };
 
+/**
+ * Unlinks a song from an artist by deleting the relationship in the artistsSongs table. This does
+ * NOT delete the artist or song themselves - only the relationship between them.
+ *
+ * @param artistId - The ID of the artist
+ * @param songId - The ID of the song
+ * @param trx - Database transaction instance (defaults to main db connection)
+ * @returns Promise that resolves when the relationship is deleted
+ */
 export const unlinkSongFromArtist = async (
   artistId: number,
   songId: number,
@@ -76,6 +85,14 @@ export const createArtist = async (
   const data = await trx.insert(artists).values(artist).returning();
 
   return data[0];
+};
+
+export const updateArtistMbid = async (
+  artistId: number,
+  mbid: string,
+  trx: DB | DBTransaction = db
+) => {
+  return trx.update(artists).set({ mbid }).where(eq(artists.id, artistId));
 };
 
 export const getLinkedAlbumArtist = async (
@@ -130,18 +147,9 @@ export const getAllArtists = async (
   const limit = end - start === 0 ? undefined : end - start;
 
   const data = await trx.query.artists.findMany({
-    where: (s) => {
-      const filters: SQL[] = [];
-
-      // Filter by artist IDs
-      if (artistIds && artistIds.length > 0) {
-        filters.push(inArray(s.id, artistIds));
-      }
-
-      // Apply additional filters based on filterType
-      if (filterType === 'favorites') filters.push(eq(s.isFavorite, true));
-
-      return and(...filters);
+    where: {
+      ...(artistIds && artistIds.length > 0 ? { id: { in: artistIds } } : {}),
+      ...(filterType === 'favorites' ? { isFavorite: true } : {})
     },
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
@@ -152,7 +160,7 @@ export const getAllArtists = async (
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -172,10 +180,17 @@ export const getAllArtists = async (
     },
     limit,
     offset: start,
-    orderBy: (artists) => {
-      if (sortType === 'aToZ') return [asc(artists.name)];
-      if (sortType === 'zToA') return [desc(artists.name)];
-
+    orderBy: (t) => {
+      if (sortType === 'aToZ') return [asc(t.nameCI)];
+      if (sortType === 'zToA') return [desc(t.nameCI)];
+      if (sortType === 'noOfSongsDescending' || sortType === 'noOfSongsAscending') {
+        const songCount = sql`(SELECT COUNT(*) FROM ${artistsSongs} WHERE ${artistsSongs.artistId} = ${t.id})`;
+        const dir =
+          sortType === 'noOfSongsDescending' ? sql`${songCount} DESC` : sql`${songCount} ASC`;
+        return [dir, asc(t.nameCI)];
+      }
+      if (sortType === 'mostLovedDescending') return [desc(t.isFavorite), asc(t.nameCI)];
+      if (sortType === 'mostLovedAscending') return [asc(t.isFavorite), asc(t.nameCI)];
       return [];
     }
   });
@@ -217,7 +232,7 @@ export const getArtistsOfASong = async (songId: number, trx: DB | DBTransaction 
 
 export const getArtistsByName = async (names: string[], trx: DB | DBTransaction = db) => {
   const data = await trx.query.artists.findMany({
-    where: (a) => inArray(a.name, names),
+    where: { name: { in: names } },
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
@@ -227,7 +242,7 @@ export const getArtistsByName = async (names: string[], trx: DB | DBTransaction 
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -257,4 +272,27 @@ export const getArtistSongIds = async (artistId: number, trx: DB | DBTransaction
     .where(eq(artistsSongs.artistId, artistId));
 
   return data;
+};
+
+/**
+ * Deletes an artist from the database.
+ *
+ * **Cascade Behavior:**
+ *
+ * - All entries in `artistsSongs` linking this artist to songs are automatically deleted (ON DELETE
+ *   CASCADE)
+ * - All entries in `albumsArtists` linking this artist to albums are automatically deleted (ON DELETE
+ *   CASCADE)
+ * - All entries in `artistsArtworks` linking this artist to artworks are automatically deleted (ON
+ *   DELETE CASCADE)
+ *
+ * **Important:** This function should only be called after verifying the artist has no remaining
+ * songs. Use `getArtistSongIds()` to check before deletion to prevent data inconsistency.
+ *
+ * @param artistId - The ID of the artist to delete
+ * @param trx - Database transaction instance (defaults to main db connection)
+ * @returns Promise that resolves when the artist is deleted
+ */
+export const deleteArtist = async (artistId: number, trx: DB | DBTransaction = db) => {
+  return trx.delete(artists).where(eq(artists.id, artistId));
 };

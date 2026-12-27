@@ -1,9 +1,10 @@
-import { Artist } from '../../ArtistPage/Artist';
+import { store } from '@renderer/store/store';
+import { useSelector } from '@tanstack/react-store';
+
 import useSelectAllHandler from '../../../hooks/useSelectAllHandler';
+import { Artist } from '../../ArtistPage/Artist';
 import SecondaryContainer from '../../SecondaryContainer';
 import VirtualizedGrid from '../../VirtualizedGrid';
-import { useStore } from '@tanstack/react-store';
-import { store } from '@renderer/store/store';
 
 type Props = { artistData: Artist[] };
 
@@ -11,7 +12,7 @@ const MIN_ITEM_WIDTH = 175;
 const MIN_ITEM_HEIGHT = 200;
 
 const AllArtistResults = (prop: Props) => {
-  const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
+  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
 
   const { artistData } = prop;
 
