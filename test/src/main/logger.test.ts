@@ -108,4 +108,54 @@ describe('logger Error serialization', () => {
       vi.resetModules();
     }
   });
+
+  test('enables debug file transport in production when --debug-logs flag is passed', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevArgv = process.argv;
+    process.env.NODE_ENV = 'production';
+    process.argv = [...prevArgv, '--debug-logs'];
+    vi.resetModules();
+
+    const mockFileTransport = vi.fn();
+    vi.doMock('electron', () => ({
+      app: {
+        isPackaged: true,
+        getPath: () => '/tmp/nora-test'
+      }
+    }));
+    vi.doMock('winston', () => ({
+      default: {
+        transports: {
+          Console: vi.fn(),
+          File: mockFileTransport
+        },
+        format: {
+          combine: vi.fn(),
+          timestamp: vi.fn(),
+          json: vi.fn(),
+          colorize: vi.fn(),
+          simple: vi.fn()
+        },
+        createLogger: () => ({
+          info: vi.fn(),
+          error: mockError,
+          warn: vi.fn(),
+          debug: mockDebug,
+          silly: vi.fn(),
+          verbose: vi.fn()
+        })
+      }
+    }));
+
+    try {
+      const prodLogger = await import('../../../src/main/logger');
+      expect(prodLogger.IS_DEBUG_LOGS_ENABLED).toBe(true);
+      expect(prodLogger.logFilePath).toMatch(/\.prod\.log\.txt$/);
+      expect(mockFileTransport).toHaveBeenCalledWith(expect.objectContaining({ level: 'debug' }));
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+      process.argv = prevArgv;
+      vi.resetModules();
+    }
+  });
 });

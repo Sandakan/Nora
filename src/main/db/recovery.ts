@@ -1,25 +1,11 @@
 import fs from 'fs/promises';
 
-import logger from '@main/logger';
+import logger, { DEBUG_LOGS_CLI_FLAG, IS_DEBUG_LOGS_ENABLED } from '@main/logger';
 import { getAppInfo } from '@main/utils/getAppInfo';
 import { app, dialog } from 'electron';
 
-import {
-  archiveCorruptedDatabase,
-  createDatabaseBackup,
-  type DatabaseBackupInfo,
-  listDatabaseBackups,
-  pruneCorruptedDatabaseArchives
-} from './backup';
-import { DB_PATH, getPGliteInstance, initDatabase } from './db';
-
-const tryCreateStartupBackup = async (): Promise<void> => {
-  try {
-    await createDatabaseBackup(getPGliteInstance());
-  } catch (error) {
-    logger.warn('Failed to create startup database backup.', { error });
-  }
-};
+import { archiveCorruptedDatabase, type DatabaseBackupInfo, listDatabaseBackups } from './backup';
+import { DB_PATH, initDatabase } from './db';
 
 const formatErrorMessage = (error: unknown): string => {
   if (error instanceof Error) return error.message;
@@ -133,21 +119,17 @@ const startFreshDatabase = async (): Promise<boolean> => {
  * Initializes PGlite and presents a native recovery dialog if startup initialization fails. Returns
  * `true` when the database is ready, or `false` when the user chose to quit (or fatal error).
  */
-const tryPruneOldCorruptArchives = async (): Promise<void> => {
-  try {
-    await pruneCorruptedDatabaseArchives(DB_PATH);
-  } catch (error) {
-    logger.warn('Failed to prune old corrupted database archives.', { error });
-  }
-};
-
 export const initializeDatabaseWithRecovery = async (): Promise<boolean> => {
-  logger.info('Starting up Nora', { APP_INFO: getAppInfo() });
+  logger.info('Starting up Nora', {
+    APP_INFO: getAppInfo(),
+    ...(IS_DEBUG_LOGS_ENABLED ? { debugLogs: true } : {})
+  });
+  if (IS_DEBUG_LOGS_ENABLED) {
+    logger.info(`Debug logging enabled via ${DEBUG_LOGS_CLI_FLAG} argument.`);
+  }
 
   try {
     await initDatabase();
-    await tryPruneOldCorruptArchives();
-    await tryCreateStartupBackup();
     return true;
   } catch (error) {
     logger.error('Database failed to initialize on startup.', { error });
@@ -182,7 +164,6 @@ export const initializeDatabaseWithRecovery = async (): Promise<boolean> => {
     if (choice === 'restore') {
       const restored = await restoreFromBackups(backups);
       if (restored) {
-        await tryPruneOldCorruptArchives();
         return true;
       }
 
@@ -190,10 +171,6 @@ export const initializeDatabaseWithRecovery = async (): Promise<boolean> => {
       if (fallback === 'quit') return false;
     }
 
-    const startedFresh = await startFreshDatabase();
-    if (startedFresh) {
-      await tryPruneOldCorruptArchives();
-    }
-    return startedFresh;
+    return startFreshDatabase();
   }
 };

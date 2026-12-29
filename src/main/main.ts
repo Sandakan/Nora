@@ -28,8 +28,8 @@ import changeAppTheme from './core/changeAppTheme';
 import checkForStartUpSongs from './core/checkForStartUpSongs';
 import manageTaskbarPlaybackButtonControls from './core/manageTaskbarPlaybackButtonControls';
 // import { fileURLToPath, pathToFileURL } from 'url';
-import { createDatabaseBackup } from './db/backup';
-import { closeDatabaseInstance, getPGliteInstance, isDatabaseInitialized } from './db/db';
+import { createDatabaseBackup, pruneCorruptedDatabaseArchives } from './db/backup';
+import { closeDatabaseInstance, DB_PATH, getPGliteInstance, isDatabaseInitialized } from './db/db';
 import { getUserSettings, saveUserSettings } from './db/queries/settings';
 import { closeAllAbortControllers, saveAbortController } from './fs/controlAbortControllers';
 import { startWatchingAllRoots, stopAllFolderWatchers } from './fs/folderWatcherManager';
@@ -51,6 +51,11 @@ import checkForUpdates from './update';
 import { savePendingMetadataUpdates } from './updateSong/updateSongId3Tags';
 import logMemoryCheckpoint from './utils/memoryProfiler';
 import { resolvePreloadPath, resolveRendererHtmlPath } from './utils/resolveAppPaths';
+import {
+  formatStartupTimingSummary,
+  getStartupTimingSummary,
+  recordStartupPhase
+} from './utils/startupProfiler';
 import { setWorkerCountProvider, shutdownWorkerPool } from './workers/songParseWorkerPool';
 
 sharp.cache({ memory: 25, files: 0, items: 50 });
@@ -352,6 +357,8 @@ const createWindow = async () => {
 let hideWindowOnClose = false;
 let isAppQuitting = false;
 let hasBootstrapRun = false;
+let hasLoggedStartupTiming = false;
+let windowLoadStartMs: number | null = null;
 
 export function updateHideWindowOnClose(value: boolean) {
   hideWindowOnClose = value;
@@ -374,15 +381,19 @@ export function bootstrapMain(pendingSecondInstanceArgvs: string[][] = []): void
     .whenReady()
     .then(async () => {
       // Remove stale artwork temp files from prior crashed sessions before enabling IPC imports.
+      const cleanupStart = performance.now();
       await cleanupStaleArtworkTempFiles();
+      recordStartupPhase('startup.cleanupStaleArtworkTempFiles', performance.now() - cleanupStart);
       powerMonitor.on('shutdown', () => requestGracefulQuit('system shutdown'));
 
+      const settingsStart = performance.now();
       const {
         windowState,
         zoomFactor,
         traySingleClickTogglesWindow = false,
         hideWindowOnClose: userHideWindowOnClose = false
       } = await getUserSettings();
+      recordStartupPhase('startup.getUserSettings', performance.now() - settingsStart);
 
       hideWindowOnClose = userHideWindowOnClose;
       currentWindowZoomFactor = normalizeZoomFactor(zoomFactor);
@@ -390,7 +401,12 @@ export function bootstrapMain(pendingSecondInstanceArgvs: string[][] = []): void
       // protocol.registerFileProtocol('nora', registerFileProtocol);
       protocol.handle('nora', handleFileProtocol);
 
-      if (BrowserWindow.getAllWindows().length === 0) await createWindow();
+      if (BrowserWindow.getAllWindows().length === 0) {
+        const createWindowStart = performance.now();
+        windowLoadStartMs = createWindowStart;
+        await createWindow();
+        recordStartupPhase('startup.createWindow', performance.now() - createWindowStart);
+      }
 
       if (windowState === 'maximized') mainWindow.maximize();
 
@@ -568,6 +584,32 @@ app.on('window-all-closed', () => {
 
 const STARTUP_BACKGROUND_TASKS_DELAY_MS = 2000;
 
+async function runDeferredDatabaseMaintenance(signal: AbortSignal): Promise<void> {
+  if (signal.aborted || !isDatabaseInitialized()) return;
+
+  const pruneStart = performance.now();
+  try {
+    await pruneCorruptedDatabaseArchives(DB_PATH);
+    logger.debug('[Startup] Deferred corrupt archive prune finished.', {
+      durationMs: Number((performance.now() - pruneStart).toFixed(2))
+    });
+  } catch (error) {
+    logger.warn('Failed to prune old corrupted database archives.', { error });
+  }
+
+  if (signal.aborted || !isDatabaseInitialized()) return;
+
+  const backupStart = performance.now();
+  try {
+    await createDatabaseBackup(getPGliteInstance());
+    logger.debug('[Startup] Deferred database backup check finished.', {
+      durationMs: Number((performance.now() - backupStart).toFixed(2))
+    });
+  } catch (error) {
+    logger.warn('Failed to create deferred startup database backup.', { error });
+  }
+}
+
 /**
  * Defers heavy startup library reconciliation, file watching, and audio feature indexing so the
  * initial window paint and renderer IPC hydration complete without PGlite/CPU contention.
@@ -601,6 +643,7 @@ function scheduleStartupLibraryTasks(signal: AbortSignal): void {
       })
       .finally(() => {
         if (signal.aborted) return;
+        void runDeferredDatabaseMaintenance(signal);
         startBackgroundFeatureIndexer().catch((error) => {
           logger.error('Failed to start background feature indexer.', { error });
         });
@@ -642,6 +685,14 @@ async function manageWindowFinishLoad() {
     .catch((error) => logger.error('Failed to set visual zoom limits.', { error }));
 
   mainWindow.show();
+  if (!hasLoggedStartupTiming) {
+    hasLoggedStartupTiming = true;
+    if (windowLoadStartMs !== null) {
+      recordStartupPhase('startup.windowFinishLoad', performance.now() - windowLoadStartMs);
+    }
+    const summary = getStartupTimingSummary();
+    logger.debug(formatStartupTimingSummary(summary), { summary });
+  }
   manageWindowPositionInMonitor();
 
   if (IS_DEVELOPMENT) mainWindow.webContents.openDevTools({ mode: 'detach', activate: true });

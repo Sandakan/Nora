@@ -13,6 +13,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { app } from 'electron';
 
 import logMemoryCheckpoint from '../utils/memoryProfiler';
+import { recordStartupPhase } from '../utils/startupProfiler';
 import { seedDatabase } from './seed';
 
 export const DB_NAME = 'nora.pglite.db';
@@ -140,12 +141,14 @@ export const initDatabase = async (options?: InitDatabaseOptions): Promise<void>
   mkdirSync(DB_PATH, { recursive: true });
 
   const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+  const pgliteStart = performance.now();
   const instance = await PGlite.create(DB_PATH, {
     debug: isDev ? 1 : 0,
     extensions: { pg_trgm, citext, cube },
     postgresqlconf: POSTGRESQL_CONF,
     ...(options?.loadDataDir ? { loadDataDir: options.loadDataDir } : {})
   });
+  recordStartupPhase('db.pgliteCreate', performance.now() - pgliteStart);
 
   pgliteInstance = instance;
   drizzleInstance = createDrizzleInstance(instance);
@@ -156,15 +159,21 @@ export const initDatabase = async (options?: InitDatabaseOptions): Promise<void>
       logger.info('Database notification:', { notification });
     });
 
+    const extensionsStart = performance.now();
     await instance.exec('CREATE EXTENSION IF NOT EXISTS citext;');
     await instance.exec('CREATE EXTENSION IF NOT EXISTS pg_trgm;');
     await instance.exec('CREATE EXTENSION IF NOT EXISTS cube;');
+    recordStartupPhase('db.extensions', performance.now() - extensionsStart);
 
+    const migrationsStart = performance.now();
     logger.info(`Applying database migrations from: ${migrationsFolder}`);
     await migrate(drizzleInstance, { migrationsFolder });
     logger.info('Database migrations applied successfully.');
+    recordStartupPhase('db.migrations', performance.now() - migrationsStart);
 
+    const seedStart = performance.now();
     await seedDatabase();
+    recordStartupPhase('db.seed', performance.now() - seedStart);
     logMemoryCheckpoint('database-ready');
   } catch (error) {
     logger.error('Failed to initialize database after opening PGlite:', {

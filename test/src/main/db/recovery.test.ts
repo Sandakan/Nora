@@ -28,6 +28,8 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('@main/logger', () => ({
+  DEBUG_LOGS_CLI_FLAG: '--debug-logs',
+  IS_DEBUG_LOGS_ENABLED: false,
   default: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -77,23 +79,15 @@ describe('initializeDatabaseWithRecovery', () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it('triggers startup backup and skips dialog when database initializes cleanly', async () => {
+  it('skips dialog and defers backup and corrupt archive pruning when database initializes cleanly', async () => {
     mocks.initDatabase.mockResolvedValueOnce(undefined);
 
     const ready = await initializeDatabaseWithRecovery();
 
     expect(ready).toBe(true);
-    expect(mocks.createDatabaseBackup).toHaveBeenCalledTimes(1);
+    expect(mocks.pruneCorruptedDatabaseArchives).not.toHaveBeenCalled();
+    expect(mocks.createDatabaseBackup).not.toHaveBeenCalled();
     expect(mocks.showMessageBox).not.toHaveBeenCalled();
-  });
-
-  it('still returns true when startup backup throws after healthy init', async () => {
-    mocks.initDatabase.mockResolvedValueOnce(undefined);
-    mocks.createDatabaseBackup.mockRejectedValueOnce(new Error('disk full'));
-
-    const ready = await initializeDatabaseWithRecovery();
-
-    expect(ready).toBe(true);
   });
 
   it('archives corrupted DB and restores from newest backup when user selects Restore Backup', async () => {
@@ -160,7 +154,7 @@ describe('initializeDatabaseWithRecovery', () => {
 
     expect(ready).toBe(true);
     expect(mocks.archiveCorruptedDatabase).toHaveBeenCalledWith(mocks.dbPath);
-    expect(mocks.pruneCorruptedDatabaseArchives).toHaveBeenCalledWith(mocks.dbPath);
+    expect(mocks.pruneCorruptedDatabaseArchives).not.toHaveBeenCalled();
     expect(mocks.initDatabase).toHaveBeenNthCalledWith(2);
   });
 

@@ -1,3 +1,6 @@
+import logger from '@main/logger';
+import { recordPreparedQueryBuild } from '@main/utils/startupProfiler';
+
 import * as dbModule from './db';
 import type { DrizzleDatabase } from './db';
 
@@ -24,10 +27,18 @@ export const createPreparedQuery = <T>(factory: (client: DrizzleDatabase) => T):
       return cached;
     }
 
+    const buildStart = performance.now();
     const prepared = factory(dbModule.db);
+    const durationMs = performance.now() - buildStart;
+
     if (generation > 0) {
       cached = prepared;
       cachedGeneration = generation;
+      recordPreparedQueryBuild(durationMs);
+      logger.debug('[PreparedQuery] built', {
+        durationMs: Number(durationMs.toFixed(2)),
+        generation
+      });
     }
     return prepared;
   };

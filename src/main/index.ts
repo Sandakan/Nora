@@ -4,6 +4,7 @@ import path from 'path';
 import { app, dialog, protocol } from 'electron';
 
 import { getAppInfo } from './utils/getAppInfo';
+import { markStartupOrigin, recordStartupPhase } from './utils/startupProfiler';
 
 const IS_DEVELOPMENT = !app.isPackaged || process.env.NODE_ENV === 'development';
 
@@ -94,14 +95,26 @@ if (!hasSingleInstanceLock) {
     app.commandLine.appendSwitch('remote-debugging-port', process.env.REMOTE_DEBUGGING_PORT);
   }
 
+  markStartupOrigin();
+
   void (async () => {
     try {
-      const [, dbReady] = await Promise.all([
-        app.whenReady(),
-        import('./db/recovery').then(({ initializeDatabaseWithRecovery }) =>
-          initializeDatabaseWithRecovery()
-        )
-      ]);
+      const whenReadyStart = performance.now();
+      const whenReadyPromise = app.whenReady().then(() => {
+        recordStartupPhase('app.whenReady', performance.now() - whenReadyStart);
+        return undefined;
+      });
+
+      const dbRecoveryStart = performance.now();
+      const dbRecoveryPromise = import('./db/recovery').then(
+        async ({ initializeDatabaseWithRecovery }) => {
+          const ready = await initializeDatabaseWithRecovery();
+          recordStartupPhase('db.recoveryTotal', performance.now() - dbRecoveryStart);
+          return ready;
+        }
+      );
+
+      const [, dbReady] = await Promise.all([whenReadyPromise, dbRecoveryPromise]);
 
       if (!dbReady) {
         app.removeListener('second-instance', bufferSecondInstance);
@@ -109,9 +122,14 @@ if (!hasSingleInstanceLock) {
         return;
       }
 
+      const importMainStart = performance.now();
       const { bootstrapMain } = await import('./main');
+      recordStartupPhase('import.main', performance.now() - importMainStart);
       app.removeListener('second-instance', bufferSecondInstance);
+
+      const bootstrapStart = performance.now();
       bootstrapMain(pendingSecondInstanceArgvs);
+      recordStartupPhase('bootstrapMain', performance.now() - bootstrapStart);
     } catch (error) {
       app.removeListener('second-instance', bufferSecondInstance);
       logFatalBootstrapError(error);
