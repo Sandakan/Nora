@@ -1,9 +1,15 @@
-// matches unsynced, synced, or an enhanced synced lyrics line
-export const LYRICS_LINE_REGEX =
-  /^(?<timestamp>\[\d+:\d{1,2}\.\d{1,3}])?(\[(?:lang:)?(?<lang>\w{2,3})])?(?=(?<lyric>.+$))/gm;
+export const LYRIC_LANG_TAG_PATTERN = '[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*';
 
-export const SYNCED_LYRICS_REGEX =
-  /^(\[(?:lang:)?(?<lang>\w{2,3})])?(?<timestamp>\[(?<sec>\d+):(?<ms>\d{1,2}\.\d{1,3})])(\[(?:lang:)?(?:\w{2,3})])?(?=(?<lyric>.+$))/gm;
+// matches unsynced, synced, or an enhanced synced lyrics line
+export const LYRICS_LINE_REGEX = new RegExp(
+  `^(?<timestamp>\\[\\d+:\\d{1,2}\\.\\d{1,3}])?(\\[(?:lang:)?(?<lang>${LYRIC_LANG_TAG_PATTERN})])?(?=(?<lyric>.+$))`,
+  'gm'
+);
+
+export const SYNCED_LYRICS_REGEX = new RegExp(
+  `^(\\[(?:lang:)?(?<lang>${LYRIC_LANG_TAG_PATTERN})])?(?<timestamp>\\[(?<sec>\\d+):(?<ms>\\d{1,2}\\.\\d{1,3})])(\\[(?:lang:)?(?:${LYRIC_LANG_TAG_PATTERN})])?(?=(?<lyric>.+$))`,
+  'gm'
+);
 export const EXTENDED_SYNCED_LYRICS_LINE_REGEX =
   /(?<extSyncTimeStamp>[[<]\d+:\d{1,2}\.\d{1,3}[\]>]) ?(?=(?<lyric>[^<>\n]+))/gm;
 export const EXTENDED_SYNCED_LYRICS_REGEX =
