@@ -17,7 +17,6 @@ export interface AppReducer {
   };
   notificationPanelData: NotificationPanelData;
   contextMenuData: ContextMenuData;
-  navigationHistory: NavigationHistoryData;
   currentlyActivePage: NavigationHistory;
   player: Player;
   bodyBackgroundImage?: string;
@@ -38,8 +37,6 @@ export type AppReducerStateActions =
   | { type: 'UPDATE_NOTIFICATIONS'; data: AppNotification[] }
   | { type: 'CONTEXT_MENU_DATA_CHANGE'; data: ContextMenuData }
   | { type: 'CONTEXT_MENU_VISIBILITY_CHANGE'; data: boolean }
-  | { type: 'CURRENT_ACTIVE_PAGE_DATA_UPDATE'; data: PageData }
-  | { type: 'UPDATE_NAVIGATION_HISTORY'; data: NavigationHistoryData }
   | { type: 'UPDATE_PLAYER_TYPE'; data: PlayerTypes }
   | {
       type: 'UPDATE_VOLUME';
@@ -147,23 +144,6 @@ export const reducer = (state: AppReducer, action: AppReducerStateActions): AppR
           isVisible: action.data ?? state.contextMenuData.isVisible
         }
       };
-    case 'CURRENT_ACTIVE_PAGE_DATA_UPDATE':
-      state.navigationHistory.history[state.navigationHistory.pageHistoryIndex].data = action.data;
-      return {
-        ...state,
-        navigationHistory: state.navigationHistory,
-        currentlyActivePage:
-          state.navigationHistory.history[state.navigationHistory.pageHistoryIndex]
-      };
-    case 'UPDATE_NAVIGATION_HISTORY': {
-      const navigationHistory = { ...action.data };
-      return {
-        ...state,
-        bodyBackgroundImage: undefined,
-        navigationHistory,
-        currentlyActivePage: navigationHistory.history[navigationHistory.pageHistoryIndex]
-      };
-    }
     case 'CURRENT_SONG_DATA_CHANGE':
       return {
         ...state,
@@ -340,15 +320,6 @@ export const DEFAULT_REDUCER_DATA: AppReducer = {
   },
   currentSongData: {} as AudioPlayerData,
   upNextSongData: {} as AudioPlayerData,
-  navigationHistory: {
-    pageHistoryIndex: 0,
-    history: [
-      {
-        pageTitle: 'Home',
-        data: undefined
-      }
-    ]
-  },
   currentlyActivePage: {
     pageTitle: 'Home',
     data: undefined

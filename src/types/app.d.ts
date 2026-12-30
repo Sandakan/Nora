@@ -1240,11 +1240,6 @@ declare global {
     preventScreenSleeping?: boolean;
   }
 
-  interface NavigationHistoryData {
-    pageHistoryIndex: number;
-    history: NavigationHistory[];
-  }
-
   // ? Navigation History related data
 
   interface MultipleSelectionData {

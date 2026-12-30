@@ -1,7 +1,8 @@
 import { normalizedKeys } from '@renderer/other/appShortcuts';
 import { resolveShortcuts } from '@renderer/other/keyboardShortcutsDefaults';
+import { getNavigationHistoryTracker } from '@renderer/other/navigationHistory';
 import { store } from '@renderer/store/store';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -87,6 +88,7 @@ export interface KeyboardShortcutDependencies {
  */
 export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies): void {
   const navigate = useNavigate();
+  const { history } = useRouter();
   const { t } = useTranslation();
   const player = useAudioPlayer();
   const { keyboardShortcuts: shortcutOverrides } = useUserPreferences();
@@ -247,10 +249,10 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
             navigate({ to: '/main-player/home' });
             break;
           case 'goBack':
-            // TODO: Implement page history back navigation.
+            getNavigationHistoryTracker(history).goBack();
             break;
           case 'goForward':
-            // TODO: Implement page history forward navigation.
+            getNavigationHistoryTracker(history).goForward();
             break;
           case 'openMiniPlayer':
             updatePlayerType(store.state.playerType === 'mini' ? 'normal' : 'mini');
@@ -309,6 +311,7 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
       addNewNotifications,
       t,
       navigate,
+      history,
       updatePlayerType,
       toggleMultipleSelections,
       changePromptMenuData,

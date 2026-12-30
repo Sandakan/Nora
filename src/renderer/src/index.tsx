@@ -4,6 +4,7 @@ import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import i18n from './i18n';
+import { getNavigationHistoryTracker } from './other/navigationHistory';
 import { settingsQuery } from './queries/settings';
 import { userPreferencesQuery } from './queries/userPreferences';
 // Import the generated route tree
@@ -29,6 +30,7 @@ export const queryClient = new QueryClient({
 });
 
 const history = createHashHistory();
+getNavigationHistoryTracker(history);
 // Create a new router instance
 export const router = createRouter({
   routeTree,
