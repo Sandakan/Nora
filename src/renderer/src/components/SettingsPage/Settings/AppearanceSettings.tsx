@@ -1,11 +1,11 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex */
 
+import { useChangeTheme } from '@renderer/hooks/useChangeTheme';
 import { useUiPreferences } from '@renderer/hooks/useSettings';
-import { queryClient } from '@renderer/index';
-import { settingsMutation, settingsQuery } from '@renderer/queries/settings';
+import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
 import { type KeyboardEvent, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,35 +19,7 @@ import DynamicThemeSettings from './DynamicThemeSettings';
 
 const ThemeSettings = () => {
   const { data: userSettings } = useQuery(settingsQuery.all);
-
-  const { mutate: changeAppTheme } = useMutation({
-    mutationKey: settingsMutation.changeAppTheme.mutationKey,
-    mutationFn: async (theme: AppTheme) => window.api.theme.changeAppTheme(theme),
-    // When mutate is called:
-    onMutate: async (theme) => {
-      await queryClient.cancelQueries({ queryKey: settingsQuery.all.queryKey });
-
-      const prevSettings = queryClient.getQueryData<typeof userSettings>(
-        settingsQuery.all.queryKey
-      );
-
-      const newSettings = {
-        ...prevSettings!,
-        isDarkMode:
-          theme === 'dark' ? true : theme === 'light' ? false : (prevSettings?.isDarkMode ?? false),
-        useSystemTheme: theme === 'system'
-      };
-      queryClient.setQueryData<typeof userSettings>(settingsQuery.all.queryKey, newSettings);
-
-      return { prevSettings, newSettings };
-    },
-    onError: (_, __, onMutateResult) =>
-      queryClient.setQueryData<typeof userSettings>(
-        settingsQuery.all.queryKey,
-        onMutateResult?.prevSettings
-      ),
-    onSettled: () => queryClient.invalidateQueries(settingsQuery.all)
-  });
+  const { changeAppTheme } = useChangeTheme();
 
   const currentSongPaletteData = useSelector(store, (state) => state.currentSongData?.paletteData);
   const { preferences, setPreference } = useUiPreferences();

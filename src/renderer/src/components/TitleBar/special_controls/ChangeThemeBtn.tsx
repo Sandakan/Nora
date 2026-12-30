@@ -1,8 +1,10 @@
-import { type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useChangeTheme } from '@renderer/hooks/useChangeTheme';
 import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../../Button';
@@ -15,17 +17,20 @@ const ChangeThemeBtn = () => {
     select: (data) => ({ isDarkMode: data.isDarkMode })
   });
   const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const { changeAppTheme, applyOptimisticTheme } = useChangeTheme();
 
   const { t } = useTranslation();
 
   const handleThemeChange = (
     e: ReactMouseEvent<HTMLButtonElement, MouseEvent> | KeyboardEvent<HTMLButtonElement>
   ) => {
+    const nextTheme: AppTheme = isDarkMode ? 'light' : 'dark';
+
     if (
       !document.startViewTransition ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
-      window.api.theme.changeAppTheme();
+      changeAppTheme(nextTheme);
       return;
     }
 
@@ -37,46 +42,40 @@ const ChangeThemeBtn = () => {
       Math.max(y, window.innerHeight - y)
     );
 
-    const wasDark = isDarkMode;
-    const transition = document.startViewTransition(async () => {
-      const domUpdated = new Promise<void>((resolve) => {
-        const observer = new MutationObserver(() => {
-          const isNowDark = document.querySelector('.dark') !== null;
-          if (isNowDark !== wasDark) {
-            observer.disconnect();
-            requestAnimationFrame(() => resolve());
+    const root = document.documentElement;
+    root.classList.add('theme-transition');
+
+    const transition = document.startViewTransition(() => {
+      flushSync(() => {
+        applyOptimisticTheme(nextTheme);
+      });
+      changeAppTheme(nextTheme);
+    });
+
+    transition.ready
+      .then(() => {
+        root.animate(
+          {
+            clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`]
+          },
+          {
+            duration: 500,
+            easing: 'ease-in-out',
+            pseudoElement: '::view-transition-new(root)'
           }
-        });
-        observer.observe(document.body, {
-          attributes: true,
-          subtree: true,
-          attributeFilter: ['class']
-        });
-        setTimeout(() => {
-          observer.disconnect();
-          resolve();
-        }, 500);
+        );
+      })
+      .catch(() => {
+        // Transition may be skipped or aborted by another navigation/theme change
       });
 
-      await window.api.theme.changeAppTheme();
-      await domUpdated;
-    });
-
-    transition.ready.then(() => {
-      document.documentElement.animate(
-        {
-          clipPath: [
-            `circle(0px at ${x}px ${y}px)`,
-            `circle(${endRadius}px at ${x}px ${y}px)`
-          ]
-        },
-        {
-          duration: 500,
-          easing: 'ease-in-out',
-          pseudoElement: '::view-transition-new(root)'
-        }
-      );
-    });
+    transition.finished
+      .finally(() => {
+        root.classList.remove('theme-transition');
+      })
+      .catch(() => {
+        // Ignore rejected transition completion
+      });
   };
 
   return (
