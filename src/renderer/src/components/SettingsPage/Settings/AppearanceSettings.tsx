@@ -7,7 +7,8 @@ import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
-import { type KeyboardEvent, useCallback } from 'react';
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useCallback } from 'react';
+import { startThemeTransition } from '@renderer/utils/themeTransition';
 import { useTranslation } from 'react-i18next';
 
 import HomeImgDark from '../../../assets/images/webp/home-skeleton-dark.webp';
@@ -65,7 +66,11 @@ const ThemeSettings = () => {
                 value="lightTheme"
                 id="lightThemeRadioBtn"
                 defaultChecked={!userSettings.useSystemTheme && !userSettings.isDarkMode}
-                onClick={() => changeAppTheme('light')}
+                onClick={(e: ReactMouseEvent<HTMLInputElement>) =>
+                  startThemeTransition(e.currentTarget.parentElement, userSettings.isDarkMode, () =>
+                    changeAppTheme('light')
+                  )
+                }
               />
               <Img loading="eager" src={HomeImgLight} className="h-24 w-40 shadow-md" />
               <span className="peer-checked:text-font-color-black! dark:peer-checked:text-font-color-black! mt-4">
@@ -90,7 +95,11 @@ const ThemeSettings = () => {
                 value="darkTheme"
                 id="darkThemeRadioBtn"
                 defaultChecked={!userSettings.useSystemTheme && userSettings.isDarkMode}
-                onClick={() => changeAppTheme('dark')}
+                onClick={(e: ReactMouseEvent<HTMLInputElement>) =>
+                  startThemeTransition(e.currentTarget.parentElement, userSettings.isDarkMode, () =>
+                    changeAppTheme('dark')
+                  )
+                }
               />
               <Img loading="eager" src={HomeImgDark} className="h-24 w-40 shadow-md" />
               <span className="peer-checked:text-font-color-black! dark:peer-checked:text-font-color-black! mt-4">
@@ -114,7 +123,11 @@ const ThemeSettings = () => {
                 value="systemTheme"
                 id="systemThemeRadioBtn"
                 defaultChecked={userSettings.useSystemTheme}
-                onClick={() => changeAppTheme('system')}
+                onClick={(e: ReactMouseEvent<HTMLInputElement>) =>
+                  startThemeTransition(e.currentTarget.parentElement, userSettings.isDarkMode, () =>
+                    changeAppTheme('system')
+                  )
+                }
               />
               <Img loading="eager" src={HomeImgLightDark} className="h-24 w-40 shadow-md" />
               <span className="peer-checked:text-font-color-black! dark:peer-checked:text-font-color-black! mt-4">
