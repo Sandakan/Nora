@@ -12,6 +12,7 @@ import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
 import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
+import { resolveSongFilterOrder, resolveSongSortOrder } from '@renderer/utils/zod/songSchema';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -49,9 +50,11 @@ export function SongsPage() {
   const { t } = useTranslation();
   const {
     scrollTopOffset,
-    sortingOrder = songsPageSortingState || 'aToZ',
-    filteringOrder = songsPageFilteringState || 'notSelected'
+    sortingOrder: searchSortingOrder,
+    filteringOrder: searchFilteringOrder
   } = songsRouteApi.useSearch();
+  const sortingOrder = resolveSongSortOrder(searchSortingOrder, songsPageSortingState);
+  const filteringOrder = resolveSongFilterOrder(searchFilteringOrder, songsPageFilteringState);
   const navigate = useNavigate({ from: '/main-player/songs/' });
 
   const {

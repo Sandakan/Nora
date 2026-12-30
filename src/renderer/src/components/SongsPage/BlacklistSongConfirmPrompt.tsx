@@ -75,7 +75,8 @@ const BlacklistSongConfirmPrompt = (props: { songIds: number[]; title?: string }
             window.api.audioLibraryControls
               .blacklistSongs(songIds)
               .then(() => {
-                if (isDoNotShowAgain) setPreference('isSongIndexingEnabled', isDoNotShowAgain);
+                if (isDoNotShowAgain)
+                  setPreference('doNotShowBlacklistSongConfirm', isDoNotShowAgain);
                 changePromptMenuData(false);
                 return addNewNotifications([
                   {

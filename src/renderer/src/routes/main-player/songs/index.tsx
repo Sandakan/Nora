@@ -1,7 +1,12 @@
 import { SongsPage } from '@renderer/components/SongsPage/SongsPage';
 import { queryClient } from '@renderer/index';
+import { settingsQuery } from '@renderer/queries/settings';
 import { songQuery } from '@renderer/queries/songs';
-import { songSearchSchema } from '@renderer/utils/zod/songSchema';
+import {
+  resolveSongFilterOrder,
+  resolveSongSortOrder,
+  songSearchSchema
+} from '@renderer/utils/zod/songSchema';
 import { createFileRoute } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/main-player/songs/')({
@@ -11,10 +16,17 @@ export const Route = createFileRoute('/main-player/songs/')({
     filteringOrder: search.filteringOrder
   }),
   loader: async ({ deps }) => {
+    const settings = await queryClient.ensureQueryData(settingsQuery.all);
+    const sortType = resolveSongSortOrder(deps.sortingOrder, settings.sortingStates?.songsPage);
+    const filterType = resolveSongFilterOrder(
+      deps.filteringOrder,
+      settings.filteringStates?.songsPage
+    );
+
     await queryClient.ensureQueryData(
       songQuery.all({
-        sortType: deps.sortingOrder ?? 'aToZ',
-        filterType: deps.filteringOrder ?? 'notSelected',
+        sortType,
+        filterType,
         start: 0,
         end: 0
       })
