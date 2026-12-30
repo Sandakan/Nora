@@ -10,7 +10,7 @@
 
 <br>
 
-## 🤝 Our Pledge
+## Our Pledge
 
 We pledge to make our community welcoming, safe, and equitable for all.
 
@@ -18,46 +18,46 @@ We are committed to fostering an environment that respects and promotes the dign
 
 <br>
 
-## ✨ Encouraged Behaviors
+## Encouraged Behaviors
 
 While acknowledging differences in social norms, we all strive to meet our community's expectations for positive behavior. We also understand that our words and actions may be interpreted differently than we intend based on culture, background, or native language.
 
 With these considerations in mind, we agree to behave mindfully toward each other and act in ways that center our shared values, including:
 
-- ✅ **Respecting the purpose** of our community, our activities, and our ways of gathering
-- ✅ **Engaging kindly and honestly** with others
-- ✅ **Respecting different viewpoints** and experiences
-- ✅ **Taking responsibility** for our actions and contributions
-- ✅ **Gracefully giving and accepting** constructive feedback
-- ✅ **Committing to repairing harm** when it occurs
-- ✅ **Behaving in other ways** that promote and sustain the well-being of our community
+- **Respecting the purpose** of our community, our activities, and our ways of gathering
+- **Engaging kindly and honestly** with others
+- **Respecting different viewpoints** and experiences
+- **Taking responsibility** for our actions and contributions
+- **Gracefully giving and accepting** constructive feedback
+- **Committing to repairing harm** when it occurs
+- **Behaving in other ways** that promote and sustain the well-being of our community
 
 <br>
 
-## 🚫 Restricted Behaviors
+## Restricted Behaviors
 
 We agree to restrict the following behaviors in our community. Instances, threats, and promotion of these behaviors are violations of this Code of Conduct.
 
 ### Primary Violations
 
-- ❌ **Harassment** – Violating explicitly expressed boundaries or engaging in unnecessary personal attention after any clear request to stop
-- ❌ **Character attacks** – Making insulting, demeaning, or pejorative comments directed at a community member or group of people
-- ❌ **Stereotyping or discrimination** – Characterizing anyone's personality or behavior based on immutable identities or traits
-- ❌ **Sexualization** – Behaving in a way that would generally be considered inappropriately intimate in the context or purpose of the community
-- ❌ **Violating confidentiality** – Sharing or acting on someone's personal or private information without their permission
-- ❌ **Endangerment** – Causing, encouraging, or threatening violence or other harm toward any person or group
-- ❌ **Other behaviors** that threaten the well-being of our community
+- **Harassment** – Violating explicitly expressed boundaries or engaging in unnecessary personal attention after any clear request to stop
+- **Character attacks** – Making insulting, demeaning, or pejorative comments directed at a community member or group of people
+- **Stereotyping or discrimination** – Characterizing anyone's personality or behavior based on immutable identities or traits
+- **Sexualization** – Behaving in a way that would generally be considered inappropriately intimate in the context or purpose of the community
+- **Violating confidentiality** – Sharing or acting on someone's personal or private information without their permission
+- **Endangerment** – Causing, encouraging, or threatening violence or other harm toward any person or group
+- **Other behaviors** that threaten the well-being of our community
 
 ### Other Restrictions
 
-- ⚠️ **Misleading identity** – Impersonating someone else for any reason, or pretending to be someone else to evade enforcement actions
-- ⚠️ **Failing to credit sources** – Not properly crediting the sources of content you contribute
-- ⚠️ **Promotional materials** – Sharing marketing or other commercial content in a way that is outside the norms of the community
-- ⚠️ **Irresponsible communication** – Failing to responsibly present content which includes, links or describes any other restricted behaviors
+- **Misleading identity** – Impersonating someone else for any reason, or pretending to be someone else to evade enforcement actions
+- **Failing to credit sources** – Not properly crediting the sources of content you contribute
+- **Promotional materials** – Sharing marketing or other commercial content in a way that is outside the norms of the community
+- **Irresponsible communication** – Failing to responsibly present content which includes, links or describes any other restricted behaviors
 
 <br>
 
-## 📢 Reporting an Issue
+## Reporting an Issue
 
 Tensions can occur between community members even when they are trying their best to collaborate. Not every conflict represents a code of conduct violation, and this Code of Conduct reinforces encouraged behaviors and norms that can help avoid conflicts and minimize harm.
 
@@ -83,7 +83,7 @@ Community Moderators take reports of violations seriously and will make every ef
 
 <br>
 
-## ⚖️ Addressing and Repairing Harm
+## Addressing and Repairing Harm
 
 If an investigation by the Community Moderators finds that this Code of Conduct has been violated, the following enforcement ladder may be used to determine how best to repair harm, based on the incident's impact on the individuals involved and the community as a whole.
 
@@ -123,7 +123,7 @@ If an investigation by the Community Moderators finds that this Code of Conduct 
 
 <br>
 
-## 🌍 Scope
+## Scope
 
 This Code of Conduct applies within all community spaces, and also applies when an individual is officially representing the community in public or other spaces.
 
@@ -135,7 +135,7 @@ Examples of representing our community include:
 
 <br>
 
-## 📚 Attribution
+## Attribution
 
 This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 3.0, permanently available at [https://www.contributor-covenant.org/version/3/0/code_of_conduct/](https://www.contributor-covenant.org/version/3/0/code_of_conduct/).
 
@@ -147,6 +147,6 @@ For answers to common questions about Contributor Covenant, see the [FAQ](https:
 
 <div align="center">
 
-**Thank you for helping make this a welcoming, friendly community for everyone! 💙**
+**Thank you for helping make this a welcoming, friendly community for everyone!**
 
 </div>
