@@ -1,8 +1,8 @@
 import { useSongReactionButton } from '@renderer/hooks/useSongReactionButton';
+import { useToggleRoute } from '@renderer/hooks/useToggleRoute';
 import { store } from '@renderer/store/store';
-import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
-import { useCallback, useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
@@ -28,10 +28,8 @@ const SongControlsAndSeekbarContainer = () => {
     handleSkipBackwardClick
   } = useContext(AppUpdateContext);
   const { t } = useTranslation();
-  const { history, navigate } = useRouter();
-  const routerState = useRouterState();
-  const canGoBack = history.length > 1;
-  const isLyricsActive = routerState.location.pathname === '/main-player/lyrics';
+  const { isActive: isLyricsActive, toggleRoute: handleLyricsClick } =
+    useToggleRoute('/main-player/lyrics');
 
   const {
     displayedReaction,
@@ -68,16 +66,6 @@ const SongControlsAndSeekbarContainer = () => {
       }
     };
   }, []);
-
-  const handleLyricsClick = useCallback(() => {
-    if (!isLyricsActive) {
-      navigate({ to: '/main-player/lyrics' });
-    } else if (canGoBack) {
-      history.back();
-    } else {
-      navigate({ to: '/main-player/home' });
-    }
-  }, [isLyricsActive, canGoBack, history, navigate]);
 
   return (
     <div className="song-controls-and-seekbar-container flex flex-col items-center justify-center py-2">
@@ -176,13 +164,14 @@ const SongControlsAndSeekbarContainer = () => {
 
         <Button
           className={`lyrics-btn after:bg-font-color-highlight dark:after:bg-dark-font-color-highlight !m-0 flex items-center justify-center !rounded-none !border-0 bg-transparent !p-0 outline-offset-1 after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity hover:bg-transparent focus-visible:!outline dark:bg-transparent dark:hover:bg-transparent ${
-            isLyricsActive && 'active after:opacity-100'
+            isLyricsActive ? 'active after:opacity-100' : ''
           }`}
           tooltipLabel={t('player.lyrics')}
           iconName="notes"
           iconClassName={`material-icons-round !text-2xl opacity-60 transition-[color,_opacity] hover:opacity-80 ${
-            isLyricsActive &&
-            'text-font-color-highlight! dark:text-dark-font-color-highlight! opacity-100!'
+            isLyricsActive
+              ? 'text-font-color-highlight! dark:text-dark-font-color-highlight! opacity-100!'
+              : ''
           }`}
           clickHandler={handleLyricsClick}
         />

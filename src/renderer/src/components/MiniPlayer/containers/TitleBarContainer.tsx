@@ -1,3 +1,4 @@
+import { useToggleRoute } from '@renderer/hooks/useToggleRoute';
 import { queryClient } from '@renderer/index';
 import { settingsMutation, settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
@@ -6,12 +7,12 @@ import { useSelector } from '@tanstack/react-store';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../../Button';
-import NavLink from '../../NavLink';
 
 type Props = { isLyricsVisible: boolean };
 
 const TitleBarContainer = (props: Props) => {
   const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const { goBackOrHome } = useToggleRoute('/mini-player');
   const {
     data: { isMiniPlayerAlwaysOnTop, hideWindowOnClose }
   } = useSuspenseQuery({
@@ -62,22 +63,14 @@ const TitleBarContainer = (props: Props) => {
             : ''
         } ${!isCurrentSongPlaying ? 'visible! opacity-100!' : ''}`}
       >
-        {/* <Button
-          className="go-to-main-player-btn text-font-color-white dark:text-font-color-white mt-1! mr-0! rounded-md! border-0! bg-[transparent]! p-2! outline-offset-1 focus-visible:outline!"
+        <Button
+          className="go-to-main-player-btn text-font-color-white dark:text-font-color-white mt-1! mr-0! rounded-md! border-0! bg-transparent! p-2! outline-offset-1 focus-visible:outline!"
           tooltipLabel={t('player.goToMainPlayer')}
           iconName="pip_exit"
           iconClassName="material-icons-round-outlined text-xl!"
-          clickHandler={() => updatePlayerType('normal')}
+          clickHandler={goBackOrHome}
           removeFocusOnClick
-        /> */}
-
-        <NavLink
-          to="/main-player/home"
-          className={`go-to-main-player-btn text-font-color-white dark:text-font-color-white mt-1! mr-0! rounded-md! border-0! bg-transparent! p-2! outline-offset-1 focus-visible:outline!`}
-          title={t('player.goToMainPlayer')}
-        >
-          <span className={`material-icons-round-outlined text-xl!`}>pip_exit</span>
-        </NavLink>
+        />
         <Button
           className={`always-on-top-btn text-font-color-white dark:text-font-color-white mt-1! mr-0! rounded-md! border-0! bg-transparent! p-2! outline-offset-1 focus-visible:outline! ${
             isMiniPlayerAlwaysOnTop
