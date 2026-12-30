@@ -143,9 +143,53 @@ const ThemeSettings = () => {
           <Checkbox
             id="toggleEnableImageBasedDynamicThemes"
             isChecked={enableImageBasedDynamicThemes}
-            checkedStateUpdateFunction={(state) =>
-              setPreference('enableImageBasedDynamicThemes', state)
-            }
+            checkedStateUpdateFunction={(state) => {
+              const inputEl = document.getElementById('toggleEnableImageBasedDynamicThemes');
+              const rawRect = inputEl?.getBoundingClientRect();
+              const originEl =
+                rawRect && (rawRect.width > 0 || rawRect.height > 0)
+                  ? inputEl
+                  : (inputEl?.closest('label') ?? inputEl?.parentElement ?? null);
+              if (
+                !originEl ||
+                !document.startViewTransition ||
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ) {
+                setPreference('enableImageBasedDynamicThemes', state);
+                return;
+              }
+
+              const rect = originEl.getBoundingClientRect();
+              const x = rect.left + rect.width / 2;
+              const y = rect.top + rect.height / 2;
+              const endRadius = Math.hypot(
+                Math.max(x, window.innerWidth - x),
+                Math.max(y, window.innerHeight - y)
+              );
+
+              const transition = document.startViewTransition(() => {
+                setPreference('enableImageBasedDynamicThemes', state);
+                return new Promise<void>((resolve) =>
+                  requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+                );
+              });
+
+              transition.ready.then(() => {
+                document.documentElement.animate(
+                  {
+                    clipPath: [
+                      `circle(0px at ${x}px ${y}px)`,
+                      `circle(${endRadius}px at ${x}px ${y}px)`
+                    ]
+                  },
+                  {
+                    duration: 500,
+                    easing: 'ease-in-out',
+                    pseudoElement: '::view-transition-new(root)'
+                  }
+                );
+              });
+            }}
             labelContent={t('settingsPage.enableImageBasedDynamicThemes')}
           />
           {enableImageBasedDynamicThemes && currentSongPaletteData && (
