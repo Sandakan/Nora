@@ -1,3 +1,4 @@
+import { useToggleRoute } from '@renderer/hooks/useToggleRoute';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -21,6 +22,8 @@ const OtherSongControlsContainer = () => {
     useContext(AppUpdateContext);
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { isActive: isQueueActive, toggleRoute: handleQueueClick } =
+    useToggleRoute('/main-player/queue');
 
   const openOtherSettingsContextMenu = useCallback(
     (pageX: number, pageY: number) => {
@@ -78,21 +81,19 @@ const OtherSongControlsContainer = () => {
 
   return (
     <div className="other-controls-container flex items-center justify-end">
-      <NavLink
-        to="/main-player/queue"
-        className={`queue-btn text-font-color-black text-opacity-60 after:bg-font-color-highlight dark:text-font-color-white dark:after:bg-dark-font-color-highlight mr-6! rounded-none! border-0! bg-transparent p-0! outline-offset-1 after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity hover:bg-transparent focus-visible:outline! lg:hidden dark:bg-transparent dark:hover:bg-transparent`}
-        title={t('player.currentQueue')}
-      >
-        {({ isActive }) => {
-          return (
-            <span
-              className={`${isActive ? 'material-icons-round' : 'material-icons-round-outlined'} group-[.active]:text-font-color-highlight! dark:group-[.active]:text-dark-font-color-highlight! text-[1.3rem] opacity-60 transition-[color,opacity] group-[.active]:opacity-100! hover:opacity-80`}
-            >
-              table_rows
-            </span>
-          );
-        }}
-      </NavLink>
+      <Button
+        className={`queue-btn text-font-color-black text-opacity-60 after:bg-font-color-highlight dark:text-font-color-white dark:after:bg-dark-font-color-highlight mr-6! rounded-none! border-0! bg-transparent p-0! outline-offset-1 after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity hover:bg-transparent focus-visible:outline! lg:hidden dark:bg-transparent dark:hover:bg-transparent ${
+          isQueueActive ? 'active after:opacity-100' : ''
+        }`}
+        tooltipLabel={t('player.currentQueue')}
+        iconName="table_rows"
+        iconClassName={`${
+          isQueueActive
+            ? 'material-icons-round text-font-color-highlight! dark:text-dark-font-color-highlight! opacity-100!'
+            : 'material-icons-round-outlined opacity-60'
+        } text-[1.3rem] transition-[color,opacity] hover:opacity-80`}
+        clickHandler={handleQueueClick}
+      />
 
       <NavLink
         to="/mini-player"
