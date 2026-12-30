@@ -5,6 +5,7 @@ import { getUserSettings } from '@main/db/queries/settings';
 import type { SaveDialogOptions } from 'electron';
 
 import { version } from '../../../package.json';
+import formatLrcTime from '../../common/formatLrcTime';
 import {
   getAlbumFromLyricsString,
   getArtistFromLyricsString,
@@ -26,7 +27,10 @@ export const getLrcLyricsMetadata = (songLyrics: SongLyrics) => {
   const album = getAlbumFromLyricsString(unparsedLyrics);
   const lang = getLanguageFromLyricsString(unparsedLyrics) || songLyrics.lyrics.originalLanguage;
   const length = getDurationFromLyricsString(unparsedLyrics);
-  const offset = getOffsetFromLyricsString(unparsedLyrics) || songLyrics.lyrics.offset;
+  const offsetInSeconds = getOffsetFromLyricsString(unparsedLyrics) || songLyrics.lyrics.offset;
+  // the offset tag of the LRC format is in milliseconds
+  const offset =
+    typeof offsetInSeconds === 'number' ? Math.round(offsetInSeconds * 1000) : undefined;
   const copyright = getCopyrightInfoFromLyricsString(unparsedLyrics) || songLyrics.lyrics.copyright;
 
   return {
@@ -40,43 +44,30 @@ export const getLrcLyricsMetadata = (songLyrics: SongLyrics) => {
   };
 };
 
-const convertSecondsToLrcTime = (seconds: number) => {
-  const time = {
-    minutes: Math.floor(seconds / 60),
-    seconds: Math.floor(seconds % 60),
-    hundredths: Math.floor((seconds % 1) * 100)
-  };
-  const lrcTime = `${time.minutes >= 10 ? time.minutes : `0${time.minutes}`}:${
-    time.seconds.toString().length > 1 ? time.seconds : `0${time.seconds}`
-  }.${time.hundredths}`;
-
-  return { time, lrcTime };
-};
-
-const generateLrcLyricLine = (text: string | SyncedLyricsLineWord[], start = 0, lang?: string) => {
+const generateLrcLyricLine = (
+  text: string | SyncedLyricsLineWord[],
+  start?: number,
+  lang?: string
+) => {
   const language = lang ? `[lang:${lang}]` : '';
 
   if (typeof text === 'string') {
     // lyrics is either synced or unsynced
     if (typeof start === 'number') {
       // lyrics is synced
-      const { lrcTime } = convertSecondsToLrcTime(start);
-
-      return `[${lrcTime}]${language} ${text || '♪'}`;
+      return `[${formatLrcTime(start)}]${language} ${text || '♪'}`;
     }
     // lyrics is unsynced
-    return language ? `${language} text` : '♪';
+    return `${language} ${text || '♪'}`.trim();
   }
 
   // lyrics is enhanced synced
   const words: string[] = [];
 
-  const { lrcTime } = convertSecondsToLrcTime(start);
-  words.push(`[${lrcTime}]${language}`);
+  words.push(`[${formatLrcTime(start ?? 0)}]${language}`);
 
   for (const word of text) {
-    const { lrcTime } = convertSecondsToLrcTime(word.start);
-    words.push(`<${lrcTime}> ${word.text}`);
+    words.push(`<${formatLrcTime(word.start)}> ${word.text}`);
   }
 
   return words.join(' ');
@@ -86,7 +77,7 @@ export const getLrcLyricLinesFromParsedLyrics = (parsedLyrics: LyricLine[]) => {
   const lines: string[] = [];
 
   for (const lyric of parsedLyrics) {
-    const { originalText, translatedTexts, start = 0 } = lyric;
+    const { originalText, translatedTexts, start } = lyric;
 
     lines.push(generateLrcLyricLine(originalText, start));
     for (const translatedText of translatedTexts) {
