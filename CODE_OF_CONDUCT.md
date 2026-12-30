@@ -2,7 +2,7 @@
 
 # Code of Conduct
 
-### Building a welcoming and inclusive community
+**Building a welcoming and inclusive community**
 
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-3.0-4baaaa.svg?style=for-the-badge)](https://www.contributor-covenant.org/version/3/0/code_of_conduct/)
 
@@ -42,7 +42,7 @@ We agree to restrict the following behaviors in our community. Instances, threat
 
 - ❌ **Harassment** – Violating explicitly expressed boundaries or engaging in unnecessary personal attention after any clear request to stop
 - ❌ **Character attacks** – Making insulting, demeaning, or pejorative comments directed at a community member or group of people
-- ❌ **Stereotyping or discrimination** – Characterizing anyone's personality or behavior on the basis of immutable identities or traits
+- ❌ **Stereotyping or discrimination** – Characterizing anyone's personality or behavior based on immutable identities or traits
 - ❌ **Sexualization** – Behaving in a way that would generally be considered inappropriately intimate in the context or purpose of the community
 - ❌ **Violating confidentiality** – Sharing or acting on someone's personal or private information without their permission
 - ❌ **Endangerment** – Causing, encouraging, or threatening violence or other harm toward any person or group
@@ -67,9 +67,9 @@ When an incident does occur, it is important to report it promptly.
 
 You can report any Code of Conduct violations through:
 
-- **Email:** [sandakannipunajith@gmail.com](mailto:sandakannipunajith@gmail.com)
-- **Discord:** [Nora Discord Server](https://discord.gg/c5rGKnBs4y)
-- **GitHub Issues:** [Report confidentially](https://github.com/Sandakan/Nora/issues)
+- **Email (confidential):** [sandakannipunajith@gmail.com](mailto:sandakannipunajith@gmail.com)
+- **Discord:** [Nora Discord Server](https://discord.gg/c5rGKnBs4y) (message a moderator privately for confidential reports)
+- **GitHub Issues (public):** [Open an issue](https://github.com/Sandakan/Nora/issues) for non-sensitive community matters only
 
 ### Investigation Process
 
@@ -79,7 +79,7 @@ Community Moderators take reports of violations seriously and will make every ef
 - Review messages, logs, and recordings, or interview witnesses and other participants
 - Keep investigation and enforcement actions as transparent as possible while prioritizing safety and confidentiality
 - Carry out enforcement actions in private with the involved parties
-- Communicate to the whole community when it's part of a mutually agreed upon resolution
+- Communicate to the whole community when it's part of a mutually agreed-upon resolution
 
 <br>
 
@@ -119,7 +119,7 @@ If an investigation by the Community Moderators finds that this Code of Conduct 
 
 **Repair:** There is no possible repair in cases of this severity.
 
-> **Note:** This enforcement ladder is intended as a guideline. It does not limit the ability of Community Moderators to use their discretion and judgment, in keeping with the best interests of our community. Depending on the severity of a violation, lower rungs on the ladder may be skipped.
+> **Note:** This enforcement ladder is intended as a guideline. It does not limit the ability of Community Moderators to use their discretion and judgment, consistent with the best interests of our community. Depending on the severity of a violation, lower rungs on the ladder may be skipped.
 
 <br>
 
@@ -137,7 +137,7 @@ Examples of representing our community include:
 
 ## 📚 Attribution
 
-This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 3.0, permanently available at [https://www.contributor-covenant.org/version/3/0/code_of_conduct.html](https://www.contributor-covenant.org/version/3/0/code_of_conduct.html).
+This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 3.0, permanently available at [https://www.contributor-covenant.org/version/3/0/code_of_conduct/](https://www.contributor-covenant.org/version/3/0/code_of_conduct/).
 
 For answers to common questions about Contributor Covenant, see the [FAQ](https://www.contributor-covenant.org/faq).
 
