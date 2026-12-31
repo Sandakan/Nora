@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { normalizeGenres } from '@common/normalizeGenres';
 import { db } from '@main/db/db';
 import { linkArtworksToSong } from '@main/db/queries/artworks';
 import { isSongWithPathAvailable, saveSong } from '@main/db/queries/songs';
@@ -247,7 +248,7 @@ export const parseSong = async (
       const artistsData = getArtistNamesFromSong(metadata.performers.join(', '));
       const albumArtistsData = getArtistNamesFromSong(metadata.albumArtists.join(', '));
       const albumData = getAlbumInfoFromSong(metadata.album);
-      const genresData = getGenreInfoFromSong(metadata.genres);
+      const genresData = normalizeGenres(metadata.genres);
 
       const songInfo: typeof songs.$inferInsert = {
         title: songTitle,
@@ -495,10 +496,4 @@ export const getSongDurationFromSong = (duration?: number) => {
 export const getAlbumInfoFromSong = (album?: string) => {
   if (album) return album;
   return undefined;
-};
-
-export const getGenreInfoFromSong = (genres?: string[]) => {
-  if (Array.isArray(genres) && genres.length > 0) return genres;
-
-  return [];
 };

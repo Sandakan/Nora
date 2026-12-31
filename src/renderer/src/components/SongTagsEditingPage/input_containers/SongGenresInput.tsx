@@ -1,5 +1,6 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
+import { normalizeGenres } from '@common/normalizeGenres';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../../Button';
@@ -68,8 +69,11 @@ const SongGenresInput = (props: Props) => {
                 className="border-background-color-2 hover:bg-background-color-2 dark:border-dark-background-color-2 dark:hover:bg-dark-background-color-2 box-content cursor-pointer border-b py-2 pr-4 pl-6 font-light last:border-b-0 only:border-b-0"
                 onClick={() => {
                   updateSongInfo((prevData) => {
-                    const genres = prevData.genres?.filter((genre) => genre.name !== x.name) ?? [];
-                    genres?.push({
+                    const targetKey = x.name.toLowerCase();
+                    const genres =
+                      prevData.genres?.filter((genre) => genre.name.toLowerCase() !== targetKey) ??
+                      [];
+                    genres.push({
                       name: x.name,
                       genreId: x.genreId
                     });
@@ -86,28 +90,38 @@ const SongGenresInput = (props: Props) => {
             ))}
           </ol>
         )}
-        {genreKeyword.trim() && (
+        {normalizeGenres([genreKeyword]).length > 0 && (
           <Button
             label={t('songTagsEditingPage.addNewGenre')}
             className="bg-background-color-2! hover:bg-background-color-3! hover:text-font-color-black dark:bg-dark-background-color-2! dark:hover:bg-dark-background-color-3! dark:hover:text-font-color-black mt-4 w-full!"
             clickHandler={() => {
+              const parsedGenreNames = normalizeGenres([genreKeyword]);
+              if (parsedGenreNames.length === 0) return;
+
               updateSongInfo((prevData) => {
-                const genres =
-                  prevData.genres?.filter((genre) => genre.name !== genreKeyword) ?? [];
-                if (genreResults.some((x) => genreKeyword.toLowerCase() === x.name.toLowerCase())) {
-                  for (let x = 0; x < genreResults.length; x += 1) {
-                    const result = genreResults[x];
-                    if (genreKeyword.toLowerCase() === result.name.toLowerCase())
-                      genres?.push({
-                        name: result.name,
-                        genreId: result.genreId
-                      });
+                const genres = [...(prevData.genres ?? [])];
+                const selectedKeys = new Set(genres.map((genre) => genre.name.toLowerCase()));
+                const resultsByKey = new Map(
+                  genreResults.map((result) => [result.name.toLowerCase(), result])
+                );
+
+                for (const parsedName of parsedGenreNames) {
+                  const key = parsedName.toLowerCase();
+                  if (selectedKeys.has(key)) continue;
+
+                  const matchedResult = resultsByKey.get(key);
+                  if (matchedResult) {
+                    genres.push({
+                      name: matchedResult.name,
+                      genreId: matchedResult.genreId
+                    });
+                  } else {
+                    genres.push({
+                      name: parsedName,
+                      genreId: undefined
+                    });
                   }
-                } else {
-                  genres?.push({
-                    name: genreKeyword,
-                    genreId: undefined
-                  });
+                  selectedKeys.add(key);
                 }
 
                 return {

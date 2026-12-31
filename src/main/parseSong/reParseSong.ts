@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { normalizeGenres } from '@common/normalizeGenres';
 import { db } from '@main/db/db';
 import {
   deleteUnreferencedArtworks,
@@ -37,7 +38,6 @@ import manageGenresOfParsedSong from './manageGenresOfParsedSong';
 import {
   getAlbumInfoFromSong,
   getArtistNamesFromSong,
-  getGenreInfoFromSong,
   getSongDurationFromSong,
   isIncompleteFileParseError,
   isTransientParseError,
@@ -125,7 +125,7 @@ const runReParseSong = async (
         const artistsData = getArtistNamesFromSong(metadata.performers.join(', '));
         const albumArtistsData = getArtistNamesFromSong(metadata.albumArtists.join(', '));
         const albumData = getAlbumInfoFromSong(metadata.album);
-        const genresData = getGenreInfoFromSong(metadata.genres);
+        const genresData = normalizeGenres(metadata.genres);
 
         const preparedArtworks = await prepareArtworkFiles(
           'songs',

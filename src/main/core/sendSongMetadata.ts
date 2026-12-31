@@ -1,5 +1,6 @@
 import path from 'path';
 
+import { normalizeGenres } from '@common/normalizeGenres';
 import { getSongByIdForSongMetadata } from '@main/db/queries/songs';
 import { File } from 'node-taglib-sharp';
 
@@ -129,7 +130,12 @@ const sendSongMetadata = async (
           }));
         const tagGenres =
           songGenres ??
-          songMetadata.genres?.map((genre) => ({ genreId: undefined, name: genre.trim() }));
+          (songMetadata.genres
+            ? normalizeGenres(songMetadata.genres).map((genre) => ({
+                genreId: undefined,
+                name: genre
+              }))
+            : undefined);
         const trackNumber = song.trackNumber ?? songMetadata.trackCount;
         const artworks = song.artworks.map((a) => a.artwork);
 
@@ -182,7 +188,7 @@ const sendSongMetadata = async (
                 ]
               : undefined,
             genres: songMetadata.genres
-              ? songMetadata.genres.map((genre) => ({ name: genre }))
+              ? normalizeGenres(songMetadata.genres).map((genre) => ({ name: genre }))
               : undefined,
             releasedYear: Number(songMetadata.year) || undefined,
             composer: songMetadata.composers ? songMetadata.composers.join(', ') : undefined,
