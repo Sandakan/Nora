@@ -41,11 +41,12 @@ import getSongInfo from './core/getSongInfo';
 import getSongLyrics from './core/getSongLyrics';
 import getStorageUsage from './core/getStorageUsage';
 import importAppData from './core/importAppData';
-import importPlaylist from './core/importPlaylist';
+import importPlaylist, { processPlaylistImport } from './core/importPlaylist';
 import removeMusicFolder from './core/removeMusicFolder';
 import removePlaylists from './core/removePlaylists';
 import removeSongFromPlaylist from './core/removeSongFromPlaylist';
 import renameAPlaylist from './core/renameAPlaylist';
+import reorderPlaylistSongs from './core/reorderPlaylistSongs';
 import { resolveArtistDuplicates } from './core/resolveDuplicates';
 import resolveFeaturingArtists from './core/resolveFeaturingArtists';
 import { resolveSeparateArtists } from './core/resolveSeparateArtists';
@@ -548,6 +549,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       removeSongFromPlaylist(playlistId, songId)
     );
 
+    ipcMain.handle('app/reorderPlaylistSongs', (_, playlistId: number, orderedSongIds: number[]) =>
+      reorderPlaylistSongs(playlistId, orderedSongIds)
+    );
+
     ipcMain.handle('app/addArtworkToAPlaylist', (_, playlistId: number, artworkPath: string) =>
       addArtworkToAPlaylist(playlistId, artworkPath)
     );
@@ -682,6 +687,29 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.handle('app/importPlaylist', (_, targetPlaylistId?: number) =>
       importPlaylist(targetPlaylistId)
+    );
+
+    ipcMain.handle(
+      'app/importPlaylistFromPath',
+      async (_, filePath: unknown, targetPlaylistId?: unknown) => {
+        if (typeof filePath !== 'string' || !filePath.trim()) {
+          logger.warn('Invalid filePath received in app/importPlaylistFromPath', { filePath });
+          return { success: false as const, code: 'INVALID_PATH' as const };
+        }
+
+        if (
+          targetPlaylistId !== undefined &&
+          (typeof targetPlaylistId !== 'number' || !Number.isSafeInteger(targetPlaylistId))
+        ) {
+          logger.warn('Invalid targetPlaylistId received in app/importPlaylistFromPath', {
+            targetPlaylistId
+          });
+          return { success: false as const, code: 'INVALID_TARGET_PLAYLIST' as const };
+        }
+
+        await processPlaylistImport(filePath, targetPlaylistId as number | undefined);
+        return { success: true as const };
+      }
     );
 
     ipcMain.handle(

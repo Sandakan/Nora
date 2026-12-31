@@ -15,6 +15,12 @@ const defaultGetAllPlaylistsOptions = {
 };
 export type GetAllPlaylistsOptions = Partial<typeof defaultGetAllPlaylistsOptions>;
 
+const playlistSongsOrderBy = {
+  position: 'asc',
+  createdAt: 'asc',
+  songId: 'asc'
+} as const;
+
 export const getAllPlaylists = async (
   options: GetAllPlaylistsOptions,
   trx: DB | DBTransaction = db
@@ -26,7 +32,10 @@ export const getAllPlaylists = async (
   const data = await trx.query.playlists.findMany({
     where: playlistIds && playlistIds.length > 0 ? { id: { in: playlistIds } } : EmptyFilter,
     with: {
-      songs: { with: { song: { columns: { id: true } } } },
+      songs: {
+        orderBy: playlistSongsOrderBy,
+        with: { song: { columns: { id: true } } }
+      },
       artworks: {
         with: {
           artwork: {
@@ -66,7 +75,10 @@ export const getAllPlaylists = async (
 };
 
 const playlistWithDetailsRelations = {
-  songs: { with: { song: { columns: { id: true } } } },
+  songs: {
+    orderBy: playlistSongsOrderBy,
+    with: { song: { columns: { id: true } } }
+  },
   artworks: {
     with: {
       artwork: {
@@ -134,12 +146,73 @@ export const linkSongsWithPlaylist = async (
   playlistId: number,
   trx: DB | DBTransaction = db
 ) => {
-  const records = songIds.map((songId) => ({
-    playlistId: playlistId,
-    songId: songId
+  if (songIds.length === 0) return;
+
+  const [{ maxPosition }] = await trx
+    .select({
+      maxPosition: sql<number>`COALESCE(MAX(${playlistsSongs.position}), -1)::integer`
+    })
+    .from(playlistsSongs)
+    .where(eq(playlistsSongs.playlistId, playlistId));
+
+  const startPosition = maxPosition + 1;
+  const records = songIds.map((songId, index) => ({
+    playlistId,
+    songId,
+    position: startPosition + index
   }));
 
   await trx.insert(playlistsSongs).values(records);
+};
+
+export const reorderPlaylistSongsInDb = async (
+  playlistId: number,
+  orderedSongIds: number[],
+  trx: DB | DBTransaction = db
+) => {
+  await trx.transaction(async (tx) => {
+    const existingRows = await tx
+      .select({ songId: playlistsSongs.songId })
+      .from(playlistsSongs)
+      .where(eq(playlistsSongs.playlistId, playlistId))
+      .orderBy(
+        asc(playlistsSongs.position),
+        asc(playlistsSongs.createdAt),
+        asc(playlistsSongs.songId)
+      );
+
+    if (existingRows.length === 0) return;
+
+    const existingSongIdSet = new Set(existingRows.map((row) => row.songId));
+    const seen = new Set<number>();
+    const finalOrder: number[] = [];
+
+    for (const songId of orderedSongIds) {
+      if (existingSongIdSet.has(songId) && !seen.has(songId)) {
+        seen.add(songId);
+        finalOrder.push(songId);
+      }
+    }
+
+    for (const row of existingRows) {
+      if (!seen.has(row.songId)) {
+        finalOrder.push(row.songId);
+      }
+    }
+
+    const updatedAt = new Date();
+    for (let position = 0; position < finalOrder.length; position += 1) {
+      await tx
+        .update(playlistsSongs)
+        .set({ position, updatedAt })
+        .where(
+          and(
+            eq(playlistsSongs.playlistId, playlistId),
+            eq(playlistsSongs.songId, finalOrder[position])
+          )
+        );
+    }
+  });
 };
 
 export const unlinkSongsFromPlaylist = async (
@@ -159,7 +232,10 @@ const buildGetPlaylistWithSongPaths = (
   client.query.playlists.findFirst({
     where: { id: playlistId },
     with: {
-      songs: { with: { song: { columns: { path: true } } } }
+      songs: {
+        orderBy: playlistSongsOrderBy,
+        with: { song: { columns: { path: true } } }
+      }
     }
   });
 
