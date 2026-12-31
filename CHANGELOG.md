@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Updated npm and Rust Cargo dependencies to latest compatible versions (including Electron 45.6.2, Vite 8.4.2, TanStack Router/Query, PGlite 0.6.3, and Material Symbols 0.50.0).
+- Updated npm and Cargo dependencies to latest compatible versions.
 - Improved database query performance and durability by preparing common queries, flushing pending changes on system sleep and after library updates, and shutting down cleanly on system exit signals.
 - Isolated development builds into a separate data folder so development sessions cannot interfere with your installed Nora library or settings.
 - Significantly sped up music library imports (over **4× faster** for first-time imports and **7.7× faster** when cover art is already cached) by moving song parsing, cover art encoding, and color palette extraction to background worker threads, deduplicating identical album covers across songs, and batching database writes — see the [README Performance section](https://github.com/Sandakan/Nora/blob/master/README.md#-performance) for details.

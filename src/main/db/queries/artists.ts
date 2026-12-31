@@ -409,8 +409,8 @@ const deleteArtistPrepared = createPreparedQuery((client) =>
  *
  * - All entries in `artistsSongs` linking this artist to songs are automatically deleted (ON DELETE
  *   CASCADE)
- * - All entries in `albumsArtists` linking this artist to albums are automatically deleted (ON DELETE
- *   CASCADE)
+ * - All entries in `albumsArtists` linking this artist to albums are automatically deleted (ON
+ *   DELETE CASCADE)
  * - All entries in `artistsArtworks` linking this artist to artworks are automatically deleted (ON
  *   DELETE CASCADE)
  *
