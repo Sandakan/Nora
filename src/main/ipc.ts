@@ -46,6 +46,7 @@ import removeMusicFolder from './core/removeMusicFolder';
 import removePlaylists from './core/removePlaylists';
 import removeSongFromPlaylist from './core/removeSongFromPlaylist';
 import renameAPlaylist from './core/renameAPlaylist';
+import reorderPlaylistSongs from './core/reorderPlaylistSongs';
 import { resolveArtistDuplicates } from './core/resolveDuplicates';
 import resolveFeaturingArtists from './core/resolveFeaturingArtists';
 import { resolveSeparateArtists } from './core/resolveSeparateArtists';
@@ -546,6 +547,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.handle('app/removeSongFromPlaylist', (_, playlistId: number, songId: number) =>
       removeSongFromPlaylist(playlistId, songId)
+    );
+
+    ipcMain.handle('app/reorderPlaylistSongs', (_, playlistId: number, orderedSongIds: number[]) =>
+      reorderPlaylistSongs(playlistId, orderedSongIds)
     );
 
     ipcMain.handle('app/addArtworkToAPlaylist', (_, playlistId: number, artworkPath: string) =>

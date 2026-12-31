@@ -186,6 +186,7 @@
     "trackNoAscending": "Track number (Ascending)",
     "trackNoDescending": "Track number (Descending)",
     "addedOrder": "Added order",
+    "customOrder": "Custom order",
     "mostSkipped": "Most skipped (All time)",
     "leastSkipped": "Least skipped (All time)"
   },
@@ -368,6 +369,8 @@
     "importPlaylist": "Import a playlist",
     "addPlaylist": "Add a playlist",
     "removeFromThisPlaylist": "Remove from this playlist",
+    "moveToTop": "Move to top",
+    "moveToBottom": "Move to bottom",
     "removeSongFromPlaylistSuccess": "`{{title}}` removed from '{{playlistName}}'this playlist",
     "createdOn": "Created on {{val, datetime}}",
     "clearSongHistoryConfirm": "Clear song history",

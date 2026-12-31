@@ -36,6 +36,7 @@ export const buildSongOrderBy = (
     return [desc(t.fileModifiedAt), asc(t.titleCI), ...trailingOrders];
   if (sortType === 'addedOrder')
     return addedOrderOverride ?? [desc(t.createdAt), asc(t.titleCI), ...trailingOrders];
+  if (sortType === 'customOrder') return addedOrderOverride ?? trailingOrders;
   if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.titleCI), ...trailingOrders];
   if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.titleCI), ...trailingOrders];
   if (sortType === 'allTimeMostListened' || sortType === 'allTimeLeastListened') {
