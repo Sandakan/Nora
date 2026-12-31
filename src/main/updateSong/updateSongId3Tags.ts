@@ -2,8 +2,9 @@ import { statSync } from 'fs';
 import { readFile } from 'fs/promises';
 import path from 'path';
 
+import { normalizeGenres } from '@common/normalizeGenres';
 import { net } from 'electron';
-import { ByteVector, Picture, PictureType } from 'node-taglib-sharp';
+import { ByteVector, Id3v2Settings, Picture, PictureType } from 'node-taglib-sharp';
 import sharp from 'sharp';
 
 import { appPreferences } from '../../../package.json';
@@ -91,6 +92,43 @@ type PendingMetadataUpdates = {
   isKnownSource?: boolean;
 };
 
+type TagGenreInput = {
+  genreId?: number | string;
+  name: string;
+};
+
+/**
+ * Expands delimited genre names (comma/semicolon) into separate entries, preserves `genreId` when
+ * an entry did not split, and deduplicates case-insensitively while preferring entries with IDs.
+ */
+export const normalizeTagGenres = (genres?: TagGenreInput[]): TagGenreInput[] | undefined => {
+  if (!Array.isArray(genres)) return undefined;
+
+  const result: TagGenreInput[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const genre of genres) {
+    const parts = normalizeGenres([genre.name]);
+    const preserveId = parts.length === 1 && genre.genreId !== undefined && genre.genreId !== '';
+
+    for (const part of parts) {
+      const key = part.toLowerCase();
+      const existingIndex = indexByKey.get(key);
+      if (existingIndex !== undefined) {
+        if (preserveId && result[existingIndex].genreId === undefined) {
+          result[existingIndex] = { ...result[existingIndex], genreId: genre.genreId };
+        }
+        continue;
+      }
+
+      indexByKey.set(key, result.length);
+      result.push(preserveId ? { genreId: genre.genreId, name: part } : { name: part });
+    }
+  }
+
+  return result;
+};
+
 const pendingMetadataUpdates = new Map<string, PendingMetadataUpdates>();
 
 export const isMetadataUpdatesPending = (songPath: string) => pendingMetadataUpdates.has(songPath);
@@ -120,6 +158,9 @@ export const savePendingMetadataUpdates = async (currentSongPath = '', forceSave
           if (tags.title) file.tag.title = tags.title;
           if (tags.artists) file.tag.performers = tags.artists;
           if (tags.album) file.tag.album = tags.album;
+          // Prevent node-taglib-sharp from encoding ID3v1 genres numerically (e.g. "(145)Japanese")
+          // which gets re-read as a single combined refinement ("Anime Japanese") in ID3v2.3.
+          Id3v2Settings.useNumericGenres = false;
           if (tags.genres) file.tag.genres = tags.genres;
           if (tags.composer) file.tag.composers = [tags.composer];
           if (tags.trackNumber !== undefined) file.tag.track = tags.trackNumber;
@@ -763,7 +804,9 @@ const updateSongId3TagsOfUnknownSource = async (
         title: newSongTags.title,
         artists: newSongTags.artists?.map((artist) => artist.name),
         album: newSongTags.albums?.[0]?.title,
-        genres: newSongTags.genres?.map((genre) => genre.name),
+        genres: newSongTags.genres
+          ? normalizeGenres(newSongTags.genres.map((genre) => genre.name))
+          : undefined,
         composer: newSongTags.composer,
         trackNumber: newSongTags.trackNumber,
         year: newSongTags.releasedYear,
@@ -886,6 +929,8 @@ const updateSongId3Tags = async (
         artwork = await parseImgDataForNodeID3(getSongArtworkPath(songId, true), artworkBuffer);
       }
     }
+
+    const normalizedGenres = normalizeTagGenres(tags.genres);
 
     // Execute all updates in a database transaction
     try {
@@ -1029,52 +1074,48 @@ const updateSongId3Tags = async (
         }
 
         // / / / / / SONG GENRES / / / / / /
-        if (tags.genres) {
+        if (normalizedGenres) {
           // Get current genres linked to song
           const currentGenres = song.genres?.map((g) => g.genre) || [];
-          const currentGenreIds = currentGenres.map((g) => g.id);
+          const currentGenreIdSet = new Set<number>(currentGenres.map((g) => g.id));
+          const desiredGenreIds = new Set<number>();
 
-          // Separate new genres from existing ones
-          const genresWithoutIds = tags.genres.filter((genre) => !genre.genreId);
-          const genresWithIds = tags.genres.filter((genre) => genre.genreId);
+          for (const genreData of normalizedGenres) {
+            if (genreData.genreId !== undefined && genreData.genreId !== '') {
+              desiredGenreIds.add(Number(genreData.genreId));
+              continue;
+            }
 
-          // Create new genres
-          for (const genreData of genresWithoutIds) {
             const existingGenre = await getGenreByName(genreData.name, trx);
-
             if (existingGenre) {
-              await linkSongToGenre(existingGenre.id, songId, trx);
+              desiredGenreIds.add(existingGenre.id);
             } else {
               const newGenre = await createGenre({ name: genreData.name }, trx);
-              await linkSongToGenre(newGenre.id, songId, trx);
+              desiredGenreIds.add(newGenre.id);
             }
           }
 
           // Link newly linked genres
-          const newlyLinkedGenreIds = genresWithIds
-            .filter((g) => !currentGenreIds.includes(Number(g.genreId)))
-            .map((g) => Number(g.genreId));
-
-          for (const genreId of newlyLinkedGenreIds) {
-            await linkSongToGenre(genreId, songId, trx);
+          for (const genreId of desiredGenreIds) {
+            if (!currentGenreIdSet.has(genreId)) {
+              await linkSongToGenre(genreId, songId, trx);
+            }
           }
 
           // Unlink removed genres
-          const unlinkedGenreIds = currentGenreIds.filter(
-            (id) => !genresWithIds.some((g) => Number(g.genreId) === id)
-          );
+          for (const genreId of currentGenreIdSet) {
+            if (!desiredGenreIds.has(genreId)) {
+              await unlinkSongFromGenre(genreId, songId, trx);
 
-          for (const genreId of unlinkedGenreIds) {
-            await unlinkSongFromGenre(genreId, songId, trx);
-
-            // Check if genre should be deleted (no more songs)
-            // Safe cascade pattern: Check for remaining songs before deletion
-            // When genre is deleted, database CASCADE will automatically clean up:
-            // - genresSongs entries (already cleaned up above)
-            // - artworksGenres entries
-            const genreSongIds = await getGenreSongIds(genreId, trx);
-            if (genreSongIds.length === 0) {
-              await deleteGenre(genreId, trx);
+              // Check if genre should be deleted (no more songs)
+              // Safe cascade pattern: Check for remaining songs before deletion
+              // When genre is deleted, database CASCADE will automatically clean up:
+              // - genresSongs entries (already cleaned up above)
+              // - artworksGenres entries
+              const genreSongIds = await getGenreSongIds(genreId, trx);
+              if (genreSongIds.length === 0) {
+                await deleteGenre(genreId, trx);
+              }
             }
           }
         }
@@ -1097,7 +1138,7 @@ const updateSongId3Tags = async (
       title: tags.title,
       artists: tags.artists?.map((artist) => artist.name),
       album: tags.albums?.[0]?.title,
-      genres: tags.genres?.map((genre) => genre.name),
+      genres: normalizedGenres?.map((genre) => genre.name),
       composer: tags.composer,
       trackNumber: tags.trackNumber,
       year: tags.releasedYear,
