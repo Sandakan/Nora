@@ -93,6 +93,48 @@ describe('saveLyricsToLrcFile', () => {
       expect(lrc).toContain('[00:12.25] Second line');
     });
 
+    const saveAndRead = (lrc: string) => {
+      const lyrics = parseLyrics(lrc);
+      return parseLyrics(convertLyricsToLrcFormat(createSampleLyrics({ lyrics })));
+    };
+
+    it('keeps the time of every hundredth of a second', () => {
+      const times = Array.from({ length: 200 }, (_, i) => (59 + i / 100).toFixed(2));
+      const lrc = times.map((time) => `[00:${time}] Line at ${time}`).join('\n');
+
+      const { parsedLyrics } = saveAndRead(lrc);
+
+      expect(parsedLyrics.map((line) => line.start?.toFixed(2))).toEqual(times);
+    });
+
+    it('keeps the times of the words in enhanced synced lyrics', () => {
+      const lyrics = parseLyrics('[00:12.05]<00:12.05> First <00:12.29> words');
+      const lrc = convertLyricsToLrcFormat(createSampleLyrics({ lyrics }));
+
+      expect(lrc).toContain('[00:12.05] <00:12.05> First <00:12.29> words');
+    });
+
+    it('writes the offset in milliseconds', () => {
+      const lrc = '[offset:-250]\n[00:12.05] First';
+      const lyrics = parseLyrics(lrc);
+
+      expect(convertLyricsToLrcFormat(createSampleLyrics({ lyrics }))).toContain('[offset:-250]');
+      expect(saveAndRead(lrc).offset).toBe(-0.25);
+    });
+
+    it('keeps unsynced lyrics unsynced', () => {
+      const { isSynced, parsedLyrics } = saveAndRead(
+        'First line\n[lang:de] Erste Zeile\nSecond line\n[lang:de] Zweite Zeile'
+      );
+
+      expect(isSynced).toBe(false);
+      expect(parsedLyrics.map((line) => line.originalText)).toEqual(['First line', 'Second line']);
+      expect(parsedLyrics.map((line) => line.translatedTexts)).toEqual([
+        [{ lang: 'de', text: 'Erste Zeile' }],
+        [{ lang: 'de', text: 'Zweite Zeile' }]
+      ]);
+    });
+
     it('round-trips synced translated lyrics with regional language tags', () => {
       const initial = parseLyrics(
         '[00:05.50] Original line\n[00:05.50][lang:pt-PT] Linha traduzida'

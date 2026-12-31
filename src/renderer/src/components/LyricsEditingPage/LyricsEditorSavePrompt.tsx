@@ -3,6 +3,7 @@ import { useCallback, useContext, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { appPreferences } from '../../../../../package.json';
+import formatLrcTime from '../../../../common/formatLrcTime';
 import isLyricsSynced from '../../../../common/isLyricsSynced';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import calculateTime from '../../utils/calculateTime';
@@ -18,15 +19,9 @@ type Props = {
 };
 
 const generateTimestamp = (start = 0, format: '[]' | '<>' = '[]') => {
-  const { minutes, seconds } = calculateTime(start, false);
-  const [secsStr, milliSecsStr = '00'] = seconds.toString().split('.');
+  const time = formatLrcTime(start);
 
-  const timestampContents = `${minutes.length > 1 ? minutes : `0${minutes}`}:${
-    secsStr.length > 1 ? secsStr : `0${secsStr}`
-  }.${milliSecsStr.length > 1 ? milliSecsStr : `0${milliSecsStr}`}`;
-
-  if (format === '[]') return `[${timestampContents}]`;
-  return `<${timestampContents}>`;
+  return format === '[]' ? `[${time}]` : `<${time}>`;
 };
 
 const convertLyricsStrToObj = (
