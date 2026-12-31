@@ -39,9 +39,9 @@ const EqualierBand = (props: Props) => {
       : '');
 
   return (
-    <div className="section mx-6 flex flex-col text-center xl:mx-2" style={bandWidthStyle}>
+    <div className="section mx-2 flex flex-col text-center xl:mx-1" style={bandWidthStyle}>
       <div className="sliders flex">
-        <div className="range-slider flex h-60 w-full max-w-[1.75rem] flex-col items-center justify-end pt-2">
+        <div className="range-slider flex h-60 w-14 flex-col items-center justify-end pt-2">
           <input
             type="range"
             className="vertical thumb-visible before:bg-font-color-highlight hover:before:bg-font-color-highlight dark:before:bg-dark-font-color-highlight dark:hover:before:bg-dark-font-color-highlight h-10 w-48 -rotate-90 cursor-row-resize appearance-none bg-[transparent] p-0 outline-hidden outline-offset-1 before:absolute before:top-1/2 before:left-0 before:h-1 before:w-[var(--equalizer-band)] before:-translate-y-1/2 before:cursor-pointer before:rounded-3xl before:transition-[width,background] before:content-[''] focus-visible:outline!"
@@ -59,7 +59,7 @@ const EqualierBand = (props: Props) => {
           <span className="scope-min mt-24 text-sm opacity-80">{displayLabel}</span>
           <input
             type="number"
-            className="equalizer-band-input border-background-color-3 bg-background-color-1 text-font-color focus:border-font-color-highlight dark:border-dark-background-color-3 dark:bg-dark-background-color-1 dark:text-dark-font-color dark:focus:border-dark-font-color-highlight mt-1 w-full rounded border px-1 py-0.5 text-center text-xs outline-none"
+            className="equalizer-band-input border-background-color-2 bg-background-color-1 text-font-color hover:border-font-color-highlight/50 focus:border-font-color-highlight dark:border-dark-background-color-2 dark:bg-dark-background-color-1 dark:text-dark-font-color dark:hover:border-dark-font-color-highlight/50 dark:focus:border-dark-font-color-highlight mt-1 w-14 [appearance:textfield] rounded border px-1 py-0.5 text-center text-xs outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             aria-label={displayLabel}
             min={EQUALIZER_MIN}
             max={EQUALIZER_MAX}

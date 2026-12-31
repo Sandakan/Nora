@@ -192,7 +192,7 @@ const EqualizerSettings = () => {
           id="equalizer"
           className="equalizer relative mx-auto mt-4 flex max-w-6xl items-center justify-around px-8"
         >
-          <span className="zero-line bg-background-color-2 dark:bg-dark-background-color-2 absolute mb-8 ml-12 h-0.5! w-[85%]! opacity-75" />
+          <span className="zero-line bg-background-color-2 dark:bg-dark-background-color-2 absolute mb-21 ml-12 h-0.5! w-[85%]! opacity-75" />
           <div className="section flex h-full! flex-col px-2 py-4 text-xs opacity-80">
             <span className="mb-20">+12dB</span>
             <span className="">0dB</span>
