@@ -60,5 +60,6 @@ export const DEFAULT_EQUALIZER_PRESET: Equalizer = {
   twoThousandHertzFilter: 0,
   fourThousandHertzFilter: 0,
   eightThousandHertzFilter: 0,
-  sixteenThousandHertzFilter: 0
+  sixteenThousandHertzFilter: 0,
+  preAmpValue: 0
 };

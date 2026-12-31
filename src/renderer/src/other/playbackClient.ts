@@ -440,7 +440,7 @@ class PlaybackClient extends EventTarget {
       eq.eightThousandHertzFilter ?? 0,
       eq.sixteenThousandHertzFilter ?? 0
     ];
-    void window.api.playback.setEqualizer(gains, presetName);
+    void window.api.playback.setEqualizer(gains, presetName, eq.preAmpValue ?? 0);
   }
 
   destroy(): void {

@@ -12,6 +12,7 @@ export interface ExportedUserPreferences {
   equalizerPreset: {
     presetName: string;
     frequencyBands: number[];
+    preAmpValue: number;
     isEnabled: boolean;
   };
   ignoredArtists: number[];
@@ -36,6 +37,7 @@ export const exportUserPreferences = async (): Promise<ExportedUserPreferences> 
     equalizerPreset: equalizer[0] || {
       presetName: 'Default',
       frequencyBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      preAmpValue: 0,
       isEnabled: false
     },
     ignoredArtists: ignored.map((item) => item.artistId),
@@ -65,6 +67,7 @@ export const importUserPreferences = async (preferences: ExportedUserPreferences
       await trx.insert(userEqualizerPreset).values({
         presetName: preferences.equalizerPreset.presetName,
         frequencyBands: preferences.equalizerPreset.frequencyBands,
+        preAmpValue: preferences.equalizerPreset.preAmpValue ?? 0,
         isEnabled: preferences.equalizerPreset.isEnabled
       });
     }

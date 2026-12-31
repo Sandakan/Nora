@@ -38,6 +38,9 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.run_lint == true
         run: npm run lint -- --deny-warnings
 
+      - name: Typecheck (node)
+        run: npm run typecheck:node
+
       - name: Run format check
         if: github.event_name != 'workflow_dispatch' || inputs.run_format_check == true
         run: npm run format-check

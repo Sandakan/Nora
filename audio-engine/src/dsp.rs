@@ -128,6 +128,8 @@ pub struct EqChain {
     sample_rate: f32,
     filters: [[BiquadFilter; 10]; 2],
     gains_db: [f32; 10],
+    pre_amp_db: f32,
+    pre_amp_linear: f32,
     enabled: bool,
 }
 
@@ -137,6 +139,8 @@ impl EqChain {
             sample_rate,
             filters: [[BiquadFilter::new(); 10]; 2],
             gains_db: [0.0; 10],
+            pre_amp_db: 0.0,
+            pre_amp_linear: 1.0,
             enabled: false,
         };
         chain.update_filters();
@@ -173,22 +177,39 @@ impl EqChain {
         self.update_filters();
     }
 
+    pub fn set_pre_amp_gain(&mut self, gain_db: f32) {
+        self.pre_amp_db = if gain_db.is_finite() {
+            gain_db.clamp(-24.0, 24.0)
+        } else {
+            0.0
+        };
+        self.pre_amp_linear = if self.pre_amp_db.abs() < 0.01 {
+            1.0
+        } else {
+            10.0f32.powf(self.pre_amp_db / 20.0)
+        };
+        self.update_enabled();
+    }
+
     pub fn reset_all_gains(&mut self) {
         self.gains_db = [0.0; 10];
+        self.pre_amp_db = 0.0;
+        self.pre_amp_linear = 1.0;
         self.update_filters();
     }
 
+    fn update_enabled(&mut self) {
+        let any_band_non_zero = self.gains_db.iter().any(|&gain| gain.abs() >= 0.01);
+        self.enabled = any_band_non_zero || self.pre_amp_db.abs() >= 0.01;
+    }
+
     fn update_filters(&mut self) {
-        let mut any_non_zero = false;
         for (i, &freq) in EQ_FREQUENCIES.iter().enumerate() {
             let gain = self.gains_db[i];
-            if gain.abs() >= 0.01 {
-                any_non_zero = true;
-            }
             self.filters[0][i].set_peaking_eq(self.sample_rate, freq, gain, 1.414);
             self.filters[1][i].set_peaking_eq(self.sample_rate, freq, gain, 1.414);
         }
-        self.enabled = any_non_zero;
+        self.update_enabled();
     }
 
     #[inline]
@@ -197,9 +218,10 @@ impl EqChain {
             return;
         }
 
+        let pre_amp = self.pre_amp_linear;
         for frame in buffer.chunks_exact_mut(2) {
-            let mut l = frame[0];
-            let mut r = frame[1];
+            let mut l = frame[0] * pre_amp;
+            let mut r = frame[1] * pre_amp;
             for i in 0..10 {
                 l = self.filters[0][i].process_sample(l);
                 r = self.filters[1][i].process_sample(r);
@@ -252,15 +274,54 @@ mod tests {
         let mut chain = EqChain::new(48000.0);
         let test_gains = [1.0, 2.0, 3.0, 4.0, 5.0, -1.0, -2.0, -3.0, -4.0, -5.0];
         chain.set_all_gains(&test_gains);
+        chain.set_pre_amp_gain(-3.0);
         for i in 0..10 {
             assert_eq!(chain.gains_db[i], test_gains[i]);
         }
+        assert_eq!(chain.pre_amp_db, -3.0);
         assert!(chain.enabled);
 
         chain.reset_all_gains();
         for i in 0..10 {
             assert_eq!(chain.gains_db[i], 0.0);
         }
+        assert_eq!(chain.pre_amp_db, 0.0);
+        assert_eq!(chain.pre_amp_linear, 1.0);
+        assert!(!chain.enabled);
+    }
+
+    #[test]
+    fn test_eq_pre_amp_scaling_and_passthrough() {
+        let mut chain = EqChain::new(48000.0);
+        assert!(!chain.enabled);
+
+        // Flat EQ + 0 dB pre-amp is strict passthrough
+        let mut buf = [0.25f32, -0.25, 0.5, -0.5];
+        chain.process_buffer(&mut buf);
+        assert_eq!(buf, [0.25, -0.25, 0.5, -0.5]);
+
+        // +6 dB pre-amp ~= 1.99526x amplitude
+        chain.set_pre_amp_gain(6.0);
+        assert!(chain.enabled);
+        let mut boost_buf = [0.25f32, -0.25];
+        chain.process_buffer(&mut boost_buf);
+        let expected_boost = 0.25 * 10.0f32.powf(6.0 / 20.0);
+        assert!((boost_buf[0] - expected_boost).abs() < 1e-5);
+        assert!((boost_buf[1] + expected_boost).abs() < 1e-5);
+
+        // -6 dB pre-amp ~= 0.50119x amplitude
+        chain.set_pre_amp_gain(-6.0);
+        assert!(chain.enabled);
+        let mut cut_buf = [0.5f32, -0.5];
+        chain.process_buffer(&mut cut_buf);
+        let expected_cut = 0.5 * 10.0f32.powf(-6.0 / 20.0);
+        assert!((cut_buf[0] - expected_cut).abs() < 1e-5);
+        assert!((cut_buf[1] + expected_cut).abs() < 1e-5);
+
+        // Non-finite input safely resets to 0 dB
+        chain.set_pre_amp_gain(f32::NAN);
+        assert_eq!(chain.pre_amp_db, 0.0);
+        assert_eq!(chain.pre_amp_linear, 1.0);
         assert!(!chain.enabled);
     }
 }
