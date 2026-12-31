@@ -1,5 +1,6 @@
 import path from 'path';
 
+import { normalizeGenres } from '@common/normalizeGenres';
 import { getSongByIdForSongMetadata } from '@main/db/queries/songs';
 import { File } from 'node-taglib-sharp';
 
@@ -17,7 +18,6 @@ import logger from '../logger';
 import { getSongsOutsideLibraryData } from '../main';
 import { isLyricsSavePending } from '../saveLyricsToSong';
 import { isMetadataUpdatesPending } from '../updateSong/updateSongId3Tags';
-import { normalizeGenres } from './normalizeGenres';
 
 const { metadataEditingSupportedExtensions } = appPreferences;
 

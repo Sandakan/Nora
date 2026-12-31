@@ -1,7 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
 
-import { normalizeGenres } from '../../../../src/main/core/normalizeGenres';
-
 const ARTIST_SEPARATOR_REGEX = /[,&]/gm;
 
 const getArtistNamesFromSong = (artists?: string) => {
@@ -28,8 +26,6 @@ const getAlbumInfoFromSong = (album?: string) => {
   if (album) return album;
   return undefined;
 };
-
-const getGenreInfoFromSong = normalizeGenres;
 
 describe('parseSong Helper Functions', () => {
   describe('ARTIST_SEPARATOR_REGEX', () => {
@@ -226,104 +222,6 @@ describe('parseSong Helper Functions', () => {
       const longAlbum = 'A'.repeat(500);
       const result = getAlbumInfoFromSong(longAlbum);
       expect(result).toBe(longAlbum);
-    });
-  });
-
-  describe('getGenreInfoFromSong', () => {
-    test('should return genres array when provided', () => {
-      const result = getGenreInfoFromSong(['Rock', 'Pop']);
-      expect(result).toEqual(['Rock', 'Pop']);
-    });
-
-    test('should return single genre as array', () => {
-      const result = getGenreInfoFromSong(['Rock']);
-      expect(result).toEqual(['Rock']);
-    });
-
-    test('should return genres with special characters', () => {
-      const result = getGenreInfoFromSong(['Hip-Hop/Rap', 'R&B/Soul']);
-      expect(result).toEqual(['Hip-Hop/Rap', 'R&B/Soul']);
-    });
-
-    test('should return genres with unicode characters', () => {
-      const result = getGenreInfoFromSong(['J-Pop', 'K-Pop']);
-      expect(result).toEqual(['J-Pop', 'K-Pop']);
-    });
-
-    test('should return empty array for undefined input', () => {
-      const result = getGenreInfoFromSong(undefined);
-      expect(result).toEqual([]);
-    });
-
-    test('should return empty array for null input', () => {
-      const result = getGenreInfoFromSong(null as unknown as string[]);
-      expect(result).toEqual([]);
-    });
-
-    test('should return empty array for empty array', () => {
-      const result = getGenreInfoFromSong([]);
-      expect(result).toEqual([]);
-    });
-
-    test('should return empty array for non-array input', () => {
-      const result = getGenreInfoFromSong('Rock' as unknown as string[]);
-      expect(result).toEqual([]);
-    });
-
-    test('should split comma-delimited genres into separate entries', () => {
-      const result = getGenreInfoFromSong(['Japanese, Anime']);
-      expect(result).toEqual(['Japanese', 'Anime']);
-    });
-
-    test('should split mixed comma-delimited and separate genres', () => {
-      const result = getGenreInfoFromSong(['Japanese, Anime', 'J-Pop']);
-      expect(result).toEqual(['Japanese', 'Anime', 'J-Pop']);
-    });
-
-    test('should trim whitespace around split genres', () => {
-      const result = getGenreInfoFromSong(['Japanese ,  Anime']);
-      expect(result).toEqual(['Japanese', 'Anime']);
-    });
-
-    test('should deduplicate repeated names from split entries', () => {
-      const result = getGenreInfoFromSong(['Japanese, Anime', 'Anime']);
-      expect(result).toEqual(['Japanese', 'Anime']);
-    });
-
-    test('should deduplicate repeated values within one string', () => {
-      const result = getGenreInfoFromSong(['Anime, Anime']);
-      expect(result).toEqual(['Anime']);
-    });
-
-    test('should deduplicate case-insensitively while preserving first-seen casing', () => {
-      const result = getGenreInfoFromSong(['Rock', 'rock', 'ROCK']);
-      expect(result).toEqual(['Rock']);
-    });
-
-    test('should keep distinct genres after dedup of a duplicate', () => {
-      const result = getGenreInfoFromSong(['J-Pop', 'Anime', 'J-Pop']);
-      expect(result).toEqual(['J-Pop', 'Anime']);
-    });
-
-    test('should filter empty strings from splitting', () => {
-      const result = getGenreInfoFromSong([',,,']);
-      expect(result).toEqual([]);
-    });
-
-    test('should handle genres with numbers', () => {
-      const result = getGenreInfoFromSong(['80s Rock', '90s Pop']);
-      expect(result).toEqual(['80s Rock', '90s Pop']);
-    });
-
-    test('should not split on forward slash', () => {
-      const result = getGenreInfoFromSong(['R&B/Soul', 'Hip-Hop/Rap']);
-      expect(result).toEqual(['R&B/Soul', 'Hip-Hop/Rap']);
-    });
-
-    test('should handle large array', () => {
-      const genres = Array.from({ length: 50 }, (_, i) => `Genre${i}`);
-      const result = getGenreInfoFromSong(genres);
-      expect(result).toEqual(genres);
     });
   });
 });

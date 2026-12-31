@@ -1,6 +1,6 @@
 import path from 'path';
 
-import { normalizeGenres } from '@main/core/normalizeGenres';
+import { normalizeGenres } from '@common/normalizeGenres';
 import { db } from '@main/db/db';
 import {
   createAlbum,

@@ -135,21 +135,22 @@ describe('batchCommitParsedSongs', () => {
     }));
   });
 
-  test('splits comma-delimited genres and deduplicates case-insensitively', async () => {
+  test('splits comma and semicolon delimited genres and deduplicates case-insensitively', async () => {
     const cache = createBatchImportCache();
     const res = await commitParsedSongsBatch(
-      [createBatchItem(['Japanese, Anime', 'anime', 'R&B/Soul', ',,,'])],
+      [createBatchItem(['Japanese, Anime; Drum & Bass', 'anime', 'R&B/Soul', ' , ; '])],
       cache
     );
 
     expect(res.failedItems).toEqual([]);
-    expect(mockCreateGenre).toHaveBeenCalledTimes(3);
+    expect(mockCreateGenre).toHaveBeenCalledTimes(4);
     expect(mockCreateGenre).toHaveBeenNthCalledWith(1, { name: 'Japanese' }, expect.anything());
     expect(mockCreateGenre).toHaveBeenNthCalledWith(2, { name: 'Anime' }, expect.anything());
-    expect(mockCreateGenre).toHaveBeenNthCalledWith(3, { name: 'R&B/Soul' }, expect.anything());
-    expect(mockLinkSongToGenre).toHaveBeenCalledTimes(3);
-    expect(res.newGenreIds).toEqual([1, 2, 3]);
-    expect(res.genreIds).toEqual([1, 2, 3]);
+    expect(mockCreateGenre).toHaveBeenNthCalledWith(3, { name: 'Drum & Bass' }, expect.anything());
+    expect(mockCreateGenre).toHaveBeenNthCalledWith(4, { name: 'R&B/Soul' }, expect.anything());
+    expect(mockLinkSongToGenre).toHaveBeenCalledTimes(4);
+    expect(res.newGenreIds).toEqual([1, 2, 3, 4]);
+    expect(res.genreIds).toEqual([1, 2, 3, 4]);
   });
 
   test('does not link the same existing genre id twice for one song', async () => {

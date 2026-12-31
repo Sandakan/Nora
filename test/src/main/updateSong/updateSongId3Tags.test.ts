@@ -28,13 +28,38 @@ vi.mock('../../../../src/main/main', () => ({
   DEFAULT_FILE_URL: 'nora://localfiles/'
 }));
 
+const {
+  mockTransaction,
+  mockGetSongById,
+  mockUpdateSongBasicFields,
+  mockCreateGenre,
+  mockGetGenreByName,
+  mockLinkSongToGenre,
+  mockUnlinkSongFromGenre,
+  mockGetGenreSongIds,
+  mockDeleteGenre
+} = vi.hoisted(() => ({
+  mockTransaction: vi.fn(async (cb: (trx: object) => Promise<void>) => cb({})),
+  mockGetSongById: vi.fn(),
+  mockUpdateSongBasicFields: vi.fn(),
+  mockCreateGenre: vi.fn(),
+  mockGetGenreByName: vi.fn(),
+  mockLinkSongToGenre: vi.fn(),
+  mockUnlinkSongFromGenre: vi.fn(),
+  mockGetGenreSongIds: vi.fn(),
+  mockDeleteGenre: vi.fn()
+}));
+
 vi.mock('../../../../src/main/db/db', () => ({
-  db: {}
+  db: {
+    transaction: mockTransaction
+  }
 }));
 
 vi.mock('../../../../src/main/db/queries/songs', () => ({
-  getSongById: vi.fn(),
+  getSongById: mockGetSongById,
   getAllSongs: vi.fn(),
+  updateSongBasicFields: mockUpdateSongBasicFields,
   updateSongMetadata: vi.fn(),
   updateSongModifiedAtByPath: vi.fn()
 }));
@@ -57,7 +82,13 @@ vi.mock('../../../../src/main/db/queries/genres', () => ({
   getAllGenres: vi.fn(),
   addNewGenres: vi.fn(),
   linkGenresToSong: vi.fn(),
-  unlinkGenresFromSong: vi.fn()
+  unlinkGenresFromSong: vi.fn(),
+  createGenre: mockCreateGenre,
+  getGenreByName: mockGetGenreByName,
+  linkSongToGenre: mockLinkSongToGenre,
+  unlinkSongFromGenre: mockUnlinkSongFromGenre,
+  getGenreSongIds: mockGetGenreSongIds,
+  deleteGenre: mockDeleteGenre
 }));
 
 vi.mock('../../../../src/main/db/queries/settings', () => ({
@@ -111,6 +142,7 @@ vi.mock('../../../../src/main/parseSong/parseSong', () => ({
 
 import {
   isMetadataUpdatesPending,
+  normalizeTagGenres,
   savePendingMetadataUpdates,
   default as updateSongId3Tags
 } from '../../../../src/main/updateSong/updateSongId3Tags';
@@ -252,4 +284,79 @@ describe('updateSongId3Tags metadata round-trip across supported audio formats',
       }
     }
   );
+
+  it('normalizeTagGenres splits delimited entries, drops IDs when split, and prefers entries with IDs on dedup', () => {
+    expect(normalizeTagGenres(undefined)).toBeUndefined();
+    expect(
+      normalizeTagGenres([
+        { genreId: 1, name: 'Rock' },
+        { genreId: 2, name: 'Japanese, Anime' },
+        { name: 'j-pop; ANIME' },
+        { name: 'rock' },
+        { name: 'R&B/Soul' }
+      ])
+    ).toEqual([
+      { genreId: 1, name: 'Rock' },
+      { name: 'Japanese' },
+      { name: 'Anime' },
+      { name: 'j-pop' },
+      { name: 'R&B/Soul' }
+    ]);
+    expect(normalizeTagGenres([{ name: 'rock' }, { genreId: 9, name: 'Rock' }])).toEqual([
+      { genreId: 9, name: 'rock' }
+    ]);
+  });
+
+  it('does not duplicate-link or unlink an already-linked genre supplied without genreId and writes split genres', async () => {
+    const srcPath = path.join(ASSETS_DIR, 'sample.mp3');
+    const targetPath = path.join(tempDir, 'test-known-genres.mp3');
+    await fs.copyFile(srcPath, targetPath);
+
+    mockGetSongById.mockResolvedValue({
+      id: 42,
+      path: targetPath,
+      title: 'Known Song',
+      duration: 10,
+      artists: [],
+      albums: [],
+      genres: [{ genre: { id: 1, name: 'Rock' } }]
+    });
+    mockUpdateSongBasicFields.mockResolvedValue(undefined);
+    mockGetGenreByName.mockImplementation(async (name: string) => {
+      if (name.toLowerCase() === 'rock') return { id: 1, name: 'Rock' };
+      return undefined;
+    });
+    let nextId = 10;
+    mockCreateGenre.mockImplementation(async (data: { name: string }) => ({
+      id: nextId++,
+      name: data.name
+    }));
+
+    const updateResult = await updateSongId3Tags(
+      42,
+      {
+        songId: 42,
+        title: 'Known Song',
+        duration: 10,
+        genres: [{ name: 'Rock' }, { name: 'Japanese, Anime; J-Pop' }]
+      },
+      false,
+      true
+    );
+
+    expect(updateResult.success).toBe(true);
+    expect(mockCreateGenre).toHaveBeenCalledTimes(3);
+    expect(mockLinkSongToGenre).toHaveBeenCalledTimes(3);
+    expect(mockLinkSongToGenre).not.toHaveBeenCalledWith(1, 42, expect.anything());
+    expect(mockUnlinkSongFromGenre).not.toHaveBeenCalledWith(1, 42, expect.anything());
+
+    await savePendingMetadataUpdates('', true);
+
+    const reopened = File.createFromPath(targetPath);
+    try {
+      expect(reopened.tag.genres).toEqual(['Rock', 'Japanese', 'Anime', 'J-Pop']);
+    } finally {
+      reopened.dispose();
+    }
+  });
 });

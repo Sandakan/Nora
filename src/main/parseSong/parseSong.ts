@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 
-import { normalizeGenres } from '@main/core/normalizeGenres';
+import { normalizeGenres } from '@common/normalizeGenres';
 import { db } from '@main/db/db';
 import { linkArtworksToSong } from '@main/db/queries/artworks';
 import { isSongWithPathAvailable, saveSong } from '@main/db/queries/songs';
@@ -497,5 +497,3 @@ export const getAlbumInfoFromSong = (album?: string) => {
   if (album) return album;
   return undefined;
 };
-
-export const getGenreInfoFromSong = normalizeGenres;

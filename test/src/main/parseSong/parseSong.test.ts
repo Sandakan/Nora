@@ -371,10 +371,10 @@ describe('parseSong', () => {
       );
     });
 
-    test('should split comma-delimited genres and deduplicate before managing genres', async () => {
+    test('should split comma and semicolon delimited genres and deduplicate before managing genres', async () => {
       const songPath = '/test/comma-genres-song.mp3';
       const mockMetadata = createMockSongMetadata({
-        genres: ['Japanese, Anime', 'anime', 'R&B/Soul']
+        genres: ['Japanese, Anime; J-Pop', 'anime', 'R&B/Soul']
       });
 
       const taglib = await import('node-taglib-sharp');
@@ -389,7 +389,7 @@ describe('parseSong', () => {
       ).default;
       expect(manageGenresOfParsedSong).toHaveBeenCalledWith(
         expect.objectContaining({
-          songGenres: ['Japanese', 'Anime', 'R&B/Soul']
+          songGenres: ['Japanese', 'Anime', 'J-Pop', 'R&B/Soul']
         }),
         expect.anything()
       );
