@@ -56,6 +56,7 @@ export const seedDatabase = async () => {
       await db.insert(userEqualizerPreset).values({
         presetName: 'flat',
         frequencyBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        preAmpValue: 0,
         isEnabled: false
       });
       logger.info('Seeded user_equalizer_preset table with default values.');

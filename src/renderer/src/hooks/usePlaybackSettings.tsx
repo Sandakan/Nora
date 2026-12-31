@@ -1,12 +1,10 @@
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 
 import type PlaybackClient from '../other/playbackClient';
 import updateSongReaction from '../other/updateSongReaction';
 import { store } from '../store/store';
 
 export function usePlaybackSettings(player: PlaybackClient) {
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const toggleRepeat = useCallback((newState?: RepeatTypes) => {
     void window.api.playback.setRepeatMode(newState);
   }, []);
@@ -86,13 +84,7 @@ export function usePlaybackSettings(player: PlaybackClient) {
 
   const updateEqualizerOptions = useCallback(
     (options: Equalizer, presetName?: string) => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      debounceTimerRef.current = setTimeout(() => {
-        player.applyEqualizerSettings(options, presetName);
-        debounceTimerRef.current = null;
-      }, 150);
+      player.applyEqualizerSettings(options, presetName);
     },
     [player]
   );

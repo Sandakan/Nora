@@ -509,12 +509,14 @@ const settingsHelpers = {
   // User Equalizer Preset
   getUserEqualizerPreset: (): Promise<{
     frequencyBands: number[];
+    preAmpValue: number;
     presetName?: string;
     isEnabled?: boolean;
   }> => ipcRenderer.invoke('app/getUserEqualizerPreset'),
   saveUserEqualizerPreset: (presetData: {
     presetName?: string;
     frequencyBands?: number[];
+    preAmpValue?: number;
     isEnabled?: boolean;
   }): Promise<void> => ipcRenderer.invoke('app/saveUserEqualizerPreset', presetData),
 
@@ -678,8 +680,8 @@ const playback = {
     ipcRenderer.invoke('app/playback/setAudioDevice', deviceName),
   listDevices: (): Promise<string[]> => ipcRenderer.invoke('app/playback/listDevices'),
   getDefaultDevice: (): Promise<string> => ipcRenderer.invoke('app/playback/getDefaultDevice'),
-  setEqualizer: (gains: number[], presetName?: string): Promise<void> =>
-    ipcRenderer.invoke('app/playback/setEqualizer', gains, presetName),
+  setEqualizer: (gains: number[], presetName?: string, preAmpValue?: number): Promise<void> =>
+    ipcRenderer.invoke('app/playback/setEqualizer', gains, presetName, preAmpValue),
   createQueue: (
     songIds: number[],
     queueType: QueueTypes,

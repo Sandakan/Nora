@@ -99,6 +99,7 @@ const EqualizerSettings = () => {
     equalizerBandKeys.forEach((key, index) => {
       hydratedEqualizer[key] = bands[index] ?? 0;
     });
+    hydratedEqualizer.preAmpValue = equalizerPreset.preAmpValue ?? 0;
 
     hasHydratedFromDatabaseRef.current = true;
     isHydratingRef.current = true;
@@ -197,6 +198,13 @@ const EqualizerSettings = () => {
             <span className="">0dB</span>
             <span className="mt-20 mb-8">-12dB</span>
           </div>
+          <EqualierBand
+            value={content.preAmpValue}
+            label={t('settingsPage.preAmp')}
+            onChange={(val) => {
+              dispatch({ type: 'preAmpValue', data: val });
+            }}
+          />
           {equalizerBands}
         </div>
       </div>

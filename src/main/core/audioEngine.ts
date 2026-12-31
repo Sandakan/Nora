@@ -90,6 +90,7 @@ export interface AudioEngineNative {
   engineSetPlaybackRate(rate: number): void;
   engineSetEqBand(frequencyHz: number, gainDb: number): void;
   engineSetEqGains(gains: number[]): void;
+  engineSetEqPreAmp?(gainDb: number): void;
   engineResetEq(): void;
   engineDestroy(): void;
 }
@@ -509,6 +510,9 @@ export const audioEngine = {
   },
   setEqGains: (gains: number[]): void => {
     getAudioEngine().engineSetEqGains(gains);
+  },
+  setEqPreAmp: (gainDb: number): void => {
+    getAudioEngine().engineSetEqPreAmp?.(gainDb);
   },
   resetEq: (): void => {
     getAudioEngine().engineResetEq();

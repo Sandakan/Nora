@@ -341,6 +341,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
         presetData: {
           presetName?: string;
           frequencyBands?: number[];
+          preAmpValue?: number;
           isEnabled?: boolean;
         }
       ) => saveUserEqualizerPreset(presetData)
@@ -832,8 +833,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     );
     ipcMain.handle('app/playback/listDevices', () => playbackService.listAudioDevices());
     ipcMain.handle('app/playback/getDefaultDevice', () => playbackService.getDefaultAudioDevice());
-    ipcMain.handle('app/playback/setEqualizer', (_, gains: number[], presetName?: string) =>
-      playbackService.setEqualizer(gains, presetName)
+    ipcMain.handle(
+      'app/playback/setEqualizer',
+      (_, gains: number[], presetName?: string, preAmpValue?: number) =>
+        playbackService.setEqualizer(gains, presetName, preAmpValue)
     );
     ipcMain.handle(
       'app/playback/createQueue',
