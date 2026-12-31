@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added startup error logging and a visible error dialog if Nora encounters a fatal issue before opening its window, ensuring version and system details are captured for troubleshooting.
 - Added a **Song parsing workers** slider in **Settings → Performance** (spanning up to your PC's thread count, with live estimated songs/minute and memory guidance) so you can tune import speed versus RAM usage.
 - Added an **Index quickly** / **Normal speed** toggle and a live progress bar notification (with a one-click **Index quickly** action) for audio feature indexing.
+- Added custom song reordering inside playlists, including a **Custom order** sort option, drag-and-drop reordering, and **Move to top** / **Move to bottom** actions with your order saved automatically ([#420](https://github.com/Sandakan/Nora/issues/420)).
+- Added a **Pre** (pre-amp) slider (`-12dB` to `+12dB`) and editable numeric input boxes beneath each band in **Settings → Equalizer** for precise gain adjustments, cleanly sized without spin buttons ([#402](https://github.com/Sandakan/Nora/issues/402)).
 
 ### Changed
 
@@ -34,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed excessive audio decoder warnings flooding production log files during audio feature indexing.
 - Fixed the worker count reported in song import logs not matching your selected **Song parsing workers** setting.
 - Fixed a bundling warning so the Release Notes dialog properly lazy-loads when opened.
+- Fixed importing `.m3u` and `.m3u8` playlist files via drag-and-drop and added support for importing multiple playlist files at once ([#361](https://github.com/Sandakan/Nora/issues/361)).
+- Fixed comma-delimited genre tags (such as `"Japanese, Anime"`) being imported as a single genre while preserving slash-separated names like `R&B/Soul` and `Hip-Hop/Rap`, and deduplicated normalized genre names case-insensitively to prevent song import rollbacks ([#407](https://github.com/Sandakan/Nora/issues/407)).
 
 ## [4.0.0-alpha.10] - 2026-12-07
 

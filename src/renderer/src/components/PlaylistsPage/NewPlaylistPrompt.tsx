@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import PlaylistDefaultCover from '../../assets/images/webp/playlist_cover_default.webp';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
+import resolveArtworkSrc from '../../utils/resolveArtworkSrc';
 import Button from '../Button';
 import Img from '../Img';
 
@@ -61,7 +62,7 @@ const NewPlaylistPrompt = (props: NewPlaylistPromptProp) => {
     <div className="flex flex-col items-center justify-center">
       <div className="img-container relative mb-8 max-w-[50%] rounded-xl">
         <Img
-          src={artworkPath ? `nora://localfiles/${artworkPath}` : PlaylistDefaultCover}
+          src={resolveArtworkSrc(artworkPath, PlaylistDefaultCover)}
           alt="Playlist default cover"
           loading="eager"
           className="aspect-square w-full max-w-[15rem] rounded-xl shadow-lg"

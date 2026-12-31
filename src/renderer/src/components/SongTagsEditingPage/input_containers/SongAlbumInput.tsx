@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import DefaultSongArtwork from '../../../assets/images/webp/song_cover_default.webp';
+import resolveArtworkSrc from '../../../utils/resolveArtworkSrc';
 import Button from '../../Button';
 import Img from '../../Img';
 import SongAlbumInputResult from './SongAlbumInputResult';
@@ -29,17 +30,7 @@ const SongAlbumInput = (props: Props) => {
             >
               <div className="flex items-center">
                 <Img
-                  src={
-                    songAlbum.artworkPath
-                      ? /(^$|(http(s)?:\/\/)([\w-]+\.)+[\w-]+([\w- ;,./?%&=]*))/gm.test(
-                          songAlbum.artworkPath
-                        )
-                        ? songAlbum.artworkPath
-                        : `nora://localfiles/${songAlbum.artworkPath}`
-                      : DefaultSongArtwork
-                    // : songArtworkPath
-                    // ? `nora://localfiles/${songArtworkPath}`
-                  }
+                  src={resolveArtworkSrc(songAlbum.artworkPath, DefaultSongArtwork)}
                   className="aspect-square w-16 rounded-lg"
                   alt=""
                 />

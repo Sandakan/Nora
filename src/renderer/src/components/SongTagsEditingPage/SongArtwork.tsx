@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import DefaultSongArtwork from '../../assets/images/webp/song_cover_default.webp';
+import resolveArtworkSrc from '../../utils/resolveArtworkSrc';
 import Button from '../Button';
 import Img from '../Img';
 
@@ -16,15 +17,7 @@ const SongArtwork = (props: Props) => {
   return (
     <div className="song-artwork-container relative mr-8 h-40 w-40 overflow-hidden">
       <Img
-        src={
-          artworkPath
-            ? /(^$|(http(s)?:\/\/)([\w-]+\.)+[\w-]+([\w- ;,./?%&=]*))/gm.test(artworkPath)
-              ? artworkPath
-              : `nora://localfiles/${artworkPath}`
-            : DefaultSongArtwork
-          // : songArtworkPath
-          // ? `nora://localfiles/${songArtworkPath}`
-        }
+        src={resolveArtworkSrc(artworkPath, DefaultSongArtwork)}
         alt="Song Artwork"
         className="song-artwork aspect-square w-full rounded-xl object-cover object-center"
       />

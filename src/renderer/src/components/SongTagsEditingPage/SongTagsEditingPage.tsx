@@ -163,7 +163,7 @@ function SongTagsEditingPage() {
                 .map((artist) => ({
                   name: artist.name,
                   artistId: artist.artistId,
-                  artworkPaths: artist.artworkPaths,
+                  artworkPath: artist.artworkPaths?.artworkPath,
                   onlineArtworkPaths: artist.onlineArtworkPaths
                 }))
             );
@@ -211,7 +211,7 @@ function SongTagsEditingPage() {
                 .map((artist) => ({
                   name: artist.name,
                   artistId: artist.artistId,
-                  artworkPaths: artist.artworkPaths,
+                  artworkPath: artist.artworkPaths?.artworkPath,
                   onlineArtworkPaths: artist.onlineArtworkPaths
                 }))
             );
@@ -235,7 +235,7 @@ function SongTagsEditingPage() {
                 .map((genre) => ({
                   name: genre.name,
                   genreId: genre.genreId,
-                  artworkPaths: genre.artworkPaths
+                  artworkPath: genre.artworkPaths?.artworkPath
                 }))
             );
           else setGenreResults([]);
