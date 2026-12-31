@@ -4,6 +4,7 @@ import isHangul from './isHangul';
 // import logger from '../main/logger';
 import isLyricsSynced, {
   EXTENDED_SYNCED_LYRICS_LINE_REGEX,
+  LYRIC_LANG_TAG_PATTERN,
   LYRICS_LINE_REGEX,
   SYNCED_LYRICS_REGEX,
   isAnExtendedSyncedLyricsLine
@@ -21,7 +22,13 @@ const ALBUM_MATCH_REGEX = /^\[al:(?<album>.+)\]$/gm;
 const DURATION_MATCH_REGEX = /^\[length:(?<duration>.+)\]$/gm;
 const LANG_MATCH_REGEX = /^\[lang:(?<lang>.+)\]$/gm;
 const COPYRIGHT_MATCH_REGEX = /^\[copyright:(?<copyright>.+)\]$/gm;
-const LYRIC_LINE_LANG_MATCH_REGEX = /\[lang:(?<lang>.+)\](.+)$/gm;
+const LYRIC_LINE_LANG_MATCH_REGEX = new RegExp(
+  `^(?:\\[\\d+:\\d{1,2}\\.\\d{1,3}])?\\[(?:lang:)?(?<lang>${LYRIC_LANG_TAG_PATTERN})]`,
+  'gm'
+);
+const LYRIC_LINE_LEADING_LANG_TAG_REGEX = new RegExp(
+  `^(?:\\[(?:lang:)?${LYRIC_LANG_TAG_PATTERN}])?(\\[\\d+:\\d{1,2}\\.\\d{1,3}])?(?:\\[(?:lang:)?${LYRIC_LANG_TAG_PATTERN}])?`
+);
 const LYRIC_OFFSET_MATCH_REGEX = /^\[offset:(?<lyricsOffset>[+-]?\d+)\]$/gm;
 const START_TIMESTAMP_MATCH_REGEX = /(?<extSyncTimeStamp>\[\d+:\d{1,2}\.\d{1,3}\])/gm;
 
@@ -60,11 +67,16 @@ export const getCopyrightInfoFromLyricsString = (lyricsString: string) => {
   return copyrightMatch?.groups?.copyright;
 };
 
-export const getLanguageFromLyricsString = (lyricsString: string, regex = LANG_MATCH_REGEX) => {
+export const getLanguageFromLyricsString = (
+  lyricsString: string,
+  regex = LANG_MATCH_REGEX,
+  preserveCase = false
+) => {
   const langMatch = regex.exec(lyricsString);
   regex.lastIndex = 0;
 
-  return langMatch?.groups?.lang?.toLowerCase();
+  const lang = langMatch?.groups?.lang;
+  return preserveCase ? lang : lang?.toLowerCase();
 };
 
 export const getOffsetFromLyricsString = (lyricsString: string) => {
@@ -172,12 +184,18 @@ const parseLyricsText = (line: string, lineEndTime: number): string | SyncedLyri
 
   const isAnExtendedSyncedLine = isAnExtendedSyncedLyricsLine(textLine);
 
-  if (isAnExtendedSyncedLine) return getExtendedSyncedLineInfo(line, lineEndTime);
+  if (isAnExtendedSyncedLine) {
+    if (textLine.startsWith('<') || textLine.startsWith('[')) {
+      return getExtendedSyncedLineInfo(textLine, lineEndTime);
+    }
+    const lineWithoutLangTag = line.replace(LYRIC_LINE_LEADING_LANG_TAG_REGEX, '$1');
+    return getExtendedSyncedLineInfo(lineWithoutLangTag, lineEndTime);
+  }
 
   return textLine || INSTRUMENTAL_LYRIC_IDENTIFIER;
 };
 
-const isNotALyricsMetadataLine = (line: string) => !/^\[\w+:.{1,}\]$/gm.test(line);
+const isNotALyricsMetadataLine = (line: string) => !/^\[[a-zA-Z]+:[^\]]+\]$/gm.test(line);
 
 const partiallyParseLrcLyricLine = (line: string) => {
   const match = LYRICS_LINE_REGEX.exec(line);
@@ -244,7 +262,7 @@ const parseTranslatedLyricsText = (lines: string[]): TranslatedLyricLine[] => {
     const end = getLyricEndTime(lines, i);
 
     return {
-      lang: getLanguageFromLyricsString(line, LYRIC_LINE_LANG_MATCH_REGEX) || 'en',
+      lang: getLanguageFromLyricsString(line, LYRIC_LINE_LANG_MATCH_REGEX, true) || 'en',
       text: parseLyricsText(line, end)
     };
   });

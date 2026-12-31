@@ -134,6 +134,22 @@ describe('saveLyricsToLrcFile', () => {
         [{ lang: 'de', text: 'Zweite Zeile' }]
       ]);
     });
+
+    it('round-trips synced translated lyrics with regional language tags', () => {
+      const initial = parseLyrics(
+        '[00:05.50] Original line\n[00:05.50][lang:pt-PT] Linha traduzida'
+      );
+      const serialized = convertLyricsToLrcFormat(createSampleLyrics({ lyrics: initial }));
+      const reparsed = parseLyrics(serialized);
+
+      expect(serialized).toContain('[00:05.50][lang:pt-PT] Linha traduzida');
+      expect(reparsed.isSynced).toBe(true);
+      expect(reparsed.isTranslated).toBe(true);
+      expect(reparsed.translatedLanguages).toEqual(['pt-PT']);
+      expect(reparsed.parsedLyrics[0].translatedTexts).toEqual([
+        { lang: 'pt-PT', text: 'Linha traduzida' }
+      ]);
+    });
   });
 
   describe('getLrcFileSaveDirectory', () => {
