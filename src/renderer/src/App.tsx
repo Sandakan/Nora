@@ -39,6 +39,7 @@ import { Outlet } from '@tanstack/react-router';
 
 // ? UTILS
 import { dispatch, store } from './store/store';
+import log from './utils/log';
 
 // ? / / / / / / /  PLAYER DEFAULT OPTIONS / / / / / / / / / / / / / /
 // player.addEventListener('player/trackchange', (e) => {
@@ -169,11 +170,23 @@ export default function App() {
     [playSongFromUnknownSource, changePromptMenuData]
   );
 
+  const importPlaylistFromPath = useCallback(async (playlistPath: string) => {
+    try {
+      const res = await window.api.playlistsData.importPlaylistFromPath(playlistPath);
+      if (res && !res.success) {
+        log('Failed to import playlist from path', { code: res.code, playlistPath }, 'ERROR');
+      }
+    } catch (err) {
+      log('Failed to import playlist from path', { err, playlistPath }, 'ERROR');
+    }
+  }, []);
+
   // ? INITIALIZE WINDOW MANAGEMENT
   // Window management hook handles blur/focus, fullscreen, drag-and-drop, and title bar updates
   const windowManagement = useWindowManagement(AppRef, {
     changePromptMenuData,
-    fetchSongFromUnknownSource
+    fetchSongFromUnknownSource,
+    importPlaylistFromPath
   });
 
   // ? INITIALIZE QUEUE MANAGEMENT
