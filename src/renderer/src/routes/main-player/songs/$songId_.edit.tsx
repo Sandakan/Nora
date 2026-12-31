@@ -3,7 +3,7 @@ import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { createFileRoute } from '@tanstack/react-router';
 
-export const Route = createFileRoute('/main-player/songs/$songId/edit')({
+export const Route = createFileRoute('/main-player/songs/$songId_/edit')({
   component: SongTagsEditingPage,
   loader: async (route) => {
     const songId = Number(route.params.songId);
