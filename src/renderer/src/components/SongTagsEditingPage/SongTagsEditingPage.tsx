@@ -1,4 +1,6 @@
+import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 /* eslint-disable promise/catch-or-return */
@@ -50,19 +52,18 @@ type GenreResult = { genreId?: number; name: string; artworkPath?: string };
 
 const { metadataEditingSupportedExtensions } = appPreferences;
 
-interface SongTagsEditingPageProps {
-  routeParams?: { songId: number };
-}
+const songTagsEditRouteApi = getRouteApi('/main-player/songs/$songId_/edit');
 
-const songTagsEditRouteApi = getRouteApi('/main-player/songs/$songId/edit');
-
-function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
-  const { songId: routeSongId } = songTagsEditRouteApi.useParams({
+function SongTagsEditingPage() {
+  const { songId } = songTagsEditRouteApi.useParams({
     select: (params) => ({ songId: Number(params.songId) })
   });
-  const effectiveRouteParams = routeParams ?? { songId: routeSongId };
-  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
   const currentSongData = useSelector(store, (state) => state.currentSongData);
+
+  const { data: songData } = useSuspenseQuery({
+    ...songQuery.singleSongInfo({ songId }),
+    select: (data) => (Array.isArray(data) && data.length > 0 ? data[0] : undefined)
+  });
 
   const { addNewNotifications, changePromptMenuData, updateCurrentSongData } =
     useContext(AppUpdateContext);
@@ -90,25 +91,9 @@ function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
   const [genreResults, setGenreResults] = useState<GenreResult[]>([]);
 
   const [isMetadataUpdatesPending, setIsMetadataUpdatesPending] = useState(false);
-  const [fetchedSongPath, setFetchedSongPath] = useState<string>('');
 
-  // Support both new route params and old Redux state for backwards compatibility
-  const { songId, songPath, isKnownSource } = useMemo(() => {
-    if (effectiveRouteParams?.songId) {
-      // New routing: use fetched path if available
-      return {
-        songId: effectiveRouteParams.songId,
-        songPath: fetchedSongPath,
-        isKnownSource: true
-      };
-    }
-    // Old routing (deprecated): from Redux state
-    return {
-      songId: currentlyActivePage.data?.songId as number,
-      songPath: currentlyActivePage.data?.songPath as string,
-      isKnownSource: (currentlyActivePage.data?.isKnownSource as boolean) ?? true
-    };
-  }, [effectiveRouteParams?.songId, fetchedSongPath, currentlyActivePage.data]);
+  const songPath = songData?.path ?? '';
+  const isKnownSource = true;
 
   const pathExt = useMemo(() => window.api.utils.getExtension(songPath), [songPath]);
 
@@ -142,28 +127,6 @@ function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
   useEffect(() => {
     getSongId3Tags();
   }, [getSongId3Tags]);
-
-  // Fetch song path when using new route params
-  useEffect(() => {
-    if (!routeParams?.songId) return;
-
-    let isMounted = true;
-    setFetchedSongPath('');
-
-    window.api.audioLibraryControls
-      .getSongInfo([routeParams.songId])
-      .then((songs) => {
-        if (isMounted && songs && songs.length > 0) {
-          setFetchedSongPath(songs[0].path);
-        }
-        return undefined;
-      })
-      .catch((err) => console.error('Failed to fetch song path:', err));
-
-    return () => {
-      isMounted = false;
-    };
-  }, [routeParams?.songId]);
 
   useEffect(() => {
     const manageMetadataUpdatesInSongsTagsEditingPage = (e: Event) => {
