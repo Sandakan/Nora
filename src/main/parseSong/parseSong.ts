@@ -1,12 +1,12 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { normalizeGenres } from '@main/core/normalizeGenres';
 import { db } from '@main/db/db';
 import { linkArtworksToSong } from '@main/db/queries/artworks';
 import { isSongWithPathAvailable, saveSong } from '@main/db/queries/songs';
 import { removeUnparsableSongByPath, upsertUnparsableSong } from '@main/db/queries/unparsableSongs';
 import type { songs } from '@main/db/schema';
-import { normalizeGenres } from '@main/core/normalizeGenres';
 import { File } from 'node-taglib-sharp';
 
 import logger from '../logger';

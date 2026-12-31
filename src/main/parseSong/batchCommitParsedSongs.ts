@@ -1,5 +1,6 @@
 import path from 'path';
 
+import { normalizeGenres } from '@main/core/normalizeGenres';
 import { db } from '@main/db/db';
 import {
   createAlbum,
@@ -275,11 +276,11 @@ const commitItemsInTransaction = async (
       }
 
       // Genre management with staged + session cache
-      const songGenres = item.payload.genres;
+      const songGenres = normalizeGenres(item.payload.genres);
       if (songGenres.length > 0) {
-        for (const rawGenre of songGenres) {
-          const genreName = rawGenre.trim();
-          if (!genreName) continue;
+        const linkedGenreIds = new Set<number>();
+
+        for (const genreName of songGenres) {
           const genreKey = normalizeKey(genreName);
 
           let existingGenre = delta.genresByName.get(genreKey) ?? cache.genresByName.get(genreKey);
@@ -291,13 +292,17 @@ const commitItemsInTransaction = async (
           }
 
           if (existingGenre) {
-            await linkSongToGenre(existingGenre.id, songData.id, trx);
-            genreIds.add(existingGenre.id);
+            if (!linkedGenreIds.has(existingGenre.id)) {
+              linkedGenreIds.add(existingGenre.id);
+              await linkSongToGenre(existingGenre.id, songData.id, trx);
+              genreIds.add(existingGenre.id);
+            }
           } else {
             const created = await createGenre({ name: genreName }, trx);
             await linkArtworksToGenre([{ genreId: created.id, artworkId: fullArtworkId }], trx);
             await linkSongToGenre(created.id, songData.id, trx);
             delta.genresByName.set(genreKey, created);
+            linkedGenreIds.add(created.id);
             genreIds.add(created.id);
             newGenreIds.add(created.id);
           }
