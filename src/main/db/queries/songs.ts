@@ -1,7 +1,7 @@
 import { db } from '@db/db';
-import { musicFolders, songs } from '@db/schema';
+import { songs } from '@db/schema';
 import { timeEnd, timeStart } from '@main/utils/measureTimeUsage';
-import { and, asc, desc, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
 
 export const isSongWithPathAvailable = async (path: string, trx: DB | DBTransaction = db) => {
   const count = await trx.$count(songs, eq(songs.path, path));
@@ -32,6 +32,14 @@ export const updateSongBasicFields = async (
   return res[0];
 };
 
+export const updateSongMbid = async (
+  songId: number,
+  mbid: string,
+  trx: DB | DBTransaction = db
+) => {
+  return trx.update(songs).set({ mbid }).where(eq(songs.id, songId));
+};
+
 export const getSongsRelativeToFolder = async (
   folderPathOrId: string | number,
   options = {
@@ -41,10 +49,7 @@ export const getSongsRelativeToFolder = async (
   trx: DB | DBTransaction = db
 ) => {
   const folder = await trx.query.musicFolders.findFirst({
-    where:
-      typeof folderPathOrId === 'string'
-        ? eq(musicFolders.path, folderPathOrId)
-        : eq(musicFolders.id, folderPathOrId),
+    where: typeof folderPathOrId === 'string' ? { path: folderPathOrId } : { id: folderPathOrId },
     columns: { id: true, isBlacklisted: true },
     with: {
       songs: {
@@ -81,7 +86,7 @@ export async function getSongsInFolders(
   // Filter out blacklisted folders if needed
   if (options?.skipBlacklistedFolders) {
     const blacklistedFolders = await trx.query.musicFolders.findMany({
-      where: and(inArray(musicFolders.id, folderIds), eq(musicFolders.isBlacklisted, true)),
+      where: { id: { in: folderIds }, isBlacklisted: true },
       columns: { id: true }
     });
 
@@ -92,11 +97,10 @@ export async function getSongsInFolders(
 
   // Query the songs
   const result = await trx.query.songs.findMany({
-    where: (s) =>
-      and(
-        inArray(s.folderId, validFolderIds),
-        eq(s.isBlacklisted, options?.skipBlacklistedSongs ?? false)
-      )
+    where: {
+      folderId: { in: validFolderIds },
+      isBlacklisted: options?.skipBlacklistedSongs ?? false
+    }
   });
 
   return result;
@@ -131,22 +135,14 @@ export const getAllSongs = async (
   const timer = timeStart();
   // Fetch all songs with their relations
   const songsData = await trx.query.songs.findMany({
-    where: (s) => {
-      const filters: SQL[] = [];
-
-      if (songIds && songIds.length > 0) {
-        filters.push(inArray(s.id, songIds));
-      }
-
-      if (filterType === 'favorites' || filterType === 'nonFavorites') {
-        filters.push(eq(s.isFavorite, filterType === 'favorites'));
-      }
-
-      if (filterType === 'blacklistedSongs' || filterType === 'whitelistedSongs') {
-        filters.push(eq(s.isBlacklisted, filterType === 'blacklistedSongs'));
-      }
-
-      return filters.length > 0 ? and(...filters) : undefined;
+    where: {
+      ...(songIds && songIds.length > 0 ? { id: { in: songIds } } : {}),
+      ...(filterType === 'favorites' || filterType === 'nonFavorites'
+        ? { isFavorite: filterType === 'favorites' }
+        : {}),
+      ...(filterType === 'blacklistedSongs' || filterType === 'whitelistedSongs'
+        ? { isBlacklisted: filterType === 'blacklistedSongs' }
+        : {})
     },
     with: {
       artists: {
@@ -186,7 +182,7 @@ export const getAllSongs = async (
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -201,22 +197,20 @@ export const getAllSongs = async (
         }
       }
     },
-    orderBy: (songs) => {
-      if (sortType === 'aToZ') return [asc(songs.title)];
-      if (sortType === 'zToA') return [desc(songs.title)];
-      if (sortType === 'releasedYearAscending') return [asc(songs.year), asc(songs.title)];
-      if (sortType === 'releasedYearDescending') return [desc(songs.year), asc(songs.title)];
-      if (sortType === 'trackNoAscending') return [asc(songs.trackNumber), asc(songs.title)];
-      if (sortType === 'trackNoDescending') return [desc(songs.trackNumber), asc(songs.title)];
-      if (sortType === 'dateAddedAscending') return [asc(songs.createdAt), asc(songs.title)];
-      if (sortType === 'dateAddedDescending') return [desc(songs.createdAt), asc(songs.title)];
-      if (sortType === 'dateModifiedAscending')
-        return [asc(songs.fileModifiedAt), asc(songs.title)];
-      if (sortType === 'dateModifiedDescending')
-        return [desc(songs.fileModifiedAt), asc(songs.title)];
-      if (sortType === 'addedOrder') return [desc(songs.createdAt), asc(songs.title)];
-      if (sortType === 'mostSkipped') return [desc(songs.skipCount), asc(songs.title)];
-      if (sortType === 'leastSkipped') return [asc(songs.skipCount), asc(songs.title)];
+    orderBy: (t) => {
+      if (sortType === 'aToZ') return [asc(t.title)];
+      if (sortType === 'zToA') return [desc(t.title)];
+      if (sortType === 'releasedYearAscending') return [asc(t.year), asc(t.title)];
+      if (sortType === 'releasedYearDescending') return [desc(t.year), asc(t.title)];
+      if (sortType === 'trackNoAscending') return [asc(t.trackNumber), asc(t.title)];
+      if (sortType === 'trackNoDescending') return [desc(t.trackNumber), asc(t.title)];
+      if (sortType === 'dateAddedAscending') return [asc(t.createdAt), asc(t.title)];
+      if (sortType === 'dateAddedDescending') return [desc(t.createdAt), asc(t.title)];
+      if (sortType === 'dateModifiedAscending') return [asc(t.fileModifiedAt), asc(t.title)];
+      if (sortType === 'dateModifiedDescending') return [desc(t.fileModifiedAt), asc(t.title)];
+      if (sortType === 'addedOrder') return [desc(t.createdAt), asc(t.title)];
+      if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.title)];
+      if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.title)];
 
       return [];
     },
@@ -248,7 +242,7 @@ export const getAllSongs = async (
 export type GetNonNullSongReturnType = NonNullable<Awaited<ReturnType<typeof getSongById>>>;
 export const getSongById = async (songId: number, trx: DB | DBTransaction = db) => {
   const song = await trx.query.songs.findFirst({
-    where: eq(songs.id, songId),
+    where: { id: songId },
     with: {
       artists: {
         with: {
@@ -287,7 +281,7 @@ export const getSongById = async (songId: number, trx: DB | DBTransaction = db) 
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -308,7 +302,7 @@ export const getSongById = async (songId: number, trx: DB | DBTransaction = db) 
 
 export const getSongByPath = async (path: string, trx: DB | DBTransaction = db) => {
   const song = await trx.query.songs.findFirst({
-    where: eq(songs.path, path),
+    where: { path },
     with: {
       artists: {
         with: {
@@ -347,7 +341,7 @@ export const getSongByPath = async (path: string, trx: DB | DBTransaction = db) 
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -377,7 +371,7 @@ export const updateSongByPath = async (
 
 export const searchSongs = async (keyword: string, trx: DB | DBTransaction = db) => {
   const data = await trx.query.songs.findMany({
-    where: or(ilike(songs.title, `%${keyword}%`)),
+    where: { title: { ilike: `%${keyword}%` } },
     with: {
       artists: {
         with: {
@@ -416,7 +410,7 @@ export const searchSongs = async (keyword: string, trx: DB | DBTransaction = db)
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -439,7 +433,7 @@ export const getSongsByNames = async (songNames: string[], trx: DB | DBTransacti
   if (songNames.length === 0) return [];
 
   const data = await trx.query.songs.findMany({
-    where: inArray(songs.title, songNames),
+    where: { title: { in: songNames } },
     with: {
       artists: {
         with: {
@@ -478,7 +472,7 @@ export const getSongsByNames = async (songNames: string[], trx: DB | DBTransacti
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -519,7 +513,7 @@ export const updateSongFavoriteStatuses = async (
 
 export const getPlayableSongById = async (songId: number, trx: DB | DBTransaction = db) => {
   const song = await trx.query.songs.findFirst({
-    where: eq(songs.id, songId),
+    where: { id: songId },
     with: {
       artists: {
         with: {
@@ -549,7 +543,7 @@ export const getPlayableSongById = async (songId: number, trx: DB | DBTransactio
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -565,7 +559,7 @@ export const getSongsInPathList = async (songPaths: string[], trx: DB | DBTransa
   if (songPaths.length === 0) return [];
 
   const data = await trx.query.songs.findMany({
-    where: inArray(songs.path, songPaths),
+    where: { path: { in: songPaths } },
     columns: { id: true, path: true }
   });
   return data;
@@ -581,7 +575,7 @@ export const getAllSongsInFavorite = async (
   const limit = end - start === 0 ? undefined : end - start;
 
   const data = await trx.query.songs.findMany({
-    where: (songs) => eq(songs.isFavorite, true),
+    where: { isFavorite: true },
     with: {
       artists: {
         with: {
@@ -620,7 +614,7 @@ export const getAllSongsInFavorite = async (
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -635,30 +629,24 @@ export const getAllSongsInFavorite = async (
         }
       }
     },
-    orderBy: (songs) => {
-      const orders: SQL[] = [desc(songs.isFavoriteUpdatedAt)];
+    orderBy: (t) => {
+      const orders: SQL[] = [desc(t.isFavoriteUpdatedAt)];
       // Apply sorting based on sortType parameter
-      if (sortType === 'aToZ') return [asc(songs.title), ...orders];
-      if (sortType === 'zToA') return [desc(songs.title), ...orders];
-      if (sortType === 'releasedYearAscending')
-        return [asc(songs.year), asc(songs.title), ...orders];
-      if (sortType === 'releasedYearDescending')
-        return [desc(songs.year), asc(songs.title), ...orders];
-      if (sortType === 'trackNoAscending')
-        return [asc(songs.trackNumber), asc(songs.title), ...orders];
-      if (sortType === 'trackNoDescending')
-        return [desc(songs.trackNumber), asc(songs.title), ...orders];
-      if (sortType === 'dateAddedAscending')
-        return [asc(songs.createdAt), asc(songs.title), ...orders];
-      if (sortType === 'dateAddedDescending')
-        return [desc(songs.createdAt), asc(songs.title), ...orders];
+      if (sortType === 'aToZ') return [asc(t.title), ...orders];
+      if (sortType === 'zToA') return [desc(t.title), ...orders];
+      if (sortType === 'releasedYearAscending') return [asc(t.year), asc(t.title), ...orders];
+      if (sortType === 'releasedYearDescending') return [desc(t.year), asc(t.title), ...orders];
+      if (sortType === 'trackNoAscending') return [asc(t.trackNumber), asc(t.title), ...orders];
+      if (sortType === 'trackNoDescending') return [desc(t.trackNumber), asc(t.title), ...orders];
+      if (sortType === 'dateAddedAscending') return [asc(t.createdAt), asc(t.title), ...orders];
+      if (sortType === 'dateAddedDescending') return [desc(t.createdAt), asc(t.title), ...orders];
       if (sortType === 'dateModifiedAscending')
-        return [asc(songs.fileModifiedAt), asc(songs.title), ...orders];
+        return [asc(t.fileModifiedAt), asc(t.title), ...orders];
       if (sortType === 'dateModifiedDescending')
-        return [desc(songs.fileModifiedAt), asc(songs.title), ...orders];
+        return [desc(t.fileModifiedAt), asc(t.title), ...orders];
       if (sortType === 'addedOrder') return orders;
-      if (sortType === 'mostSkipped') return [desc(songs.skipCount), asc(songs.title), ...orders];
-      if (sortType === 'leastSkipped') return [asc(songs.skipCount), asc(songs.title), ...orders];
+      if (sortType === 'mostSkipped') return [desc(t.skipCount), asc(t.title), ...orders];
+      if (sortType === 'leastSkipped') return [asc(t.skipCount), asc(t.title), ...orders];
       return orders; // Default sorting
     },
     limit: limit,
@@ -678,7 +666,7 @@ export const getSongArtworksBySongIds = async (songIds: number[], trx: DB | DBTr
   if (songIds.length === 0) return [];
 
   const data = await trx.query.songs.findMany({
-    where: inArray(songs.id, songIds),
+    where: { id: { in: songIds } },
     columns: {
       id: true
     },
@@ -695,7 +683,7 @@ export const getSongArtworksBySongIds = async (songIds: number[], trx: DB | DBTr
 
 export const getSongIdFromSongPath = async (path: string, trx: DB | DBTransaction = db) => {
   const song = await trx.query.songs.findFirst({
-    where: eq(songs.path, path),
+    where: { path },
     columns: { id: true }
   });
   return song?.id ?? null;
@@ -703,7 +691,7 @@ export const getSongIdFromSongPath = async (path: string, trx: DB | DBTransactio
 
 export const getSongByIdForSongMetadata = async (songId: number, trx: DB | DBTransaction = db) => {
   const song = await trx.query.songs.findFirst({
-    where: eq(songs.id, songId),
+    where: { id: songId },
     with: {
       artists: {
         with: {
@@ -768,7 +756,7 @@ export const getSongByIdForSongMetadata = async (songId: number, trx: DB | DBTra
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }

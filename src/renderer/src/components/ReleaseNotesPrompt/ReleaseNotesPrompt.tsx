@@ -12,9 +12,9 @@ import storage from '../../utils/localStorage';
 import { parseChangelog } from '../../utils/parseChangelog';
 import Checkbox from '../Checkbox';
 import Img from '../Img';
+import { parseMarkdownLinks } from './parseReleaseNoteText';
 import ReleaseNotesAppUpdateInfo from './ReleaseNotesAppUpdateInfo';
 import Version from './Version';
-import { parseMarkdownLinks } from './VersionNote';
 
 const ReleaseNotesPrompt = () => {
   const appUpdatesState = useStore(store, (state) => state.appUpdatesState);

@@ -89,10 +89,13 @@ export const getIgnoredDuplicatesForGroup = async (duplicateGroupId: string) => 
 };
 
 export const addIgnoredDuplicate = async (duplicateGroupId: string, songId: number) => {
-  await db.insert(ignoredDuplicateMetadata).values({
-    duplicateGroupId,
-    songId
-  });
+  await db
+    .insert(ignoredDuplicateMetadata)
+    .values({
+      duplicateGroupId,
+      songId
+    })
+    .onConflictDoNothing();
 };
 
 export const removeIgnoredDuplicate = async (duplicateGroupId: string, songId: number) => {

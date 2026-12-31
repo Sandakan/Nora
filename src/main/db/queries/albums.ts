@@ -1,6 +1,6 @@
 import { db } from '@db/db';
 import { albumsArtists, albums, albumsSongs } from '@db/schema';
-import { and, asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, eq, EmptyFilter } from 'drizzle-orm';
 
 export const isAlbumWithIdAvailable = async (albumId: number, trx: DB | DBTransaction = db) => {
   const data = await trx.select({}).from(albums).where(eq(albums.id, albumId));
@@ -31,16 +31,7 @@ export const getAllAlbums = async (
   const limit = end - start === 0 ? undefined : end - start;
 
   const data = await trx.query.albums.findMany({
-    where: (s) => {
-      const filters: SQL[] = [];
-
-      // Filter by album IDs
-      if (albumIds && albumIds.length > 0) {
-        filters.push(inArray(s.id, albumIds));
-      }
-
-      return and(...filters);
-    },
+    where: albumIds && albumIds.length > 0 ? { id: { in: albumIds } } : EmptyFilter,
     with: {
       artists: {
         with: {
@@ -55,16 +46,12 @@ export const getAllAlbums = async (
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
         with: {
-          artwork: {}
+          artwork: true
         }
       }
     },
-    orderBy: (albums) => {
-      if (sortType === 'aToZ') return [asc(albums.title)];
-      if (sortType === 'zToA') return [desc(albums.title)];
-
-      return [];
-    },
+    orderBy:
+      sortType === 'aToZ' ? { title: 'asc' } : sortType === 'zToA' ? { title: 'desc' } : undefined,
     limit,
     offset: start
   });
@@ -79,7 +66,7 @@ export const getAllAlbums = async (
 
 export const getAlbumById = async (albumId: number, trx: DB | DBTransaction = db) => {
   const data = await trx.query.albums.findFirst({
-    where: (albums) => eq(albums.id, albumId),
+    where: { id: albumId },
     with: {
       artists: {
         with: {
@@ -94,7 +81,7 @@ export const getAlbumById = async (albumId: number, trx: DB | DBTransaction = db
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
         with: {
-          artwork: {}
+          artwork: true
         }
       }
     }
@@ -105,7 +92,7 @@ export const getAlbumById = async (albumId: number, trx: DB | DBTransaction = db
 
 export const getAlbumWithTitle = async (title: string, trx: DB | DBTransaction = db) => {
   const data = await trx.query.albums.findFirst({
-    where: (a) => eq(a.titleCI, title) // citext column for case-insensitive match
+    where: { titleCI: title } // citext column for case-insensitive match
   });
 
   return data;
@@ -153,6 +140,14 @@ export const createAlbum = async (
   const data = await trx.insert(albums).values(album).returning();
 
   return data[0];
+};
+
+export const updateAlbumMbid = async (
+  albumId: number,
+  mbid: string,
+  trx: DB | DBTransaction = db
+) => {
+  return trx.update(albums).set({ mbid }).where(eq(albums.id, albumId));
 };
 
 export const getLinkedAlbumSong = async (

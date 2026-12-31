@@ -3,7 +3,6 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { lazy, useContext, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import rawChangelog from '../../../../../../CHANGELOG.md?raw';
 import appLicense from '../../../../../../LICENSE.txt?raw';
 import openSourceLicenses from '../../../../../../open_source_licenses.txt?raw';
 import { version, author, homepage, bugs, urls } from '../../../../../../package.json';
@@ -16,7 +15,6 @@ import SLFlag from '../../../assets/images/webp/sl-flag.webp';
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
 import calculateElapsedTime from '../../../utils/calculateElapsedTime';
 import storage from '../../../utils/localStorage';
-import { parseChangelog } from '../../../utils/parseChangelog';
 import Button from '../../Button';
 import Hyperlink from '../../Hyperlink';
 import Img from '../../Img';
@@ -39,23 +37,10 @@ const AboutSettings = () => {
   const { changePromptMenuData, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
-  const currentVersionReleasedDate = useMemo(() => {
-    const { versions } = parseChangelog(rawChangelog);
+  const buildTime =
+    typeof __APP_BUILD_TIME__ !== 'undefined' ? __APP_BUILD_TIME__ : new Date().toISOString();
 
-    for (let i = 0; i < versions.length; i += 1) {
-      if (versions[i].version === version) {
-        return versions[i].releaseDate;
-      }
-    }
-    return undefined;
-  }, []);
-
-  const elapsed = useMemo(() => {
-    if (currentVersionReleasedDate) {
-      return calculateElapsedTime(currentVersionReleasedDate);
-    }
-    return undefined;
-  }, [currentVersionReleasedDate]);
+  const elapsed = useMemo(() => calculateElapsedTime(buildTime), [buildTime]);
 
   return (
     <li className="main-container about-container" id="about-settings-container">
@@ -75,21 +60,19 @@ const AboutSettings = () => {
                   <>
                     &bull;{' '}
                     <span
-                      title={
-                        currentVersionReleasedDate
-                          ? t('settingsPage.releasedOn', {
-                              val: new Date(currentVersionReleasedDate),
-                              formatParams: {
-                                val: {
-                                  weekday: 'long',
-                                  year: 'numeric',
-                                  month: 'long',
-                                  day: 'numeric'
-                                }
-                              }
-                            })
-                          : undefined
-                      }
+                      title={t('settingsPage.builtOn', {
+                        val: new Date(buildTime),
+                        formatParams: {
+                          val: {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          }
+                        }
+                      })}
                     >
                       ({elapsed.elapsedString})
                     </span>

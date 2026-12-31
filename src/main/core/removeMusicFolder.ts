@@ -1,11 +1,13 @@
 import path from 'path';
 
-import { getAllFolders } from '@main/db/queries/folders';
+import { deleteFoldersByIds, getAllFolders } from '@main/db/queries/folders';
 import { getSongsInFolders } from '@main/db/queries/songs';
 
 import { saveAbortController } from '../fs/controlAbortControllers';
+import { isPathInside, isSamePath, normalizeFolderPath } from '../fs/folderPathUtils';
+import { stopWatchingRoot } from '../fs/folderWatcherManager';
 import logger from '../logger';
-import { sendMessageToRenderer } from '../main';
+import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import removeSongsFromLibrary from '../removeSongsFromLibrary';
 
 const abortController = new AbortController();
@@ -22,97 +24,73 @@ const getSongPathsRelatedToFolders = async (folders: { id: number }[]) => {
   return songsInFolders.map((song) => song.path);
 };
 
-const removeFolderFromStructure = (
-  folderPath: string,
-  removeSubDirs = false,
-  musicFolders: FolderStructure[]
-) => {
-  const updatedMusicFolders = musicFolders.filter((folder) => {
-    if (folder.path === folderPath) {
-      if (!removeSubDirs) musicFolders.push(...folder.subFolders);
-      return false;
-    }
-    if (folderPath.includes(folder.path)) {
-      const updatedSubFolders = removeFolderFromStructure(
-        folderPath,
-        removeSubDirs,
-        folder.subFolders
-      );
-      folder.subFolders = updatedSubFolders;
-    }
-    return true;
+const removeMusicFolder = async (folderPath: string): Promise<boolean> => {
+  const normalizedTarget = normalizeFolderPath(folderPath);
+  logger.debug('Started the process of removing a folder from the library.', {
+    folderPath: normalizedTarget
   });
 
-  return updatedMusicFolders;
-};
-
-// const removeFoldersFromStructure = (folderPaths: string[]) => {
-//   let musicFolders = [...getUserData().musicFolders];
-
-//   for (const folderPath of folderPaths) {
-//     musicFolders = removeFolderFromStructure(folderPath, undefined, musicFolders);
-//     logger.info(`Folder removed successfully.`, { folderPath });
-//   }
-
-//   return musicFolders;
-// };
-
-const removeMusicFolder = async (folderPath: string): Promise<boolean> => {
-  logger.debug(`Started the process of removing a folder from the library.`, { folderPath });
-
-  const pathBaseName = path.basename(folderPath);
+  const pathBaseName = path.basename(normalizedTarget);
   const folders = await getAllFolders();
-  const isFolderAvialable = folders.some((folder) => folder.path === folderPath);
+  const targetFolder = folders.find((folder) => isSamePath(folder.path, normalizedTarget));
 
-  if (folders.length > 0 && isFolderAvialable) {
-    const relatedFolders = folders.filter((relatedFolder) =>
-      relatedFolder.path.includes(folderPath)
-    );
-    if (relatedFolders.length > 0) {
-      const songPathsRelatedToFolders = await getSongPathsRelatedToFolders(relatedFolders);
-      logger.debug(
-        `${relatedFolders.length} sub-directories found inside the '${pathBaseName}' directory. ${songPathsRelatedToFolders.length} files inside these directories will be deleted too.`,
-        {
-          subDirectories: relatedFolders.map((folder) => folder.path),
-          pathBaseName,
-          songCount: songPathsRelatedToFolders.length
-        }
-      );
-
-      if (songPathsRelatedToFolders) {
-        try {
-          await removeSongsFromLibrary(songPathsRelatedToFolders, abortController.signal);
-          logger.debug(`Deleted folder from the library`, {
-            folderPath,
-            songPathsRelatedToFoldersCount: songPathsRelatedToFolders.length
-          });
-          sendMessageToRenderer({
-            messageCode:
-              songPathsRelatedToFolders.length > 0
-                ? 'MUSIC_FOLDER_DELETED'
-                : 'EMPTY_MUSIC_FOLDER_DELETED',
-            data: {
-              name: pathBaseName,
-              count: songPathsRelatedToFolders.length
-            }
-          });
-        } catch (error) {
-          logger.error(`Failed to delete folder from the library.`, { error, folderPath });
-        }
-      }
-    }
-
-    // const updatedMusicFolders = removeFoldersFromStructure(relatedFolderPaths);
-
-    // setUserData('musicFolders', updatedMusicFolders);
-    // closeAbortController(folderPath);
-
-    // logger.debug(`Deleted ${relatedFolderPaths.length} directories.`, {
-    //   relatedFolders: relatedFolderPaths
-    // });
-    return true;
+  if (!targetFolder) {
+    return false;
   }
-  return false;
+
+  if (targetFolder.isRoot) {
+    await stopWatchingRoot(targetFolder.path);
+  }
+
+  const relatedFolders = folders.filter(
+    (folder) =>
+      isSamePath(folder.path, normalizedTarget) || isPathInside(folder.path, normalizedTarget)
+  );
+
+  if (relatedFolders.length > 0) {
+    const songPathsRelatedToFolders = await getSongPathsRelatedToFolders(relatedFolders);
+    logger.debug(
+      `${relatedFolders.length} directories matched under '${pathBaseName}'. ${songPathsRelatedToFolders.length} files inside these directories will be removed from the library.`,
+      {
+        subDirectories: relatedFolders.map((folder) => folder.path),
+        pathBaseName,
+        songCount: songPathsRelatedToFolders.length
+      }
+    );
+
+    try {
+      if (songPathsRelatedToFolders.length > 0) {
+        await removeSongsFromLibrary(songPathsRelatedToFolders, abortController.signal);
+      }
+
+      await deleteFoldersByIds(relatedFolders.map((folder) => folder.id));
+      dataUpdateEvent('userData/musicFolder');
+
+      sendMessageToRenderer({
+        messageCode:
+          songPathsRelatedToFolders.length > 0
+            ? 'MUSIC_FOLDER_DELETED'
+            : 'EMPTY_MUSIC_FOLDER_DELETED',
+        data: {
+          name: pathBaseName,
+          count: songPathsRelatedToFolders.length
+        }
+      });
+
+      logger.debug('Deleted folder(s) from the library.', {
+        folderPath: normalizedTarget,
+        removedFolderCount: relatedFolders.length,
+        removedSongCount: songPathsRelatedToFolders.length
+      });
+    } catch (error) {
+      logger.error('Failed to delete folder from the library.', {
+        error,
+        folderPath: normalizedTarget
+      });
+    }
+  }
+
+  return true;
 };
 
 export default removeMusicFolder;

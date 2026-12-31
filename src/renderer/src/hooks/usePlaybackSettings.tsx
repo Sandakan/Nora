@@ -1,77 +1,30 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 
+import type PlaybackClient from '../other/playbackClient';
 import toggleSongIsFavorite from '../other/toggleSongIsFavorite';
-import { dispatch, store } from '../store/store';
-import storage from '../utils/localStorage';
-import { useUserPreferences } from './useUserPreferences';
+import { store } from '../store/store';
 
-/**
- * Hook for managing playback settings (repeat, volume, mute, position, favorites, equalizer).
- *
- * This hook provides functions to control various playback settings including repeat modes, volume
- * control, mute state, song position seeking, favorite song toggling, and equalizer presets. All
- * settings are persisted to localStorage where appropriate.
- *
- * @example
- *   ```tsx
- *   const {
- *   toggleRepeat,
- *   toggleMutedState,
- *   updateVolume,
- *   updateSongPosition,
- *   toggleIsFavorite,
- *   updateEqualizerOptions
- *   } = usePlaybackSettings(player);
- *
- *   // Use in UI controls
- *   <button onClick={() => toggleRepeat()}>Repeat</button>
- *   <input onChange={(e) => updateVolume(e.target.value)} />
- *   updateEqualizerOptions({ preset: 'rock', bands: [...] });
- *   ```;
- *
- * @param player - The HTMLAudioElement instance
- * @returns Object containing playback setting functions
- */
-export function usePlaybackSettings(player: HTMLAudioElement) {
-  const { saveEqualizerPreset } = useUserPreferences();
+export function usePlaybackSettings(player: PlaybackClient) {
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const toggleRepeat = useCallback((newState?: RepeatTypes) => {
-    const repeatState =
-      newState ||
-      (store.state.player.isRepeating === 'false'
-        ? 'repeat'
-        : store.state.player.isRepeating === 'repeat'
-          ? 'repeat-1'
-          : 'false');
-
-    dispatch({
-      type: 'UPDATE_IS_REPEATING_STATE',
-      data: repeatState
-    });
+    void window.api.playback.setRepeatMode(newState);
   }, []);
 
   const toggleMutedState = useCallback((isMute?: boolean) => {
-    if (isMute !== undefined) {
-      if (isMute !== store.state.player.volume.isMuted) {
-        dispatch({ type: 'UPDATE_MUTED_STATE', data: isMute });
-      }
-    } else {
-      dispatch({ type: 'UPDATE_MUTED_STATE' });
-    }
+    void window.api.playback.toggleMute(isMute);
   }, []);
 
   const updateVolume = useCallback((volume: number) => {
-    storage.playback.setVolumeOptions('value', volume);
-
-    dispatch({
-      type: 'UPDATE_VOLUME_VALUE',
-      data: volume
-    });
+    void window.api.playback.setVolume(volume);
   }, []);
 
   const updateSongPosition = useCallback(
     (position: number) => {
-      if (position >= 0 && position <= player.duration) player.currentTime = position;
+      const dur = player.duration;
+      if (position >= 0 && (Number.isNaN(dur) || dur === 0 || position <= dur)) {
+        player.currentTime = position;
+      }
     },
     [player]
   );
@@ -86,11 +39,7 @@ export function usePlaybackSettings(player: HTMLAudioElement) {
       )
         .then((newFavorite) => {
           if (typeof newFavorite === 'boolean') {
-            store.state.currentSongData.isAFavorite = newFavorite;
-            return dispatch({
-              type: 'TOGGLE_IS_FAVORITE_STATE',
-              data: newFavorite
-            });
+            return window.api.playback.updateCurrentSongFavorite(newFavorite);
           }
           return undefined;
         })
@@ -100,10 +49,16 @@ export function usePlaybackSettings(player: HTMLAudioElement) {
   );
 
   const updateEqualizerOptions = useCallback(
-    (options: Equalizer) => {
-      saveEqualizerPreset(options);
+    (options: Equalizer, presetName?: string) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        player.applyEqualizerSettings(options, presetName);
+        debounceTimerRef.current = null;
+      }, 150);
     },
-    [saveEqualizerPreset]
+    [player]
   );
 
   return {

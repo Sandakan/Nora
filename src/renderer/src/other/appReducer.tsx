@@ -2,6 +2,7 @@ import i18n from '@renderer/i18n';
 import storage from '@renderer/utils/localStorage';
 import { type ReactNode } from 'react';
 
+import type { PlaybackStateSnapshot, QueueStateSnapshot } from '../../../main/playback/types';
 import { normalizedKeys } from './appShortcuts';
 
 export interface AppReducer {
@@ -67,10 +68,66 @@ export type AppReducerStateActions =
       type: 'UPDATE_LOCAL_STORAGE_PREFERENCE_ITEM';
       data: { item: string; value: LocalStorage['preferences'] };
     }
-  | { type: 'UPDATE_PLAYBACK_RATE'; data: number };
+  | { type: 'UPDATE_PLAYBACK_RATE'; data: number }
+  | { type: 'SYNC_PLAYBACK_STATE'; data: PlaybackStateSnapshot }
+  | { type: 'SYNC_QUEUE_STATE'; data: QueueStateSnapshot };
 
 export const reducer = (state: AppReducer, action: AppReducerStateActions): AppReducer => {
   switch (action.type) {
+    case 'SYNC_PLAYBACK_STATE': {
+      const snap = action.data;
+      return {
+        ...state,
+        currentSongData: snap.currentSong ?? ({} as AudioPlayerData),
+        upNextSongData: snap.upNextSong ?? ({} as AudioPlayerData),
+        player: {
+          ...state.player,
+          isCurrentSongPlaying: snap.isPlaying,
+          isPlayerStalled: snap.isStalled,
+          songPosition: snap.position,
+          volume: {
+            value: snap.volume,
+            isMuted: snap.isMuted
+          },
+          isRepeating: snap.repeatMode,
+          isShuffling: snap.isShuffling,
+          playbackRate: snap.playbackRate
+        },
+        localStorage: {
+          ...state.localStorage,
+          playback: {
+            ...state.localStorage.playback,
+            currentSong: {
+              songId: snap.currentSong?.songId ?? null,
+              stoppedPosition: snap.position
+            },
+            isRepeating: snap.repeatMode,
+            isShuffling: snap.isShuffling,
+            volume: {
+              value: snap.volume,
+              isMuted: snap.isMuted
+            },
+            playbackRate: snap.playbackRate,
+            selectedAudioDevice: snap.selectedAudioDevice
+          }
+        }
+      };
+    }
+    case 'SYNC_QUEUE_STATE': {
+      const q = action.data;
+      return {
+        ...state,
+        localStorage: {
+          ...state.localStorage,
+          queue: {
+            songIds: q.songIds,
+            position: q.position,
+            queueBeforeShuffle: q.queueBeforeShuffle ?? undefined,
+            metadata: q.metadata ?? undefined
+          }
+        }
+      };
+    }
     case 'TOGGLE_REDUCED_MOTION':
       return {
         ...state,
@@ -419,7 +476,8 @@ export const LOCAL_STORAGE_DEFAULT_TEMPLATE: LocalStorage = {
       isMuted: false,
       value: 50
     },
-    playbackRate: 1.0
+    playbackRate: 1.0,
+    selectedAudioDevice: ''
   },
   queue: { position: 0, songIds: [] },
   sortingStates: {
@@ -614,6 +672,7 @@ export const LOCAL_STORAGE_DEFAULT_TEMPLATE: LocalStorage = {
 
 export const USER_DATA_TEMPLATE: UserData = {
   language: 'en',
+  enableSmartAutoPlay: false,
   autoLaunchApp: false,
   isMiniPlayerAlwaysOnTop: false,
   isMusixmatchLyricsEnabled: false,
@@ -651,12 +710,12 @@ export const DEFAULT_REDUCER_DATA: AppReducer = {
   playerType: 'normal',
   player: {
     isCurrentSongPlaying: false,
-    volume: localStorage.playback.volume,
-    isRepeating: localStorage.playback.isRepeating,
-    isShuffling: localStorage.playback.isShuffling,
+    volume: { isMuted: false, value: 50 },
+    isRepeating: 'false',
+    isShuffling: false,
     songPosition: 0,
     isPlayerStalled: false,
-    playbackRate: localStorage.playback.playbackRate
+    playbackRate: 1.0
   },
   currentSongData: {} as AudioPlayerData,
   upNextSongData: {} as AudioPlayerData,

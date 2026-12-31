@@ -1,5 +1,4 @@
 import { LOCAL_STORAGE_DEFAULT_TEMPLATE } from '@renderer/other/appReducer';
-import PlayerQueue from '@renderer/other/playerQueue';
 import { dispatch, store } from '@renderer/store/store';
 
 import { version } from '../../../../package.json';
@@ -254,12 +253,11 @@ const setVolumeOptions = <Type extends keyof Volume, Data extends Volume[Type]>(
   }
 };
 
-// QUEUE
+// QUEUE (managed in Main process; store mirror kept for read compatibility)
 
-const setQueue = (queue: PlayerQueue | PlayerQueueJson) => {
+const setQueue = (queue: PlayerQueueJson) => {
   const allItems = getAllItems();
-  const queueJson = queue instanceof PlayerQueue ? queue.toJSON() : queue;
-  setAllItems({ ...allItems, queue: queueJson });
+  setAllItems({ ...allItems, queue });
 };
 
 const getQueue = () => getAllItems().queue;

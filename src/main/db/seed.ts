@@ -5,7 +5,14 @@ import { eq } from 'drizzle-orm';
 // import { artworks, artworksPlaylists, playlists } from './schema';
 
 import { db } from './db';
-import { userEqualizerPreset, userKeyboardShortcuts, userSettings } from './schema';
+import {
+  playbackPreferences,
+  playbackQueue,
+  playbackSession,
+  userEqualizerPreset,
+  userKeyboardShortcuts,
+  userSettings
+} from './schema';
 
 const isSettingsTableSeeded = async () => {
   const x = await db.$count(userSettings, eq(userSettings.id, 1));
@@ -47,13 +54,32 @@ export const seedDatabase = async () => {
     const isEqualizerSeeded = await isEqualizerPresetSeeded();
     if (!isEqualizerSeeded) {
       await db.insert(userEqualizerPreset).values({
-        presetName: 'Default',
+        presetName: 'flat',
         frequencyBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         isEnabled: false
       });
       logger.info('Seeded user_equalizer_preset table with default values.');
     } else {
       logger.info('user_equalizer_preset table already seeded. Skipping seeding process.');
+    }
+
+    // # Seed playback_preferences, playback_session, and playback_queue singleton rows
+    const prefsCount = await db.$count(playbackPreferences);
+    if (prefsCount === 0) {
+      await db.insert(playbackPreferences).values({});
+      logger.info('Seeded playback_preferences table with default values.');
+    }
+
+    const sessionCount = await db.$count(playbackSession);
+    if (sessionCount === 0) {
+      await db.insert(playbackSession).values({});
+      logger.info('Seeded playback_session table with default values.');
+    }
+
+    const queueCount = await db.$count(playbackQueue);
+    if (queueCount === 0) {
+      await db.insert(playbackQueue).values({ songIds: [] });
+      logger.info('Seeded playback_queue table with default values.');
     }
 
     // # Seed the playlists table

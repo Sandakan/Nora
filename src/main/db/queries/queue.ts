@@ -1,7 +1,7 @@
 import { db } from '../db';
 export const getSongRelatedQueueInfo = async (songId: number) => {
   const data = await db.query.songs.findFirst({
-    where: (songs, { eq }) => eq(songs.id, songId),
+    where: { id: songId },
     columns: {
       title: true
     },
@@ -19,7 +19,7 @@ export const getSongRelatedQueueInfo = async (songId: number) => {
 
 export const getArtistRelatedQueueInfo = async (artistId: number) => {
   const data = await db.query.artists.findFirst({
-    where: (artists, { eq }) => eq(artists.id, artistId),
+    where: { id: artistId },
     columns: {
       name: true
     },
@@ -37,7 +37,7 @@ export const getArtistRelatedQueueInfo = async (artistId: number) => {
 
 export const getAlbumRelatedQueueInfo = async (albumId: number) => {
   const data = await db.query.albums.findFirst({
-    where: (albums, { eq }) => eq(albums.id, albumId),
+    where: { id: albumId },
     columns: {
       title: true
     },
@@ -55,7 +55,7 @@ export const getAlbumRelatedQueueInfo = async (albumId: number) => {
 
 export const getPlaylistRelatedQueueInfo = async (playlistId: number) => {
   const data = await db.query.playlists.findFirst({
-    where: (playlists, { eq }) => eq(playlists.id, playlistId),
+    where: { id: playlistId },
     columns: {
       name: true
     },
@@ -73,7 +73,7 @@ export const getPlaylistRelatedQueueInfo = async (playlistId: number) => {
 
 export const getGenreRelatedQueueInfo = async (genreId: number) => {
   const data = await db.query.genres.findFirst({
-    where: (genres, { eq }) => eq(genres.id, genreId),
+    where: { id: genreId },
     columns: {
       name: true
     },
@@ -91,7 +91,7 @@ export const getGenreRelatedQueueInfo = async (genreId: number) => {
 
 export const getFolderRelatedQueueInfo = async (folderId: number) => {
   const data = await db.query.musicFolders.findFirst({
-    where: (musicFolders, { eq }) => eq(musicFolders.id, folderId),
+    where: { id: folderId },
     columns: {
       name: true
     }

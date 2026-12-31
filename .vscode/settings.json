@@ -26,6 +26,7 @@
     "RIELL",
     "samuelmeuli",
     "scrobble",
+    "Smtc",
     "Spicetify",
     "sspai",
     "SYLT",
@@ -86,5 +87,8 @@
   },
   "editor.wordWrap": "off",
   "gutterpreview.imagePreviewMaxWidth": 0,
-  "editor.defaultFormatter": "oxc.oxc-vscode"
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "[typescript]": {
+    "editor.defaultFormatter": "TypeScriptTeam.native-preview"
+  }
 }

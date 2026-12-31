@@ -1,6 +1,6 @@
 import { db } from '@db/db';
 import { genres, genresSongs } from '@db/schema';
-import { and, asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, eq, EmptyFilter } from 'drizzle-orm';
 
 export const isGenreWithIdAvailable = async (genreId: number, trx: DB | DBTransaction = db) => {
   const data = await trx.select({}).from(genres).where(eq(genres.id, genreId));
@@ -29,16 +29,7 @@ export const getAllGenres = async (options: GetAllGenresOptions, trx: DB | DBTra
   const limit = end - start === 0 ? undefined : end - start;
 
   const data = await trx.query.genres.findMany({
-    where: (s) => {
-      const filters: SQL[] = [];
-
-      // Filter by genre IDs
-      if (genreIds && genreIds.length > 0) {
-        filters.push(inArray(s.id, genreIds));
-      }
-
-      return and(...filters);
-    },
+    where: genreIds && genreIds.length > 0 ? { id: { in: genreIds } } : EmptyFilter,
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
@@ -48,7 +39,7 @@ export const getAllGenres = async (options: GetAllGenresOptions, trx: DB | DBTra
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -58,12 +49,8 @@ export const getAllGenres = async (options: GetAllGenresOptions, trx: DB | DBTra
     },
     limit,
     offset: start,
-    orderBy: (artists) => {
-      if (sortType === 'aToZ') return [asc(artists.name)];
-      if (sortType === 'zToA') return [desc(artists.name)];
-
-      return [];
-    }
+    orderBy:
+      sortType === 'aToZ' ? { name: 'asc' } : sortType === 'zToA' ? { name: 'desc' } : undefined
   });
 
   return {
@@ -76,7 +63,7 @@ export const getAllGenres = async (options: GetAllGenresOptions, trx: DB | DBTra
 
 export const getGenreWithTitle = async (name: string, trx: DB | DBTransaction = db) => {
   const data = await trx.query.genres.findFirst({
-    where: (a) => eq(a.nameCI, name)
+    where: { nameCI: name }
   });
 
   return data;
@@ -134,7 +121,7 @@ export const getLinkedSongGenre = async (
 
 export const getGenreByName = async (name: string, trx: DB | DBTransaction = db) => {
   const data = await trx.query.genres.findFirst({
-    where: (g) => eq(g.nameCI, name)
+    where: { nameCI: name }
   });
 
   return data;

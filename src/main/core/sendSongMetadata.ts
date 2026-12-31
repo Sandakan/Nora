@@ -144,7 +144,7 @@ const sendSongMetadata = async (
           // synchronizedLyrics: getSynchronizedLyricsFromSongID3Tags(songMetadata),
           // unsynchronizedLyrics: getUnsynchronizedLyricsFromSongID3Tags(songMetadata),
           artworkPath: parseSongArtworks(artworks).artworkPath,
-          duration: parseFloat(song.duration),
+          duration: song.duration,
           trackNumber,
           isLyricsSavePending: isLyricsSavePending(song.path),
           isMetadataSavePending: isMetadataUpdatesPending(song.path)

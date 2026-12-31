@@ -105,6 +105,7 @@ const SeparateArtistsSuggestion = (props: Props) => {
       addNewNotifications,
       artistId,
       currentSongData.songId,
+      navigate,
       separatedArtistsNames,
       t,
       updateCurrentSongData

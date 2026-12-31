@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const { mockError, mockDebug } = vi.hoisted(() => ({
+  mockError: vi.fn(),
+  mockDebug: vi.fn()
+}));
+
+vi.mock('electron', () => ({
+  app: {
+    isPackaged: false,
+    getPath: () => '/tmp/nora-test'
+  }
+}));
+
+vi.mock('winston', () => ({
+  default: {
+    transports: {
+      Console: vi.fn(),
+      File: vi.fn()
+    },
+    format: {
+      combine: vi.fn(),
+      timestamp: vi.fn(),
+      json: vi.fn(),
+      colorize: vi.fn(),
+      simple: vi.fn()
+    },
+    createLogger: () => ({
+      info: vi.fn(),
+      error: mockError,
+      warn: vi.fn(),
+      debug: mockDebug,
+      silly: vi.fn(),
+      verbose: vi.fn()
+    })
+  }
+}));
+
+import logger, { serializeLogValue } from '../../../src/main/logger';
+
+describe('logger Error serialization', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test('serializes Error name, message, stack, code, and nested cause inside data', () => {
+    const rootCause = new Error('ENOENT: file not found') as Error & { code?: string };
+    rootCause.code = 'ENOENT';
+    const err = new Error('Failed to parse song', { cause: rootCause });
+
+    logger.error('Error occurred when parsing a song.', {
+      error: err,
+      absoluteFilePath: 'D:\\Music\\song.mp3'
+    });
+
+    expect(mockError).toHaveBeenCalledTimes(1);
+    const loggedMeta = mockError.mock.calls[0][1] as {
+      data: { error: Record<string, unknown>; absoluteFilePath: string };
+    };
+    expect(loggedMeta.data.absoluteFilePath).toBe('D:\\Music\\song.mp3');
+    expect(loggedMeta.data.error.name).toBe('Error');
+    expect(loggedMeta.data.error.message).toBe('Failed to parse song');
+    expect(typeof loggedMeta.data.error.stack).toBe('string');
+    expect(loggedMeta.data.error.cause).toMatchObject({
+      name: 'Error',
+      message: 'ENOENT: file not found',
+      code: 'ENOENT'
+    });
+  });
+
+  test('serializes Error instances in logger.debug and handles circular references', () => {
+    const err = new Error('read error');
+    const payload: Record<string, unknown> = { error: err };
+    payload.self = payload;
+
+    logger.debug('Retrying...', payload);
+
+    expect(mockDebug).toHaveBeenCalledTimes(1);
+    const loggedMeta = mockDebug.mock.calls[0][1] as {
+      data: { error: Record<string, unknown>; self: string };
+    };
+    expect(loggedMeta.data.error.message).toBe('read error');
+    expect(loggedMeta.data.self).toBe('[Circular]');
+
+    expect(serializeLogValue(null)).toBeNull();
+  });
+});

@@ -11,7 +11,6 @@ import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
 import logger from '../logger';
 import { checkIfConnectedToInternet, sendMessageToRenderer } from '../main';
 import saveLyricsToSong from '../saveLyricsToSong';
-// import { decrypt } from '../utils/safeStorage';
 import fetchLyricsFromLrclib from '../utils/fetchLyricsFromLrclib';
 import { withFileHandle } from '../utils/withFileHandle';
 

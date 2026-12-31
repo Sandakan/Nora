@@ -8,6 +8,167 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > [!TIP]
 > The latest version, **( v3.1.0-stable )** contains a lot of new features and improvements. As always expect some bugs in the app
 
+## [Unreleased]
+
+### Added
+
+- Added native Rust-based audio engine (`audio-engine`) powered by Symphonia and cpal to circumvent Chromium audio playback issues, integrated via N-API and IPC.
+- Added batch equalizer gain adjustments via `set_eq_gains` method on `PlayerEngine` and IPC handlers.
+- Added equalizer preset management and user preferences synchronization.
+- Added volume state management with smooth ramping and clamping in the native audio engine.
+- Added error handling, logging, and playback recovery mechanisms in the audio engine.
+- Added track ended callback and enhanced audio player transition handling.
+- Added engine load functionality with configurable auto play, volume, and playback rate options.
+- Added playback status handling and metadata support to the native audio engine.
+- Added window hide-on-close functionality.
+- Added in-app React toast notifications for auto-updater statuses (`APP_UPDATE_AVAILABLE`, `APP_UPDATE_NOT_AVAILABLE`, `APP_UPDATE_PROGRESS`, and `APP_UPDATE_DOWNLOADED`) with interactive "Update now", "View changelog", and "Restart & Install" actions.
+- Added Main process startup memory profiling telemetry (`memoryProfiler.ts`).
+- Added sub-millisecond high-resolution monotonic clock interpolation (`performance.now()`) to `AudioPlayer` via `getExactCurrentTime()` for continuous audio position precision.
+- Exported `getPlayer()` singleton accessor from `useAudioPlayer.tsx`.
+- Added smooth 60 FPS `requestAnimationFrame` duration counter animation to `LyricsEditingPageDurationCounter` during playback.
+- Added centralized `useActiveLyricLine` coordinator hook to track active lyric lines at 60 FPS using monotonic clock interpolation while keeping inactive lines idle.
+- Added central Main-process playback architecture (`src/main/playback/`): `PlaybackService`, `QueueManager`, `ListeningSessionManager` (monotonic elapsed-time analytics, Last.fm scrobbling, unified Discord RPC), and `PlaybackPersistence` backed by 3 PGlite/Drizzle singleton tables (`playback_preferences`, `playback_session`, `playback_queue`).
+- Added unified `window.api.playback` IPC namespace and thin renderer `PlaybackClient` / `QueueClient` adapter.
+
+### Changed
+
+- Removed deprecated `electron-store` dependency and silent audio anchor.
+- Updated project dependencies including Electron, `i18next` v27, `react-i18next` v18, `romaja` 0.9, `@electric-sql/pglite`, `@tanstack/react-query`, `@tanstack/react-pacer`, `oxfmt`, `material-symbols`, and `audio-engine` Cargo crates (`napi`, `rubato`, `souvlaki`).
+- Added documentation and troubleshooting guides for the native audio engine crate build process.
+- Optimized Main process startup memory footprint by lazy-loading Kuroshiro / Kuromoji on demand (~132MB heap savings), tuning PGlite PostgreSQL memory parameters (`shared_buffers`, `work_mem`), and bounding Sharp libvips cache limits.
+- Replaced blocking native OS update dialogs with silent background checks and in-app React notifications.
+- Updated LyricsEditingPage shortcut handler (Enter / Shift+Enter) to sample player.getExactCurrentTime() synchronously at keypress time for sub-millisecond accurate timestamping.
+- Upgraded `LyricLine` and `EnhancedSyncedLyricWord` to support sub-millisecond precision word-by-word karaoke highlighting.
+- Upgraded `LyricsProgressBar` to 60 FPS real-time rendering via `requestAnimationFrame` and removed the 300ms CSS transition delay.
+- Upgraded `useSkipLyricsLines` to sample exact playback position synchronously on keypress for instantaneous line skipping.
+- Further reduced Main and Renderer memory usage (~71 MiB combined savings) by lazy-loading language/conversion, translation, palette, and database-dump modules (`pinyin-pro`, `romaja`, `wanakana`, `@vitalets/google-translate-api`, `node-vibrant`, `pg_dump`) on demand, stripping `ReactQueryDevtools` from production builds, tightening TanStack Query `gcTime` to 2 minutes, and clearing Chromium session cache when hiding to tray.
+- Prefixed the playing window title with `Nora — ` in `useWindowManagement.tsx` so Windows Task Manager and Alt+Tab clearly identify the app alongside the active track.
+- Updated npm dependencies (including Electron `45.5.0`, `@electric-sql/pglite` `0.6.1`, Vite `8.4.0`, Vitest `5.1.2`, Oxlint `1.95.0`, Oxfmt `0.80.0`, TanStack Query/Router/Store, `i18next`, `sharp`, and `marked`) and `audio-engine` Rust Cargo crates (`napi`, `jiff`, `env_logger`, `walkdir`), while pinning `drizzle-orm` and `drizzle-kit` to `1.0.0-rc.6`.
+- Upgraded Drizzle ORM and Drizzle Kit to `1.0.0-rc.6`, migrated schema relations to `defineRelations()` (RQB v2), and converted local migrations to v3 folder format.
+- Moved queue management, listening session recording, `upNextSong` tracking, audio device switching, and equalizer preset persistence from the renderer into Main's `PlaybackService`, removing legacy renderer playback/queue/listening/RPC modules and dead `app/audioEngine/*` and `app/player/*` IPC channels.
+- Routed OS media controls, Windows taskbar thumbnail buttons, and system suspend events directly to `PlaybackService`, and gated 100ms position tick IPC broadcasts on window visibility (`0 Hz` when hidden or minimized).
+- Refactored TanStack Router route files into thin route definitions by extracting page components into `src/renderer/src/components/`, moving module-scope `lazy(...)` prompts into `LazyPrompts.tsx`, and separating helper utilities from `VersionNote.tsx` to support React Fast Refresh (HMR) cleanly.
+- Replaced explicit `any` type assertions in `parseSong`, `tryToParseSong`, and `recommendationEngine` test mocks with `unknown`-based type assertions, resolving all remaining `oxlint` warnings across the repository.
+
+### Fixed
+
+- Fixed an issue where the song paused or skipped unexpectedly on play next.
+- Fixed favorite button hover background in `Song.tsx` ([#536](https://github.com/Sandakan/Nora/issues/536)).
+- Prevented potential ReDoS vulnerability in protocol and query string removal in filesystem path utils.
+- Fixed an issue where a modal "No Updates: Current version is up-to-date." dialog popped up on every app startup.
+- Fixed native error dialogs appearing when auto-updater checks fail while offline.
+- Fixed up to 100ms lyric timestamp quantization jitter when syncing lyrics in the lyrics editor.
+- Fixed up to 100ms line transition delay and word-level karaoke timing jitter across Lyrics Page, Full Screen Player, and Mini Player.
+- Fixed `[INEFFECTIVE_DYNAMIC_IMPORT]` build warning and circular dependency between `featureIndexer.ts` and `main.ts` by resolving the window via `BrowserWindow.getAllWindows()`.
+- Fixed gapless track transitions reloading the next song in a paused state due to `positionChange` bypassing the `currentLoadedSongId` guard.
+- Fixed Windows taskbar thumbnail playback buttons (`setThumbarButtons`) not appearing or disappearing after hide/restore cycles by adding bounded registration retries and re-applying buttons on `show` and `restore`.
+- Fixed a shutdown race condition where `playback_session` persistence and `enrichSongOnPlayOrFavorite` queries could fail after the PGlite database closed during app quit.
+
+## [4.0.0-alpha.5] - 2026-08-05
+
+### Added
+
+- Added offline Last.fm scrobble queue with auto-flush on reconnect ([#462](https://github.com/Sandakan/Nora/issues/462), [#471](https://github.com/Sandakan/Nora/issues/471)).
+- Added dynamic changelog parsing and markdown-based release notes UI component.
+- Added concurrency control for song parsing, user preferences hook, and localStorage management utilities.
+- Added sorting options for "Most Skipped" songs ([#438](https://github.com/Sandakan/Nora/issues/438), [#489](https://github.com/Sandakan/Nora/issues/489)) and "Date Modified" ([#461](https://github.com/Sandakan/Nora/issues/461)).
+- Added tray single-click toggle window setting with runtime IPC hot-swapping ([#418](https://github.com/Sandakan/Nora/issues/418)).
+- Added song tags editing page and navigation.
+- Added Brazilian Portuguese (`pt-BR`) ([#364](https://github.com/Sandakan/Nora/issues/364)) and French (`fr`) ([#410](https://github.com/Sandakan/Nora/issues/410)) translations.
+- Added macOS titlebar layout improvements and native entitlements configuration ([#456](https://github.com/Sandakan/Nora/issues/456)).
+- Added precommit hook for automated test, lint, and format verification.
+
+### Changed
+
+- Replaced `fs-extra` with native `fs` methods for clearing temporary artwork storage.
+- Consolidated Drizzle migrations and wrapped duplicate artist resolution in database transactions.
+- Updated project dependencies including Electron 41.4.0, Sharp, and Oxfmt.
+
+### Fixed
+
+- Fixed scrobble queue batch claiming and capacity checks to execute atomically within database transactions.
+- Fixed like-toggle catch handler state mutations and re-syncing like state on props invalidation ([#470](https://github.com/Sandakan/Nora/issues/470), [#465](https://github.com/Sandakan/Nora/issues/465)).
+- Fixed Windows SMTC integration by configuring AppUserModelId ([#520](https://github.com/Sandakan/Nora/issues/520)).
+- Fixed Discord RPC inconsistencies regarding pause, seek, album art, and crash safety ([#376](https://github.com/Sandakan/Nora/issues/376), [#436](https://github.com/Sandakan/Nora/issues/436)).
+- Fixed off-screen window repositioning and fullscreen bounds clamping on macOS ([#372](https://github.com/Sandakan/Nora/issues/372), [#475](https://github.com/Sandakan/Nora/issues/475)).
+- Fixed shuffle history bounds and cleared `queueBeforeShuffle` on queue mutations ([#356](https://github.com/Sandakan/Nora/issues/356)).
+- Fixed blacklist filtering to enforce boundary checks and propagate blacklist status to child folders.
+- Fixed song path reset on route song ID change in song tag editing.
+- Fixed instant playback rate updates when changed from settings ([#419](https://github.com/Sandakan/Nora/issues/419)).
+- Fixed dark square background behind play icon in search results ([#474](https://github.com/Sandakan/Nora/issues/474)).
+- Fixed overflow CSS clipping bug in song components ([#480](https://github.com/Sandakan/Nora/issues/480)).
+
+## [4.0.0-alpha.4] - 2026-04-30
+
+### Fixed
+
+- Fixed version script in `package.json` to ensure dependencies are installed prior to building.
+
+## [4.0.0-alpha.3] - 2026-04-30
+
+### Added
+
+- Added UI zoom factor setting and configurable zoom controls.
+- Replaced `music-metadata` with `node-taglib-sharp` for faster and more reliable audio metadata parsing.
+- Added Home query module for fetching recently played songs, recent artists, and favorite songs.
+- Added initial Flatpak packaging support.
+- Added colorized log viewer script and CLI command powered by `yoctocolors`.
+- Added Polish (`pl.json`) and Assamese (`as.json`) translations.
+- Added Nora privacy policy and Microsoft Store publication metadata.
+
+### Changed
+
+- Migrated localStorage user data directly into PGlite database.
+- Migrated `songId` identifier from string to numeric type across database schema, queries, and components.
+- Replaced Biome with `oxlint` and standardized code formatting with `oxfmt`.
+- Updated Drizzle ORM and electron-vite dependencies.
+
+### Fixed
+
+- Fixed arguments passed to Nora when opening audio files through the OS file explorer.
+- Fixed oversized `app.asar` package size and resolved file path resolution issues.
+- Fixed `exportDatabase` function to properly handle search paths and instance cloning.
+- Enhanced concurrency control in `parseSong` to prevent duplicate song parsing.
+
+## [4.0.0-alpha.2] - 2025-11-23
+
+### Added
+
+- Added unlinking functionality for songs in albums, artists, and genres during song deletion.
+- Wired song listening data recording to player events.
+
+### Changed
+
+- Refactored `reParseSong` to remove redundant queries.
+- Updated dependencies including Electron to version 39.2.1.
+
+## [4.0.0-alpha.1] - 2025-11-15
+
+### Added
+
+- Migrated routing to [TanStack Router](https://tanstack.com/router) with file-based routing and loaders.
+- Migrated styling framework to [Tailwind CSS v4](https://tailwindcss.com/).
+- Migrated local database to [@electric-sql/pglite](https://pglite.electric-sql.com/) with SQL migrations and schema indexing.
+- Revamped audio queue and playback architecture with an event-driven `PlayerQueue` and dedicated React hooks (`usePlayerControl`, `useQueue`, `usePlaybackSettings`, `useNavigation`).
+- Integrated [@tanstack/react-query](https://tanstack.com/query) for asynchronous data fetching, cache management, and theme mutations.
+- Added customizable keyboard shortcuts persisted to local storage.
+- Added database reset / nuke functionality with storage and database metrics retrieval.
+- Added case-insensitive and similarity search options.
+- Added auto-play support and enhanced playback error recovery in `AudioPlayer`.
+
+### Changed
+
+- Moved `sharp` image processing to WebAssembly (WASM) build.
+- Converted test suite to Vitest and expanded test coverage for queue and lyrics parsing.
+- Reorganized route structure and moved page components into dedicated `/routes` directories.
+- Updated project dependencies including Electron 39.0.0 and ESLint configuration with `simple-import-sort`.
+
+### Fixed
+
+- Fixed audio streaming issues in Electron by ordering song fetching to descending order.
+- Fixed image loading issues on macOS.
+- Fixed CSS transition regressions and outline styles resulting from the Tailwind CSS v4 migration.
+
 ## [3.1.0-stable] - 2025-03-29
 
 ![Nora v3.1.0-stable version artwork](resources/other/release%20artworks/whats-new-v3.1.0-stable.webp)
@@ -951,6 +1112,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a lyrics pane which shows lyrics according to the current song.
 - Instant identification of newly added songs.
 
+[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.5...HEAD
+[4.0.0-alpha.5]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.4...v4.0.0-alpha.5
+[4.0.0-alpha.4]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.3...v4.0.0-alpha.4
+[4.0.0-alpha.3]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.2...v4.0.0-alpha.3
+[4.0.0-alpha.2]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.1...v4.0.0-alpha.2
+[4.0.0-alpha.1]: https://github.com/Sandakan/Nora/compare/v3.1.0-stable...v4.0.0-alpha.1
 [3.1.0-stable]: https://github.com/Sandakan/Nora/compare/v3.0.0-stable...v3.1.0-stable
 [3.0.0-stable]: https://github.com/Sandakan/Nora/compare/v2.4.3-stable...v3.0.0-stable
 [2.4.3-stable]: https://github.com/Sandakan/Nora/compare/v2.4.2-stable...v2.4.3-stable

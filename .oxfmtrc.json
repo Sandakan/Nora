@@ -4,7 +4,7 @@
   "semi": true,
   "printWidth": 100,
   "trailingComma": "none",
-  "endOfLine": "crlf",
+  "endOfLine": "lf",
   "sortPackageJson": false,
   "sortImports": true,
   "ignorePatterns": [

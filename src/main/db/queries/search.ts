@@ -10,11 +10,9 @@ export const searchSongsByName = async (options: SearchOptions, trx: DB | DBTran
   const timer = timeStart();
 
   const results = await trx.query.songs.findMany({
-    where: () => sql`${songs.titleCI} % ${keyword}`, // % operator with citext
-    orderBy: () =>
-      isSimilaritySearchEnabled
-        ? sql`similarity(${songs.titleCI}, ${keyword}) DESC`
-        : [asc(songs.title)],
+    where: { RAW: (t, { sql }) => sql`${t.titleCI} % ${keyword}` }, // % operator with citext
+    orderBy: (t) =>
+      isSimilaritySearchEnabled ? sql`similarity(${t.titleCI}, ${keyword}) DESC` : [asc(t.title)],
     with: {
       artists: {
         with: {
@@ -53,7 +51,7 @@ export const searchSongsByName = async (options: SearchOptions, trx: DB | DBTran
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -79,11 +77,9 @@ export const searchArtistsByName = async (options: SearchOptions, trx: DB | DBTr
   const timer = timeStart();
 
   const results = await trx.query.artists.findMany({
-    where: () => sql`${artists.nameCI} % ${keyword}`, // % operator with citext
-    orderBy: () =>
-      isSimilaritySearchEnabled
-        ? sql`similarity(${artists.nameCI}, ${keyword}) DESC`
-        : [asc(artists.name)],
+    where: { RAW: (t, { sql }) => sql`${t.nameCI} % ${keyword}` }, // % operator with citext
+    orderBy: (t) =>
+      isSimilaritySearchEnabled ? sql`similarity(${t.nameCI}, ${keyword}) DESC` : [asc(t.name)],
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
@@ -93,7 +89,7 @@ export const searchArtistsByName = async (options: SearchOptions, trx: DB | DBTr
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -122,11 +118,9 @@ export const searchAlbumsByName = async (options: SearchOptions, trx: DB | DBTra
   const timer = timeStart();
 
   const results = await trx.query.albums.findMany({
-    where: () => sql`${albums.titleCI} % ${keyword}`, // % operator with citext
-    orderBy: () =>
-      isSimilaritySearchEnabled
-        ? sql`similarity(${albums.titleCI}, ${keyword}) DESC`
-        : [asc(albums.title)],
+    where: { RAW: (t, { sql }) => sql`${t.titleCI} % ${keyword}` }, // % operator with citext
+    orderBy: (t) =>
+      isSimilaritySearchEnabled ? sql`similarity(${t.titleCI}, ${keyword}) DESC` : [asc(t.title)],
     with: {
       artists: {
         with: {
@@ -141,7 +135,7 @@ export const searchAlbumsByName = async (options: SearchOptions, trx: DB | DBTra
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
         with: {
-          artwork: {}
+          artwork: true
         }
       }
     }
@@ -159,11 +153,9 @@ export const searchPlaylistsByName = async (
   const timer = timeStart();
 
   const results = await trx.query.playlists.findMany({
-    where: () => sql`${playlists.nameCI} % ${keyword}`, // % operator with citext
-    orderBy: () =>
-      isSimilaritySearchEnabled
-        ? sql`similarity(${playlists.nameCI}, ${keyword}) DESC`
-        : [asc(playlists.name)],
+    where: { RAW: (t, { sql }) => sql`${t.nameCI} % ${keyword}` }, // % operator with citext
+    orderBy: (t) =>
+      isSimilaritySearchEnabled ? sql`similarity(${t.nameCI}, ${keyword}) DESC` : [asc(t.name)],
     with: {
       songs: { with: { song: { columns: { id: true } } } },
       artworks: {
@@ -173,7 +165,7 @@ export const searchPlaylistsByName = async (
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
@@ -192,11 +184,9 @@ export const searchGenresByName = async (options: SearchOptions, trx: DB | DBTra
   const timer = timeStart();
 
   const results = await trx.query.genres.findMany({
-    where: () => sql`${genres.nameCI} % ${keyword}`, // % operator with citext
-    orderBy: () =>
-      isSimilaritySearchEnabled
-        ? sql`similarity(${genres.nameCI}, ${keyword}) DESC`
-        : [asc(genres.name)],
+    where: { RAW: (t, { sql }) => sql`${t.nameCI} % ${keyword}` }, // % operator with citext
+    orderBy: (t) =>
+      isSimilaritySearchEnabled ? sql`similarity(${t.nameCI}, ${keyword}) DESC` : [asc(t.name)],
     with: {
       songs: { with: { song: { columns: { id: true, title: true } } } },
       artworks: {
@@ -206,7 +196,7 @@ export const searchGenresByName = async (options: SearchOptions, trx: DB | DBTra
               palette: {
                 columns: { id: true },
                 with: {
-                  swatches: {}
+                  swatches: true
                 }
               }
             }
