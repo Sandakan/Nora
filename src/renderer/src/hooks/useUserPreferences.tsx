@@ -64,6 +64,7 @@ export function useUserPreferences() {
         | {
             presetName?: string;
             frequencyBands?: number[];
+            preAmpValue?: number;
             isEnabled?: boolean;
           }
     ) => {
@@ -83,13 +84,14 @@ export function useUserPreferences() {
         ];
         return window.api.settingsHelpers.saveUserEqualizerPreset({
           frequencyBands,
+          preAmpValue: presetData.preAmpValue,
           ...((presetData as { presetName?: string }).presetName
             ? { presetName: (presetData as { presetName?: string }).presetName }
             : {})
         });
       }
       return window.api.settingsHelpers.saveUserEqualizerPreset(
-        presetData as { frequencyBands?: number[]; isEnabled?: boolean }
+        presetData as { frequencyBands?: number[]; preAmpValue?: number; isEnabled?: boolean }
       );
     },
     onSuccess: () => {

@@ -1371,6 +1371,11 @@ impl PlayerEngine {
         eq.set_all_gains(gains);
     }
 
+    pub fn set_eq_pre_amp(&self, gain_db: f32) {
+        let mut eq = self.eq_chain.lock().unwrap();
+        eq.set_pre_amp_gain(gain_db);
+    }
+
     pub fn reset_eq(&self) {
         let mut eq = self.eq_chain.lock().unwrap();
         eq.reset_all_gains();

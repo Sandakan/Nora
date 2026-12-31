@@ -1,7 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
 
-// Import helper functions directly to avoid database initialization
-// These are pure functions that don't need mocking
 const ARTIST_SEPARATOR_REGEX = /[,&]/gm;
 
 const getArtistNamesFromSong = (artists?: string) => {
@@ -27,12 +25,6 @@ const getSongDurationFromSong = (duration?: number) => {
 const getAlbumInfoFromSong = (album?: string) => {
   if (album) return album;
   return undefined;
-};
-
-const getGenreInfoFromSong = (genres?: string[]) => {
-  if (Array.isArray(genres) && genres.length > 0) return genres;
-
-  return [];
 };
 
 describe('parseSong Helper Functions', () => {
@@ -230,69 +222,6 @@ describe('parseSong Helper Functions', () => {
       const longAlbum = 'A'.repeat(500);
       const result = getAlbumInfoFromSong(longAlbum);
       expect(result).toBe(longAlbum);
-    });
-  });
-
-  describe('getGenreInfoFromSong', () => {
-    test('should return genres array when provided', () => {
-      const result = getGenreInfoFromSong(['Rock', 'Pop']);
-      expect(result).toEqual(['Rock', 'Pop']);
-    });
-
-    test('should return single genre as array', () => {
-      const result = getGenreInfoFromSong(['Rock']);
-      expect(result).toEqual(['Rock']);
-    });
-
-    test('should return genres with special characters', () => {
-      const result = getGenreInfoFromSong(['Hip-Hop/Rap', 'R&B/Soul']);
-      expect(result).toEqual(['Hip-Hop/Rap', 'R&B/Soul']);
-    });
-
-    test('should return genres with unicode characters', () => {
-      const result = getGenreInfoFromSong(['J-Pop', 'K-Pop']);
-      expect(result).toEqual(['J-Pop', 'K-Pop']);
-    });
-
-    test('should return empty array for undefined input', () => {
-      const result = getGenreInfoFromSong(undefined);
-      expect(result).toEqual([]);
-    });
-
-    test('should return empty array for null input', () => {
-      const result = getGenreInfoFromSong(null as unknown as string[]);
-      expect(result).toEqual([]);
-    });
-
-    test('should return empty array for empty array', () => {
-      const result = getGenreInfoFromSong([]);
-      expect(result).toEqual([]);
-    });
-
-    test('should return empty array for non-array input', () => {
-      const result = getGenreInfoFromSong('Rock' as unknown as string[]);
-      expect(result).toEqual([]);
-    });
-
-    test('should preserve empty strings in array', () => {
-      const result = getGenreInfoFromSong(['Rock', '', 'Pop']);
-      expect(result).toEqual(['Rock', '', 'Pop']);
-    });
-
-    test('should handle array with many genres', () => {
-      const genres = Array.from({ length: 50 }, (_, i) => `Genre${i}`);
-      const result = getGenreInfoFromSong(genres);
-      expect(result).toEqual(genres);
-    });
-
-    test('should preserve whitespace in genre names', () => {
-      const result = getGenreInfoFromSong(['  Rock  ', 'Pop']);
-      expect(result).toEqual(['  Rock  ', 'Pop']);
-    });
-
-    test('should handle genres with numbers', () => {
-      const result = getGenreInfoFromSong(['80s Rock', '90s Pop']);
-      expect(result).toEqual(['80s Rock', '90s Pop']);
     });
   });
 });

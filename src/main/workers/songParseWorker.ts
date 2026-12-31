@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { parentPort, threadId } from 'worker_threads';
 
+import { normalizeGenres } from '@common/normalizeGenres';
 import { File } from 'node-taglib-sharp';
 import { Vibrant } from 'node-vibrant/node';
 import sharp from 'sharp';
@@ -256,8 +257,7 @@ const handleParseSong = async (req: ParseSongWorkerRequest): Promise<ParsedSongW
     const artists = getArtistNames(metadata.performers.join(', '));
     const albumArtists = getArtistNames(metadata.albumArtists.join(', '));
     const album = metadata.album || undefined;
-    const genres =
-      Array.isArray(metadata.genres) && metadata.genres.length > 0 ? metadata.genres : [];
+    const genres = normalizeGenres(metadata.genres);
 
     return {
       songPath: req.songPath,

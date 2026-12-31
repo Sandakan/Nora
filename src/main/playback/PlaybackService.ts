@@ -5,7 +5,7 @@ import sendAudioData, { recordSongPlayback } from '../core/sendAudioData';
 import sendAudioDataFromPath from '../core/sendAudioDataFromPath';
 import { getUserSettings } from '../db/queries/settings';
 import { getAllSongs } from '../db/queries/songs';
-import { getUserEqualizerPreset, saveUserEqualizerPreset } from '../db/queries/userPreferences';
+import { getUserEqualizerPreset } from '../db/queries/userPreferences';
 import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
 import logger from '../logger';
 import { getSongRadioQueue } from '../recommendations/recommendationEngine';
@@ -137,6 +137,7 @@ export class PlaybackService {
     ) {
       try {
         audioEngine.setEqGains(eqPreset.frequencyBands);
+        audioEngine.setEqPreAmp(eqPreset.preAmpValue ?? 0);
       } catch (err) {
         logger.warn('Failed to apply saved equalizer preset', { error: String(err) });
       }
@@ -546,14 +547,17 @@ export class PlaybackService {
     return audioEngine.getDefaultDevice();
   }
 
-  setEqualizer(gains: number[], presetName?: string): void {
+  setEqualizer(gains: number[], presetName?: string, preAmpValue?: number): void {
     audioEngine.setEqGains(gains);
-    void saveUserEqualizerPreset({
+    const hasPreAmp = typeof preAmpValue === 'number' && Number.isFinite(preAmpValue);
+    if (hasPreAmp) {
+      audioEngine.setEqPreAmp(preAmpValue);
+    }
+    this.persistence.saveEqualizer({
       frequencyBands: gains,
-      isEnabled: gains.some((g) => g !== 0),
+      ...(hasPreAmp ? { preAmpValue } : {}),
+      isEnabled: gains.some((g) => g !== 0) || (hasPreAmp && preAmpValue !== 0),
       ...(presetName ? { presetName } : {})
-    }).catch((err) => {
-      logger.warn('Failed to persist equalizer preset', { error: String(err) });
     });
   }
 

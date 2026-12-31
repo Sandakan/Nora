@@ -12,6 +12,7 @@ import {
   type PlaybackSessionPatch,
   type PlaybackSessionRow
 } from '../db/queries/playback';
+import { saveUserEqualizerPreset, type EqualizerPresetPatch } from '../db/queries/userPreferences';
 import logger from '../logger';
 
 export interface HydratedPlaybackData {
@@ -29,8 +30,8 @@ interface PersistenceChannel<TPatch> {
 }
 
 /**
- * Debounced write-behind persistence for playback_preferences, playback_session, and
- * playback_queue.
+ * Debounced write-behind persistence for playback_preferences, playback_session, playback_queue,
+ * and user_equalizer_preset.
  */
 export class PlaybackPersistence {
   private readonly prefsChannel: PersistenceChannel<PlaybackPreferencesPatch> = {
@@ -57,6 +58,14 @@ export class PlaybackPersistence {
     errorLabel: 'Failed to persist playback_queue'
   };
 
+  private readonly equalizerChannel: PersistenceChannel<EqualizerPresetPatch> = {
+    pending: null,
+    timer: null,
+    inFlight: null,
+    persist: (patch) => saveUserEqualizerPreset(patch),
+    errorLabel: 'Failed to persist user_equalizer_preset'
+  };
+
   async hydrate(): Promise<HydratedPlaybackData> {
     const [preferences, session, queue] = await Promise.all([
       getPlaybackPreferences(),
@@ -78,16 +87,26 @@ export class PlaybackPersistence {
     this.scheduleSave(this.queueChannel, patch, debounceMs);
   }
 
+  saveEqualizer(patch: EqualizerPresetPatch, debounceMs = 250): void {
+    this.scheduleSave(this.equalizerChannel, patch, debounceMs);
+  }
+
   async flush(): Promise<void> {
     await Promise.all([
       this.flushChannel(this.prefsChannel),
       this.flushChannel(this.sessionChannel),
-      this.flushChannel(this.queueChannel)
+      this.flushChannel(this.queueChannel),
+      this.flushChannel(this.equalizerChannel)
     ]);
   }
 
   dispose(): void {
-    for (const channel of [this.prefsChannel, this.sessionChannel, this.queueChannel]) {
+    for (const channel of [
+      this.prefsChannel,
+      this.sessionChannel,
+      this.queueChannel,
+      this.equalizerChannel
+    ]) {
       if (channel.timer) {
         clearTimeout(channel.timer);
         channel.timer = null;
