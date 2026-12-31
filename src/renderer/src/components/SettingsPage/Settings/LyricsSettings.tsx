@@ -8,6 +8,7 @@ import i18n from '../../../i18n';
 import Button from '../../Button';
 import Checkbox from '../../Checkbox';
 import Dropdown, { type DropdownOption } from '../../Dropdown';
+import CollapsibleSection from "./CollapsibleSection";
 
 const automaticallySaveLyricsOptions: DropdownOption<AutomaticallySaveLyricsTypes>[] = [
   {
@@ -47,13 +48,18 @@ const LyricsSettings = () => {
 
   return (
     <li
-      className="main-container audio-playback-settings-container mb-16"
+      className="main-container audio-playback-settings-container mb-4"
       id="audio-playback-settings-container"
     >
-      <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight mt-1 mb-4 flex items-center text-2xl font-medium">
+    <CollapsibleSection
+      defaultOpen={false}
+      title={
+      <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight flex items-center text-2xl font-medium">
         <span className="material-icons-round-outlined mr-2">notes</span>
         {t('settingsPage.lyrics')}
       </div>
+      }
+    >
       <ul className="marker:bg-font-color-highlight dark:marker:bg-dark-font-color-highlight list-disc pl-6">
         <li className="save-lyrics-automatically mb-4">
           <div className="description">{t('settingsPage.saveLyricsAutomaticallyDescription')}</div>
@@ -144,6 +150,7 @@ const LyricsSettings = () => {
           />
         </li>
       </ul>
+    </CollapsibleSection>
     </li>
   );
 };

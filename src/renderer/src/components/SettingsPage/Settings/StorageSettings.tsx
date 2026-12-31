@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import calculateElapsedTime from '../../../utils/calculateElapsedTime';
 import parseByteSizes from '../../../utils/parseByteSizes';
+import CollapsibleSection from "./CollapsibleSection";
 import Button from '../../Button';
 import UnparsableSongsSection from './UnparsableSongsSection';
 
@@ -64,11 +65,16 @@ const StorageSettings = () => {
   }%`;
 
   return (
-    <li className="main-container storage-settings-container mb-16" id="storage-settings-container">
-      <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight mt-1 mb-4 flex items-center text-2xl font-medium">
+    <li className="main-container storage-settings-container mb-4" id="storage-settings-container">
+    <CollapsibleSection
+      defaultOpen={false}
+      title={
+      <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight flex items-center text-2xl font-medium">
         <span className="material-icons-round-outlined mr-2">hard_drive</span>
         {t('settingsPage.storage')}
       </div>
+      }
+    >
       <p>{t('settingsPage.storageDescription')}</p>
 
       {storageMetrics && (
@@ -244,6 +250,7 @@ const StorageSettings = () => {
       )}
 
       <UnparsableSongsSection />
+    </CollapsibleSection>
     </li>
   );
 };

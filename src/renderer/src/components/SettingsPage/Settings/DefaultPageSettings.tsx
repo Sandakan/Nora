@@ -2,6 +2,7 @@ import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useTranslation } from 'react-i18next';
 
 import Dropdown from '../../Dropdown';
+import CollapsibleSection from './CollapsibleSection';
 
 const DefaultPageSettings = () => {
   const { preferences, setPreference } = useUiPreferences();
@@ -9,11 +10,16 @@ const DefaultPageSettings = () => {
   const { t } = useTranslation();
 
   return (
-    <li className="main-container mb-16" id="default-page-settings-container">
-      <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight mt-1 mb-4 flex items-center text-2xl font-medium">
+    <li className="main-container mb-4" id="default-page-settings-container">
+    <CollapsibleSection
+      defaultOpen={false}
+      title={
+      <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight flex items-center text-2xl font-medium">
         <span className="material-icons-round-outlined mr-2">home</span>
         {t('settingsPage.defaultPage')}
       </div>
+      }
+    >
       <ul className="marker:bg-background-color-3 dark:marker:bg-background-color-3 list-disc pl-6">
         <li className="default-page-dropdown-container">
           <div className="description"> {t('settingsPage.changeDefaultPageDescription')}</div>
@@ -37,6 +43,7 @@ const DefaultPageSettings = () => {
           />
         </li>
       </ul>
+    </CollapsibleSection>
     </li>
   );
 };
