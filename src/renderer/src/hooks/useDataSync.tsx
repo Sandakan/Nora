@@ -58,7 +58,9 @@ export function useDataSync(): void {
           'songs/artworks',
           'songs/palette',
           'songs/likes',
-          'songs/dislikes'
+          'songs/dislikes',
+          'blacklist/songBlacklist',
+          'blacklist/folderBlacklist'
         ];
         if (songAndHomeEvents.includes(dataEvent.dataType)) {
           queryClient.invalidateQueries({ queryKey: songQuery._def });
