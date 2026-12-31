@@ -32,7 +32,7 @@ export const songQuery = createQueryKeys('songs', {
     preserveIdOrder?: boolean;
   }) => {
     const { songIds, sortType, filterType, preserveIdOrder = false } = data;
-    const keySongIds = preserveIdOrder ? songIds : [...songIds].sort();
+    const keySongIds = preserveIdOrder ? songIds : [...songIds].sort((a, b) => a - b);
     return {
       queryKey: [
         // Do NOT mutate the incoming array; copy before sort when order does not matter
