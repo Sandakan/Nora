@@ -461,6 +461,8 @@ const playlistsData = {
     ipcRenderer.invoke('app/renameAPlaylist', playlistId, newName),
   removeSongFromPlaylist: (playlistId: number, songId: number): PromiseFunctionReturn =>
     ipcRenderer.invoke('app/removeSongFromPlaylist', playlistId, songId),
+  reorderPlaylistSongs: (playlistId: number, orderedSongIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('app/reorderPlaylistSongs', playlistId, orderedSongIds),
   removePlaylists: (playlistIds: number[]) =>
     ipcRenderer.invoke('app/removePlaylists', playlistIds),
   getArtworksForMultipleArtworksCover: (

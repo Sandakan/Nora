@@ -5,6 +5,7 @@ export const songSortTypes = [
   'aToZ',
   'zToA',
   'addedOrder',
+  'customOrder',
   'dateAddedAscending',
   'dateAddedDescending',
   'dateModifiedAscending',
@@ -105,6 +106,11 @@ export const songSortOptions: DropdownOption<SongSortTypes>[] = [
     label: i18n.t('sortTypes.leastSkipped'),
     value: 'leastSkipped'
   }
+];
+
+export const playlistSongSortOptions: DropdownOption<SongSortTypes>[] = [
+  { label: i18n.t('sortTypes.customOrder'), value: 'customOrder' },
+  ...songSortOptions
 ];
 
 export const songFilterOptions: DropdownOption<SongFilterTypes>[] = [

@@ -29,16 +29,26 @@ export const songQuery = createQueryKeys('songs', {
     songIds: number[];
     sortType: SongSortTypes;
     filterType?: SongFilterTypes;
+    preserveIdOrder?: boolean;
   }) => {
-    const { songIds, sortType, filterType } = data;
+    const { songIds, sortType, filterType, preserveIdOrder = false } = data;
+    const keySongIds = preserveIdOrder ? songIds : [...songIds].sort((a, b) => a - b);
     return {
       queryKey: [
-        // Do NOT mutate the incoming array; copy before sort for cache key stability
-        `songIds=${[...songIds].sort().join(',')}`,
+        // Do NOT mutate the incoming array; copy before sort when order does not matter
+        `songIds=${keySongIds.join(',')}`,
         `sortType=${sortType}`,
-        `filterType=${filterType}`
+        `filterType=${filterType}`,
+        `preserveIdOrder=${preserveIdOrder}`
       ],
-      queryFn: () => window.api.audioLibraryControls.getSongInfo(songIds, sortType, filterType)
+      queryFn: () =>
+        window.api.audioLibraryControls.getSongInfo(
+          songIds,
+          sortType,
+          filterType,
+          undefined,
+          preserveIdOrder
+        )
     };
   },
   singleSongInfo: (data: { songId: number }) => {
