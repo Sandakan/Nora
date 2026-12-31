@@ -3,7 +3,10 @@ import { Link, RouterProvider, createHashHistory, createRouter } from '@tanstack
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import './i18n';
+import i18n from './i18n';
+import { getNavigationHistoryTracker } from './other/navigationHistory';
+import { settingsQuery } from './queries/settings';
+import { userPreferencesQuery } from './queries/userPreferences';
 // Import the generated route tree
 import { routeTree } from './routeTree.gen';
 
@@ -27,6 +30,7 @@ export const queryClient = new QueryClient({
 });
 
 const history = createHashHistory();
+getNavigationHistoryTracker(history);
 // Create a new router instance
 export const router = createRouter({
   routeTree,
@@ -89,15 +93,49 @@ router.subscribe('onRendered', () => {
   return window.api.windowControls.changePlayerType('normal');
 });
 
-root.render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      {ReactQueryDevtools && (
-        <Suspense fallback={null}>
-          <ReactQueryDevtools />
-        </Suspense>
-      )}
-    </QueryClientProvider>
-  </StrictMode>
-);
+async function bootstrap() {
+  try {
+    const [settingsResult] = await Promise.allSettled([
+      queryClient.query({
+        ...settingsQuery.all,
+        staleTime: Infinity
+      }),
+      queryClient.query({
+        ...userPreferencesQuery.keyboardShortcuts,
+        staleTime: Infinity
+      })
+    ]);
+
+    if (settingsResult.status === 'fulfilled' && settingsResult.value?.language) {
+      const requestedLanguage = settingsResult.value.language;
+      try {
+        await i18n.changeLanguage(requestedLanguage);
+      } catch (langError) {
+        console.warn(
+          `[i18n] Failed to switch to language '${requestedLanguage}'. Falling back to 'en'.`,
+          langError
+        );
+        await i18n.changeLanguage('en');
+      }
+    }
+  } catch (error) {
+    console.error('Failed during renderer bootstrap preloading:', error);
+  } finally {
+    root.render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+          {ReactQueryDevtools && (
+            <Suspense fallback={null}>
+              <ReactQueryDevtools />
+            </Suspense>
+          )}
+        </QueryClientProvider>
+      </StrictMode>
+    );
+  }
+}
+
+bootstrap().catch((error) => {
+  console.error('Fatal error during renderer bootstrap:', error);
+});

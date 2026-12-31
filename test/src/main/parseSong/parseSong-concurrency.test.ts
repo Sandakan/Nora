@@ -41,7 +41,9 @@ vi.mock('../../../../src/main/main', () => ({
 }));
 
 vi.mock('../../../../src/main/other/artworks', () => ({
-  storeArtworks: vi.fn()
+  prepareArtworkFiles: vi.fn(),
+  persistPreparedArtworks: vi.fn(),
+  cleanupPreparedArtworks: vi.fn()
 }));
 
 vi.mock('../../../../src/main/other/generatePalette', () => ({
@@ -88,7 +90,8 @@ describe('parseSong Concurrency and State Management', () => {
     const taglib = await import('node-taglib-sharp');
     const { isSongWithPathAvailable, saveSong } =
       await import('../../../../src/main/db/queries/songs');
-    const { storeArtworks } = await import('../../../../src/main/other/artworks');
+    const { prepareArtworkFiles, persistPreparedArtworks, cleanupPreparedArtworks } =
+      await import('../../../../src/main/other/artworks');
     const { linkArtworksToSong } = await import('../../../../src/main/db/queries/artworks');
     const manageAlbumsOfParsedSong = (
       await import('../../../../src/main/parseSong/manageAlbumsOfParsedSong')
@@ -107,7 +110,15 @@ describe('parseSong Concurrency and State Management', () => {
     vi.mocked(taglib.File.createFromPath).mockReturnValue(createMockSongMetadata() as any);
     vi.mocked(isSongWithPathAvailable).mockResolvedValue(false);
     vi.mocked(saveSong).mockResolvedValue(createMockSongData() as any);
-    vi.mocked(storeArtworks).mockResolvedValue(createMockArtworkData() as any);
+    vi.mocked(prepareArtworkFiles).mockResolvedValue({
+      isDefaultArtwork: true,
+      artworkPath: 'nora://localfiles/default.webp',
+      optimizedArtworkPath: 'nora://localfiles/default.webp',
+      realArtworkPath: 'default.webp',
+      realOptimizedArtworkPath: 'default.webp'
+    });
+    vi.mocked(persistPreparedArtworks).mockResolvedValue(createMockArtworkData() as any);
+    vi.mocked(cleanupPreparedArtworks).mockResolvedValue(undefined);
     vi.mocked(linkArtworksToSong).mockResolvedValue([] as any);
     vi.mocked(manageAlbumsOfParsedSong).mockResolvedValue(createMockAlbumManagerResult() as any);
     vi.mocked(manageArtistsOfParsedSong).mockResolvedValue(createMockArtistManagerResult() as any);
@@ -509,20 +520,22 @@ describe('parseSong Concurrency and State Management', () => {
   describe('Concurrent Artwork Processing', () => {
     test('should handle concurrent artwork storage for different songs', async () => {
       const paths = ['/artwork/song1.mp3', '/artwork/song2.mp3', '/artwork/song3.mp3'];
-      const { storeArtworks } = await import('../../../../src/main/other/artworks');
+      const { prepareArtworkFiles, persistPreparedArtworks } =
+        await import('../../../../src/main/other/artworks');
 
       const promises = paths.map((path) => parseSong(path));
 
       await Promise.all(promises);
 
-      // Each song should store artworks
-      expect(storeArtworks).toHaveBeenCalledTimes(3);
+      // Each song should prepare and persist artworks
+      expect(prepareArtworkFiles).toHaveBeenCalledTimes(3);
+      expect(persistPreparedArtworks).toHaveBeenCalledTimes(3);
     });
 
     test('should not mix up artwork data between concurrent parses', async () => {
       const songPath1 = '/artwork/unique1.mp3';
       const songPath2 = '/artwork/unique2.mp3';
-      const { storeArtworks } = await import('../../../../src/main/other/artworks');
+      const { persistPreparedArtworks } = await import('../../../../src/main/other/artworks');
 
       // Create distinct artwork data for each song
       const artwork1 = createMockArtworkData();
@@ -530,7 +543,7 @@ describe('parseSong Concurrency and State Management', () => {
       const artwork2 = createMockArtworkData();
       artwork2[0].id = 200;
 
-      vi.mocked(storeArtworks)
+      vi.mocked(persistPreparedArtworks)
         .mockResolvedValueOnce(artwork1 as any)
         .mockResolvedValueOnce(artwork2 as any);
 

@@ -47,12 +47,6 @@ export const songQuery = createQueryKeys('songs', {
       queryFn: () => window.api.audioLibraryControls.getSongInfo([data.songId])
     };
   },
-  similarTracks: (data: { songId: number }) => {
-    return {
-      queryKey: [data.songId],
-      queryFn: () => window.api.audioLibraryControls.getSimilarTracksForASong(data.songId)
-    };
-  },
   queue: (songIds: number[]) => {
     return {
       // Avoid mutating the provided queue array when building the cache key
@@ -86,5 +80,9 @@ export const songQuery = createQueryKeys('songs', {
       queryKey: [`sortType=${sortType}`, `start=${start}`, `end=${end}`, `limit=${limit}`],
       queryFn: () => window.api.audioLibraryControls.getAllHistorySongs(sortType, { start, end })
     };
-  }
+  },
+  fetchSimilarTracks: (data: { songId: number }) => ({
+    queryKey: ['similarTracks', data.songId],
+    queryFn: () => window.api.listenBrainz.getSimilarTracks(data.songId)
+  })
 });

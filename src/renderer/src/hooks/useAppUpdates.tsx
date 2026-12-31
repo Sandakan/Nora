@@ -1,17 +1,11 @@
 import { useCallback, useEffect } from 'react';
 
-import { releaseNotes, version } from '../../../../package.json';
-import { ReleaseNotesPrompt } from '../components/LazyPrompts';
-import { store } from '../store/store';
-import isLatestVersion from '../utils/isLatestVersion';
-import storage from '../utils/localStorage';
-import log from '../utils/log';
-import { parseChangelog } from '../utils/parseChangelog';
+import { dispatch, store } from '../store/store';
 
 /** Dependencies required by the useAppUpdates hook. */
 export interface AppUpdatesDependencies {
-  /** Function to show/hide prompt menu with content */
-  changePromptMenuData: (
+  /** Function to show/hide prompt menu with content (kept optional for backwards compatibility) */
+  changePromptMenuData?: (
     isVisible?: boolean,
     prompt?: React.ReactNode | null,
     className?: string
@@ -20,132 +14,88 @@ export interface AppUpdatesDependencies {
   isOnline: boolean;
 }
 
+const UPDATE_CHECK_INTERVAL_MS = 1000 * 60 * 15;
+const STARTUP_CHECK_DELAY_MS = 5000;
+
 /**
- * Custom hook to manage application update checking and notifications.
- *
- * This hook:
- *
- * - Checks for app updates on startup (after 5 seconds)
- * - Periodically checks for updates (every 15 minutes)
- * - Fetches latest version info from remote changelog
- * - Compares local version with remote version
- * - Shows release notes prompt when update is available
- * - Respects user preference to skip update notifications
- * - Updates app update state in the store
- * - Handles network errors gracefully
- *
- * Update states:
- *
- * - CHECKING: Currently checking for updates
- * - LATEST: App is up-to-date
- * - OLD: Update available
- * - ERROR: Failed to check for updates
- * - NO_NETWORK_CONNECTION: No internet connection
- *
- * @example
- *   ```tsx
- *   function App() {
- *     const { updateAppUpdatesState, checkForAppUpdates } = useAppUpdates({
- *       changePromptMenuData,
- *       isOnline
- *     });
- *
- *     // Manually trigger update check
- *     checkForAppUpdates();
- *   }
- *   ```;
- *
- * @param dependencies - Object containing required callback functions and state
- * @returns Object with update management functions
+ * Custom hook to synchronize application update state from the main process (`electron-updater`)
+ * and schedule background update checks.
  */
 export function useAppUpdates(dependencies: AppUpdatesDependencies) {
-  const { changePromptMenuData, isOnline } = dependencies;
+  const { isOnline } = dependencies;
 
-  /**
-   * Updates the app update state in the store.
-   *
-   * @param state - The new app update state
-   */
   const updateAppUpdatesState = useCallback((state: AppUpdatesState) => {
-    store.setState((prevData) => {
-      return {
-        ...prevData,
-        appUpdatesState: state
-      };
-    });
+    dispatch({ type: 'CHANGE_APP_UPDATES_DATA', data: state });
   }, []);
 
-  /**
-   * Checks for application updates by fetching the remote changelog.
-   *
-   * Process: 1. Checks if online 2. Fetches remote changelog JSON 3. Compares versions 4. Updates
-   * app state 5. Shows release notes if update available and not ignored
-   */
-  const checkForAppUpdates = useCallback(() => {
-    if (navigator.onLine) {
-      updateAppUpdatesState('CHECKING');
+  const updateAppUpdateInfo = useCallback((info: AppUpdateStatus) => {
+    dispatch({ type: 'CHANGE_APP_UPDATE_INFO', data: info });
+  }, []);
 
-      fetch(releaseNotes.md)
-        .then((res) => {
-          if (res.status === 200) return res.text();
-          throw new Error('response status is not 200');
-        })
-        .then((resText) => {
-          const res = parseChangelog(resText);
-          const isThereAnAppUpdate = !isLatestVersion(res.latestVersion.version, version);
+  const checkForAppUpdates = useCallback(
+    async (isManual = false): Promise<AppUpdateStatus> => {
+      if (!navigator.onLine) {
+        const offlineStatus: AppUpdateStatus = { state: 'NO_NETWORK_CONNECTION' };
+        updateAppUpdateInfo(offlineStatus);
+        return offlineStatus;
+      }
 
-          updateAppUpdatesState(isThereAnAppUpdate ? 'OLD' : 'LATEST');
-
-          if (isThereAnAppUpdate) {
-            // Check if user has chosen to skip notification for this version
-            const noUpdateNotificationForNewUpdate = storage.preferences.getPreferences(
-              'noUpdateNotificationForNewUpdate'
-            );
-            const isUpdateIgnored = noUpdateNotificationForNewUpdate !== res.latestVersion.version;
-
-            log('client has new updates', {
-              isThereAnAppUpdate,
-              noUpdateNotificationForNewUpdate,
-              isUpdateIgnored
-            });
-
-            // Show release notes prompt if update not ignored
-            if (isUpdateIgnored) {
-              changePromptMenuData(true, <ReleaseNotesPrompt />, 'release-notes px-8 py-4');
-            }
-          } else {
-            console.log('client is up-to-date.');
-          }
-
-          return undefined;
-        })
-        .catch((err) => {
-          console.error(err);
-          return updateAppUpdatesState('ERROR');
-        });
-    } else {
-      updateAppUpdatesState('NO_NETWORK_CONNECTION');
-      console.log(`couldn't check for app updates. Check the network connection.`);
-    }
-  }, [changePromptMenuData, updateAppUpdatesState]);
-
-  useEffect(
-    () => {
-      // Check for app updates on app startup after 5 seconds
-      const timeoutId = setTimeout(checkForAppUpdates, 5000);
-
-      // Check for app updates every 15 minutes
-      const intervalId = setInterval(checkForAppUpdates, 1000 * 60 * 15);
-
-      return () => {
-        clearTimeout(timeoutId);
-        clearInterval(intervalId);
-      };
+      const status = await window.api.appUpdates.checkForUpdates({ isManual });
+      updateAppUpdateInfo(status);
+      return status;
     },
-    // Re-run when online status changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isOnline]
+    [updateAppUpdateInfo]
   );
+
+  useEffect(() => {
+    const unsubscribe = window.api.appUpdates.onStatusChange((status) => {
+      updateAppUpdateInfo(status);
+    });
+
+    void window.api.appUpdates
+      .getStatus()
+      .then((status) => {
+        if (status) updateAppUpdateInfo(status);
+        return undefined;
+      })
+      .catch((err) => {
+        console.error('Failed to hydrate app update status:', err);
+      });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [updateAppUpdateInfo]);
+
+  useEffect(() => {
+    if (!isOnline) {
+      const currentState = store.state.appUpdatesState;
+      if (currentState !== 'DOWNLOADING' && currentState !== 'DOWNLOADED') {
+        updateAppUpdatesState('NO_NETWORK_CONNECTION');
+      }
+      return undefined;
+    }
+
+    const timeoutId = setTimeout(() => {
+      const currentState = store.state.appUpdatesState;
+      if (
+        currentState === 'UNKNOWN' ||
+        currentState === 'ERROR' ||
+        currentState === 'NO_NETWORK_CONNECTION'
+      ) {
+        void checkForAppUpdates(false);
+      }
+    }, STARTUP_CHECK_DELAY_MS);
+
+    const intervalId = setInterval(() => {
+      void checkForAppUpdates(false);
+    }, UPDATE_CHECK_INTERVAL_MS);
+
+    return () => {
+      clearTimeout(timeoutId);
+      clearInterval(intervalId);
+    };
+  }, [checkForAppUpdates, isOnline, updateAppUpdatesState]);
 
   return {
     updateAppUpdatesState,

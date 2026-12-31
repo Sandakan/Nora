@@ -1,4 +1,13 @@
+import path from 'path';
+
 import getBlacklistData from '@main/core/getBlacklistData';
+import { checkpointDatabase } from '@main/db/db';
+import { ensureFolderHierarchy, getRootFolders } from '@main/db/queries/folders';
+import {
+  dismissUnparsableSong,
+  getUnparsableSongs,
+  removeUnparsableSongByPath
+} from '@main/db/queries/unparsableSongs';
 import { app, BrowserWindow, ipcMain, powerMonitor, shell } from 'electron';
 
 import addArtworkToAPlaylist from './core/addArtworkToAPlaylist';
@@ -18,7 +27,6 @@ import exportAppData from './core/exportAppData';
 import exportPlaylist from './core/exportPlaylist';
 import fetchAlbumData from './core/fetchAlbumData';
 import fetchArtistData from './core/fetchArtistData';
-import fetchSongInfoFromLastFM from './core/fetchSongInfoFromLastFM';
 import { getAllFavoriteSongs } from './core/getAllFavoriteSongs';
 import { getAllHistorySongs } from './core/getAllHistorySongs';
 import getAllSongs from './core/getAllSongs';
@@ -44,13 +52,14 @@ import { resolveSeparateArtists } from './core/resolveSeparateArtists';
 import restoreBlacklistedFolders from './core/restoreBlacklistedFolder';
 import restoreBlacklistedSongs from './core/restoreBlacklistedSongs';
 import saveArtworkToSystem from './core/saveArtworkToSystem';
+import { saveLyricsToLrcFileWithDialog } from './core/saveLyricsToLrcFile';
 import sendAudioData from './core/sendAudioData';
 import sendAudioDataFromPath from './core/sendAudioDataFromPath';
 import sendPlaylistData from './core/sendPlaylistData';
 import sendSongID3Tags from './core/sendSongMetadata';
+import setSongReaction from './core/setSongReaction';
 import toggleBlacklistFolders from './core/toggleBlacklistFolders';
 import toggleLikeArtists from './core/toggleLikeArtists';
-import toggleLikeSongs from './core/toggleLikeSongs';
 import updateSongListeningData from './core/updateSongListeningData';
 import {
   addIgnoredArtist,
@@ -70,11 +79,13 @@ import {
   getUserEqualizerPreset,
   saveUserEqualizerPreset
 } from './db/queries/userPreferences';
+import { isPathInside } from './fs/folderPathUtils';
 import { removeDefaultAppProtocolFromFilePath } from './fs/resolveFilePaths';
-import logger, { logFilePath } from './logger';
+import logger, { logFilePath, toggleVerboseLogs } from './logger';
 import {
   allowScreenSleeping,
   changePlayerType,
+  dataUpdateEvent,
   getFolderLocation,
   getImagefileLocation,
   getRendererLogs,
@@ -91,13 +102,19 @@ import {
   updateHideWindowOnClose,
   updateTraySingleClickBehavior
 } from './main';
+import { clearDiscordRpcActivity } from './other/discordRPC';
 import { generatePalettes } from './other/generatePalette';
-import { flushScrobbleQueue } from './other/lastFm/flushScrobbleQueue';
-import getAlbumInfoFromLastFM from './other/lastFm/getAlbumInfoFromLastFM';
-import { getLastFmSessionStatus } from './other/lastFm/getLastFMAuthData';
-import getSimilarTracks from './other/lastFm/getSimilarTracks';
-import scrobbleSong from './other/lastFm/scrobbleSong';
-import sendNowPlayingSongDataToLastFM from './other/lastFm/sendNowPlayingSongDataToLastFM';
+import {
+  connectListenBrainz,
+  disconnectListenBrainz,
+  getListenBrainzSessionStatus
+} from './other/listenBrainz/auth';
+import { flushListenBrainzQueue } from './other/listenBrainz/flushQueue';
+import {
+  getAlbumOnlineInfoFromListenBrainz,
+  getSimilarTracksFromListenBrainz
+} from './other/listenBrainz/getOnlineInfo';
+import { tryToParseSong } from './parseSong/parseSong';
 import reParseSong from './parseSong/reParseSong';
 import { playbackService } from './playback';
 import {
@@ -106,6 +123,7 @@ import {
   getSongAudioFeatures,
   pauseBackgroundFeatureIndexer,
   resumeBackgroundFeatureIndexer,
+  setFeatureIndexingFastMode,
   reindexAudioFeatures
 } from './recommendations/featureIndexer';
 import {
@@ -115,7 +133,11 @@ import {
 } from './recommendations/recommendationEngine';
 import saveLyricsToSong from './saveLyricsToSong';
 import search from './search';
-import { downloadAppUpdate, quitAndInstallAppUpdate } from './update';
+import checkForUpdates, {
+  downloadAppUpdate,
+  getAppUpdateStatus,
+  quitAndInstallAppUpdate
+} from './update';
 import updateSongId3Tags, { isMetadataUpdatesPending } from './updateSong/updateSongId3Tags';
 import convertLyricsToPinyin from './utils/convertToPinyin';
 import convertLyricsToRomaja from './utils/convertToRomaja';
@@ -180,6 +202,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     powerMonitor.addListener('suspend', () => {
       logger.info('System is suspending. Pausing audio playback...');
       void playbackService.togglePlayback(false);
+      void checkpointDatabase();
     });
 
     // ipcMain.on('app/getSongPosition', (_, position: number) =>
@@ -198,8 +221,8 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       sendAudioDataFromPath(songPath)
     );
 
-    ipcMain.handle('app/toggleLikeSongs', (_, songIds: number[], likeSong?: boolean) =>
-      toggleLikeSongs(songIds, likeSong)
+    ipcMain.handle('app/setSongReaction', (_, songIds: number[], reaction?: SongReaction) =>
+      setSongReaction(songIds, reaction)
     );
 
     ipcMain.handle('app/toggleLikeArtists', (_, artistIds: number[], likeArtist?: boolean) =>
@@ -231,9 +254,15 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     // ipcMain.handle('app/saveUserData', (_, dataType: UserDataTypes, data: string) =>
     //   saveUserData(dataType, data)
     // );
-    ipcMain.handle('app/saveUserSettings', (_, settings: Partial<UserSettings>) => {
+    ipcMain.handle('app/saveUserSettings', (_, settings: UserSettingsUpdate) => {
       if (typeof settings.hideWindowOnClose === 'boolean') {
         updateHideWindowOnClose(settings.hideWindowOnClose);
+      }
+      if (settings.enableDiscordRPC === false) {
+        void clearDiscordRpcActivity(true);
+      }
+      if (typeof settings.saveVerboseLogs === 'boolean') {
+        toggleVerboseLogs(settings.saveVerboseLogs);
       }
       return saveUserSettings(settings);
     });
@@ -265,6 +294,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.handle('app/recommendations/resumeIndexing', () => resumeBackgroundFeatureIndexer());
 
+    ipcMain.handle('app/recommendations/setFastIndexing', (_, enabled: boolean) =>
+      setFeatureIndexingFastMode(Boolean(enabled))
+    );
+
     ipcMain.handle('app/recommendations/reindex', (_, mode: 'missing' | 'all') =>
       reindexAudioFeatures(mode)
     );
@@ -281,6 +314,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       const current = await getUserSettings();
       const updated = enable !== undefined ? enable : !current.enableSmartAutoPlay;
       await saveUserSettings({ enableSmartAutoPlay: updated });
+      void playbackService.refreshNextTrackPreload();
       return updated;
     });
 
@@ -290,7 +324,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       return shortcuts.shortcuts;
     });
 
-    ipcMain.handle('app/saveUserKeyboardShortcuts', (_, shortcuts: Record<string, string>) =>
+    ipcMain.handle('app/saveUserKeyboardShortcuts', (_, shortcuts: ShortcutOverrides) =>
       saveUserKeyboardShortcuts(shortcuts)
     );
 
@@ -346,7 +380,11 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/getStorageUsage', () => getStorageUsage());
     ipcMain.handle('app/getDatabaseMetrics', () => getDatabaseMetrics());
 
-    ipcMain.handle('app/getUserData', async () => await getUserSettings());
+    ipcMain.handle('app/getUserData', async () => {
+      const settings = await getUserSettings();
+      const { listenBrainzToken: _token, ...safeSettings } = settings;
+      return safeSettings;
+    });
     ipcMain.handle('app/getUserSettings', async () => await getUserSettings());
 
     ipcMain.handle(
@@ -387,6 +425,10 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       saveLyricsToSong(songPath, lyrics)
     );
 
+    ipcMain.handle('app/saveLyricsToLrcFile', (_, songPath: string, lyrics: SongLyrics) =>
+      saveLyricsToLrcFileWithDialog(songPath, lyrics)
+    );
+
     ipcMain.handle(
       'app/getSongInfo',
       (
@@ -397,12 +439,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
         limit?: number,
         preserveIdOrder = false
       ) => getSongInfo(songIds, sortType, filterType, limit, preserveIdOrder)
-    );
-
-    ipcMain.handle('app/getSimilarTracksForASong', (_, songId: number) => getSimilarTracks(songId));
-
-    ipcMain.handle('app/getAlbumInfoFromLastFM', (_, albumId: number) =>
-      getAlbumInfoFromLastFM(albumId)
     );
 
     ipcMain.handle('app/getSongListeningData', (_, songIds: number[]) => getListeningData(songIds));
@@ -420,20 +456,8 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.handle('app/generatePalettes', generatePalettes);
 
-    ipcMain.handle('app/scrobbleSong', (_, songId: number, startTimeInSecs: number) =>
-      scrobbleSong(songId, startTimeInSecs)
-    );
-
-    ipcMain.handle('app/sendNowPlayingSongDataToLastFM', (_, songId: number) =>
-      sendNowPlayingSongDataToLastFM(songId)
-    );
-
     ipcMain.handle('app/getArtistArtworks', (_, artistId: number) =>
       getArtistInfoFromNet(artistId)
-    );
-
-    ipcMain.handle('app/fetchSongInfoFromNet', (_, songTitle: string, songArtists: string[]) =>
-      fetchSongInfoFromLastFM(songTitle, songArtists)
     );
 
     ipcMain.handle(
@@ -544,6 +568,63 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       sendMessageToRenderer({ messageCode: 'RESYNC_SUCCESSFUL' });
     });
 
+    const retrySingleUnparsableSong = async (songPath: string): Promise<boolean> => {
+      try {
+        const roots = await getRootFolders();
+        const matchingRoot = roots.find((root) => isPathInside(songPath, root.path));
+        const folder = matchingRoot
+          ? await ensureFolderHierarchy(path.dirname(songPath), matchingRoot.path)
+          : undefined;
+        await tryToParseSong(songPath, folder?.id, false, true, false);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    ipcMain.handle('app/getUnparsableSongs', () => getUnparsableSongs());
+
+    ipcMain.handle('app/retryUnparsableSong', (_, songPath: string) =>
+      retrySingleUnparsableSong(songPath)
+    );
+
+    ipcMain.handle('app/retryAllUnparsableSongs', async () => {
+      const songsToRetry = await getUnparsableSongs();
+      let succeeded = 0;
+      let failed = 0;
+      for (const song of songsToRetry) {
+        const ok = await retrySingleUnparsableSong(song.path);
+        if (ok) succeeded += 1;
+        else failed += 1;
+      }
+      return { succeeded, failed };
+    });
+
+    ipcMain.handle('app/dismissUnparsableSong', async (_, id: number) => {
+      const updated = await dismissUnparsableSong(id);
+      if (updated) dataUpdateEvent('songs/unparsableSongs');
+      return updated;
+    });
+
+    ipcMain.on('app/revealUnparsableSongInFileExplorer', (_, songPath: string) => {
+      shell.showItemInFolder(songPath);
+    });
+
+    ipcMain.handle('app/deleteUnparsableSongFromSystem', async (_, songPath: string) => {
+      try {
+        await shell.trashItem(songPath);
+        await removeUnparsableSongByPath(songPath);
+        dataUpdateEvent('songs/unparsableSongs');
+        return { success: true };
+      } catch (error) {
+        logger.error('Failed to delete unparsable song from system.', { error, songPath });
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'Failed to delete file'
+        };
+      }
+    });
+
     ipcMain.handle('app/getBlacklistData', getBlacklistData);
 
     ipcMain.handle('app/blacklistSongs', (_, songIds: number[]) => blacklistSongs(songIds));
@@ -592,15 +673,7 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.on('app/openInBrowser', (_, url: string) => shell.openExternal(url));
 
-    ipcMain.on('app/loginToLastFmInBrowser', () =>
-      shell.openExternal(
-        `http://www.last.fm/api/auth/?api_key=${import.meta.env.MAIN_VITE_LAST_FM_API_KEY}&cb=nora://auth?service=lastfm`
-      )
-    );
-
-    ipcMain.handle('app/exportAppData', (_, localStorageData: string) =>
-      exportAppData(localStorageData)
-    );
+    ipcMain.handle('app/exportAppData', () => exportAppData());
 
     ipcMain.handle('app/exportPlaylist', (_, playlistId: number) => exportPlaylist(playlistId));
 
@@ -640,8 +713,6 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       getMusicFolderData(folderPaths, sortType)
     );
 
-    ipcMain.handle('app/getLastFmSessionStatus', () => getLastFmSessionStatus());
-
     ipcMain.handle('app/isMetadataUpdatesPending', (_, songPath: string) =>
       isMetadataUpdatesPending(removeDefaultAppProtocolFromFilePath(songPath))
     );
@@ -666,8 +737,31 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
           ? `App connected to the internet successfully`
           : `App disconnected from the internet`
       );
-      if (isConnected) flushScrobbleQueue();
+      if (isConnected) void flushListenBrainzQueue();
     });
+
+    ipcMain.handle(
+      'app/listenBrainz/connect',
+      async (_, token: string, serverUrl?: string | null) => {
+        const res = await connectListenBrainz(token, serverUrl);
+        if (res.success) void flushListenBrainzQueue();
+        return res;
+      }
+    );
+
+    ipcMain.handle('app/listenBrainz/disconnect', () => disconnectListenBrainz());
+
+    ipcMain.handle('app/listenBrainz/getSessionStatus', () => getListenBrainzSessionStatus());
+
+    ipcMain.handle('app/listenBrainz/flushQueue', () => flushListenBrainzQueue());
+
+    ipcMain.handle('app/listenBrainz/getOnlineAlbumInfo', (_, albumId: number) =>
+      getAlbumOnlineInfoFromListenBrainz(albumId)
+    );
+
+    ipcMain.handle('app/listenBrainz/getSimilarTracks', (_, songId: number) =>
+      getSimilarTracksFromListenBrainz(songId)
+    );
 
     ipcMain.handle('app/getArtworksForMultipleArtworksCover', (_, songIds: number[]) =>
       getArtworksForMultipleArtworksCover(songIds)
@@ -689,8 +783,14 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.on('app/restartApp', (_: unknown, reason: string) => restartApp(reason));
 
     // ? / / / / / / / / /  PLAYBACK SERVICE IPC  / / / / / / / / / / / /
-    ipcMain.handle('app/playback/getState', () => playbackService.getStateSnapshot());
-    ipcMain.handle('app/playback/getQueue', () => playbackService.getQueueSnapshot());
+    ipcMain.handle('app/playback/getState', async () => {
+      await playbackService.whenReady();
+      return playbackService.getStateSnapshot();
+    });
+    ipcMain.handle('app/playback/getQueue', async () => {
+      await playbackService.whenReady();
+      return playbackService.getQueueSnapshot();
+    });
     ipcMain.handle(
       'app/playback/playSong',
       (_, songId: number, autoPlay = true, chosenByUser = true) =>
@@ -762,10 +862,17 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     ipcMain.handle('app/playback/jumpToQueueIndex', (_, position: number, autoPlay = true) =>
       playbackService.jumpToQueueIndex(position, autoPlay)
     );
-    ipcMain.handle('app/playback/updateCurrentSongFavorite', (_, isFavorite: boolean) =>
-      playbackService.updateCurrentSongFavorite(isFavorite)
+    ipcMain.handle('app/playback/updateCurrentSongReaction', (_, reaction: SongReaction) =>
+      playbackService.updateCurrentSongReaction(reaction)
+    );
+    ipcMain.handle('app/playback/skipNextIfAvailable', () =>
+      playbackService.skipForwardIfNextAvailable()
     );
 
+    ipcMain.handle('app/getAppUpdateStatus', () => getAppUpdateStatus());
+    ipcMain.handle('app/checkForUpdates', async (_, options?: { isManual?: boolean }) =>
+      checkForUpdates(options)
+    );
     ipcMain.handle('app/downloadUpdate', async () => downloadAppUpdate());
     ipcMain.handle('app/quitAndInstallUpdate', () => quitAndInstallAppUpdate());
 

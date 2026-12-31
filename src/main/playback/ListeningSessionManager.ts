@@ -1,8 +1,14 @@
 import updateSongListeningData from '../core/updateSongListeningData';
 import logger from '../logger';
-import { setDiscordRpcActivity } from '../other/discordRPC';
-import scrobbleSong from '../other/lastFm/scrobbleSong';
-import sendNowPlayingSongDataToLastFM from '../other/lastFm/sendNowPlayingSongDataToLastFM';
+import { clearDiscordRpcActivity, setDiscordRpcActivity } from '../other/discordRPC';
+import {
+  NOW_PLAYING_DEBOUNCE_MS,
+  SCROBBLE_MAX_THRESHOLD_SECS,
+  SCROBBLE_MIN_DURATION_SECS,
+  SCROBBLE_RATIO_THRESHOLD
+} from '../other/listenBrainz/constants';
+import { sendNowPlayingToListenBrainz } from '../other/listenBrainz/sendNowPlaying';
+import { submitListen } from '../other/listenBrainz/submitListen';
 
 interface ActiveSession {
   songData: AudioPlayerData;
@@ -26,8 +32,7 @@ const truncateText = (text: string, maxLength: number) =>
 
 /**
  * Tracks active listening sessions in Main using monotonic elapsed time, records LISTEN / SKIP /
- * SEEK analytics to PGlite, dispatches Last.fm Now Playing & Scrobbles, and owns unified Discord
- * Rich Presence updates.
+ * SEEK analytics to PGlite, and owns unified Discord Rich Presence updates.
  */
 export class ListeningSessionManager {
   private session: ActiveSession | null = null;
@@ -59,12 +64,12 @@ export class ListeningSessionManager {
       startTimeSecs: Math.floor(Date.now() / 1000)
     };
 
-    if (songData.isKnownSource) {
+    if (songData.title?.trim()) {
       session.nowPlayingTimer = setTimeout(() => {
-        void sendNowPlayingSongDataToLastFM(songData.songId).catch((err) => {
-          logger.debug('Failed to send Now Playing to LastFM', { error: String(err) });
+        void sendNowPlayingToListenBrainz(songData).catch((err) => {
+          logger.debug('Failed to send Now Playing to ListenBrainz', { error: String(err) });
         });
-      }, 2500);
+      }, NOW_PLAYING_DEBOUNCE_MS);
     }
 
     this.session = session;
@@ -119,8 +124,18 @@ export class ListeningSessionManager {
     if (!session) return Promise.resolve();
     this.session = null;
 
-    if (session.nowPlayingTimer) clearTimeout(session.nowPlayingTimer);
-    if (session.scrobbleTimer) clearTimeout(session.scrobbleTimer);
+    if (session.nowPlayingTimer) {
+      clearTimeout(session.nowPlayingTimer);
+      session.nowPlayingTimer = undefined;
+    }
+    if (session.scrobbleTimer) {
+      clearTimeout(session.scrobbleTimer);
+      session.scrobbleTimer = undefined;
+    }
+
+    Promise.resolve(clearDiscordRpcActivity()).catch((error) => {
+      logger.debug('Failed to clear Discord RPC activity.', { error });
+    });
 
     this.commitElapsedTimeFor(session);
     this.evaluateThresholds(session);
@@ -178,15 +193,19 @@ export class ListeningSessionManager {
     if (!session.passedFullListenRange && accumulatedSecs >= duration * 0.9) {
       session.passedFullListenRange = true;
     }
+
+    const scrobbleThresholdSecs = Math.min(
+      duration * SCROBBLE_RATIO_THRESHOLD,
+      SCROBBLE_MAX_THRESHOLD_SECS
+    );
     if (
-      session.isKnownSource &&
-      duration > 30 &&
       !session.passedScrobblingRange &&
-      accumulatedSecs >= duration * 0.5
+      duration >= SCROBBLE_MIN_DURATION_SECS &&
+      accumulatedSecs >= scrobbleThresholdSecs
     ) {
       session.passedScrobblingRange = true;
-      void scrobbleSong(session.songData.songId, session.startTimeSecs).catch((err) => {
-        logger.debug('Failed to scrobble song', { error: String(err) });
+      void submitListen(session.songData, session.startTimeSecs).catch((err) => {
+        logger.debug('Failed to submit listen to ListenBrainz', { error: String(err) });
       });
     }
   }
@@ -201,19 +220,27 @@ export class ListeningSessionManager {
   private scheduleScrobbleTimer(): void {
     this.clearScrobbleTimer();
     const session = this.session;
-    if (!session || session.isPaused || !session.isKnownSource || session.duration <= 30) {
+    if (
+      !session ||
+      session.passedScrobblingRange ||
+      session.isPaused ||
+      session.duration < SCROBBLE_MIN_DURATION_SECS
+    ) {
       return;
     }
-    if (session.passedScrobblingRange) return;
 
-    const targetSecs = session.duration * 0.5;
-    const remainingAudioSecs = Math.max(0, targetSecs - session.accumulatedSecs);
-    const delayMs = Math.max(50, (remainingAudioSecs / Math.max(0.1, session.playbackRate)) * 1000);
+    const thresholdSecs = Math.min(
+      session.duration * SCROBBLE_RATIO_THRESHOLD,
+      SCROBBLE_MAX_THRESHOLD_SECS
+    );
+    const remainingAudioSecs = Math.max(0, thresholdSecs - session.accumulatedSecs);
+    const rate = session.playbackRate > 0 ? session.playbackRate : 1.0;
+    const delayMs = Math.max(0, Math.ceil((remainingAudioSecs / rate) * 1000));
 
     session.scrobbleTimer = setTimeout(() => {
-      if (this.session === session) {
-        this.commitElapsedTime();
-      }
+      if (this.session !== session) return;
+      this.commitElapsedTimeFor(session);
+      this.evaluateThresholds(session);
     }, delayMs);
   }
 
@@ -228,6 +255,9 @@ export class ListeningSessionManager {
       128
     );
 
+    const albumName = songData.album?.name;
+    const albumInfo = albumName && songData.year ? `${albumName} (${songData.year})` : albumName;
+
     const firstArtistWithArtwork = songData.artists?.find(
       (artist) => artist.onlineArtworkPaths?.picture_small
     );
@@ -238,12 +268,12 @@ export class ListeningSessionManager {
 
     const activity: DiscordActivity = {
       details: title,
-      state: artists,
-      assets: {
-        large_image: artworkLink ?? 'nora_logo',
-        small_image: artworkLink ?? 'song_artwork',
-        small_text: firstArtistWithArtwork ? firstArtistWithArtwork.name : 'Playing a song'
-      },
+      state: truncateText(albumInfo ? `${artists} • ${albumInfo}` : artists, 128),
+      statusDisplayType: 1,
+      largeImageKey: artworkLink ?? 'nora_logo',
+      largeImageText: albumInfo ? truncateText(albumInfo, 128) : undefined,
+      smallImageKey: artworkLink ?? 'song_artwork',
+      smallImageText: firstArtistWithArtwork ? firstArtistWithArtwork.name : 'Playing a song',
       buttons: [
         {
           label: 'Nora on GitHub',
@@ -254,10 +284,8 @@ export class ListeningSessionManager {
 
     if (!isPaused && Number.isFinite(positionSecs) && session.duration > 0) {
       const now = Date.now();
-      activity.timestamps = {
-        start: now - positionSecs * 1000,
-        end: now + Math.max(0, session.duration - positionSecs) * 1000
-      };
+      activity.startTimestamp = now - positionSecs * 1000;
+      activity.endTimestamp = now + Math.max(0, session.duration - positionSecs) * 1000;
     }
 
     Promise.resolve(setDiscordRpcActivity(activity)).catch((error) => {

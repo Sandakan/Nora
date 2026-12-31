@@ -4,7 +4,7 @@ import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
-import i18n, { supportedLanguagesDropdownOptions } from '../../../i18n';
+import { changeAppLanguage, supportedLanguagesDropdownOptions } from '../../../i18n';
 import Dropdown from '../../Dropdown';
 
 const LanguageSettings = () => {
@@ -31,29 +31,24 @@ const LanguageSettings = () => {
             name="supportedLanguagesDropdown"
             value={appLang}
             options={supportedLanguagesDropdownOptions}
-            onChange={(e) => {
+            onChange={async (e) => {
               const val = e.currentTarget.value as LanguageCodes;
 
-              i18n.reloadResources();
-              // if (i18n.languages.includes(val))
-              return i18n
-                .changeLanguage(val, (err) => {
-                  if (err) return console.warn(err);
-                  window.api.userData.saveUserData('language', val);
-                  return window.api.appControls.restartRenderer(`App language changed to ${val}`);
-                })
-                .then(() =>
-                  addNewNotifications([
-                    {
-                      id: 'languageChanged',
-                      content: t('notifications.languageChanged'),
-                      iconName: 'translate'
-                    }
-                  ])
-                );
-              // return console.error(`App doesn't support the selected language '${val}'`, {
-              //   supportedLanguages: i18n.languages
-              // });
+              const switched = await changeAppLanguage(val);
+              if (!switched) {
+                console.warn(`[i18n] Could not load language '${val}'; keeping current language.`);
+                return;
+              }
+
+              window.api.userData.saveUserData('language', val);
+              addNewNotifications([
+                {
+                  id: 'languageChanged',
+                  content: t('notifications.languageChanged'),
+                  iconName: 'translate'
+                }
+              ]);
+              window.api.appControls.restartRenderer(`App language changed to ${val}`);
             }}
           />
         </li>

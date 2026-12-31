@@ -43,7 +43,9 @@ vi.mock('../../../../src/main/main', () => ({
 }));
 
 vi.mock('../../../../src/main/other/artworks', () => ({
-  storeArtworks: vi.fn()
+  prepareArtworkFiles: vi.fn(),
+  persistPreparedArtworks: vi.fn(),
+  cleanupPreparedArtworks: vi.fn()
 }));
 
 vi.mock('../../../../src/main/other/generatePalette', () => ({
@@ -90,7 +92,8 @@ describe('parseSong', () => {
     const taglib = await import('node-taglib-sharp');
     const { isSongWithPathAvailable, saveSong } =
       await import('../../../../src/main/db/queries/songs');
-    const { storeArtworks } = await import('../../../../src/main/other/artworks');
+    const { prepareArtworkFiles, persistPreparedArtworks, cleanupPreparedArtworks } =
+      await import('../../../../src/main/other/artworks');
     const { linkArtworksToSong } = await import('../../../../src/main/db/queries/artworks');
     const manageAlbumsOfParsedSong = (
       await import('../../../../src/main/parseSong/manageAlbumsOfParsedSong')
@@ -115,9 +118,17 @@ describe('parseSong', () => {
     vi.mocked(saveSong).mockResolvedValue(
       createMockSongData() as unknown as Awaited<ReturnType<typeof saveSong>>
     );
-    vi.mocked(storeArtworks).mockResolvedValue(
-      createMockArtworkData() as unknown as Awaited<ReturnType<typeof storeArtworks>>
+    vi.mocked(prepareArtworkFiles).mockResolvedValue({
+      isDefaultArtwork: true,
+      artworkPath: 'nora://localfiles/default.webp',
+      optimizedArtworkPath: 'nora://localfiles/default.webp',
+      realArtworkPath: 'default.webp',
+      realOptimizedArtworkPath: 'default.webp'
+    });
+    vi.mocked(persistPreparedArtworks).mockResolvedValue(
+      createMockArtworkData() as unknown as Awaited<ReturnType<typeof persistPreparedArtworks>>
     );
+    vi.mocked(cleanupPreparedArtworks).mockResolvedValue(undefined);
     vi.mocked(linkArtworksToSong).mockResolvedValue(
       [] as unknown as Awaited<ReturnType<typeof linkArtworksToSong>>
     );
@@ -187,7 +198,8 @@ describe('parseSong', () => {
       await parseSong(songPath);
 
       const { saveSong } = await import('../../../../src/main/db/queries/songs');
-      const { storeArtworks } = await import('../../../../src/main/other/artworks');
+      const { prepareArtworkFiles, persistPreparedArtworks } =
+        await import('../../../../src/main/other/artworks');
       const { linkArtworksToSong } = await import('../../../../src/main/db/queries/artworks');
       const manageAlbumsOfParsedSong = (
         await import('../../../../src/main/parseSong/manageAlbumsOfParsedSong')
@@ -200,7 +212,8 @@ describe('parseSong', () => {
       ).default;
 
       expect(saveSong).toHaveBeenCalled();
-      expect(storeArtworks).toHaveBeenCalled();
+      expect(prepareArtworkFiles).toHaveBeenCalled();
+      expect(persistPreparedArtworks).toHaveBeenCalled();
       expect(linkArtworksToSong).toHaveBeenCalled();
       expect(manageAlbumsOfParsedSong).toHaveBeenCalled();
       expect(manageArtistsOfParsedSong).toHaveBeenCalled();
@@ -513,12 +526,8 @@ describe('parseSong', () => {
 
       await parseSong(songPath);
 
-      const { storeArtworks } = await import('../../../../src/main/other/artworks');
-      expect(storeArtworks).toHaveBeenCalledWith(
-        'songs',
-        expect.any(Uint8Array),
-        expect.anything()
-      );
+      const { prepareArtworkFiles } = await import('../../../../src/main/other/artworks');
+      expect(prepareArtworkFiles).toHaveBeenCalledWith('songs', expect.any(Uint8Array));
     });
 
     test('should pass undefined when no artwork present', async () => {
@@ -534,8 +543,8 @@ describe('parseSong', () => {
 
       await parseSong(songPath);
 
-      const { storeArtworks } = await import('../../../../src/main/other/artworks');
-      expect(storeArtworks).toHaveBeenCalledWith('songs', undefined, expect.anything());
+      const { prepareArtworkFiles } = await import('../../../../src/main/other/artworks');
+      expect(prepareArtworkFiles).toHaveBeenCalledWith('songs', undefined);
     });
 
     test('should link artworks to song', async () => {
@@ -544,12 +553,12 @@ describe('parseSong', () => {
       const mockArtworkData = createMockArtworkData();
 
       const { saveSong } = await import('../../../../src/main/db/queries/songs');
-      const { storeArtworks } = await import('../../../../src/main/other/artworks');
+      const { persistPreparedArtworks } = await import('../../../../src/main/other/artworks');
       vi.mocked(saveSong).mockResolvedValue(
         mockSongData as unknown as Awaited<ReturnType<typeof saveSong>>
       );
-      vi.mocked(storeArtworks).mockResolvedValue(
-        mockArtworkData as unknown as Awaited<ReturnType<typeof storeArtworks>>
+      vi.mocked(persistPreparedArtworks).mockResolvedValue(
+        mockArtworkData as unknown as Awaited<ReturnType<typeof persistPreparedArtworks>>
       );
 
       await parseSong(songPath);
@@ -562,6 +571,25 @@ describe('parseSong', () => {
         ],
         expect.anything()
       );
+    });
+
+    test('should clean up prepared artworks if DB transaction fails', async () => {
+      const songPath = '/test/tx-failure-song.mp3';
+      const { db } = await import('../../../../src/main/db/db');
+      const { prepareArtworkFiles, cleanupPreparedArtworks } =
+        await import('../../../../src/main/other/artworks');
+      const prepared = {
+        isDefaultArtwork: false,
+        artworkPath: 'nora://localfiles/art.webp',
+        optimizedArtworkPath: 'nora://localfiles/art-opt.webp',
+        realArtworkPath: 'art.webp',
+        realOptimizedArtworkPath: 'art-opt.webp'
+      };
+      vi.mocked(prepareArtworkFiles).mockResolvedValue(prepared);
+      vi.mocked(db.transaction).mockRejectedValueOnce(new Error('DB write failure'));
+
+      await expect(parseSong(songPath)).rejects.toThrow('DB write failure');
+      expect(cleanupPreparedArtworks).toHaveBeenCalledWith(prepared);
     });
   });
 

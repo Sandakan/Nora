@@ -19,8 +19,8 @@ vi.mock('@main/db/db', () => ({
         findFirst: vi.fn().mockResolvedValue(null),
         findMany: vi.fn().mockResolvedValue([])
       },
-      songSimilarities: { findMany: vi.fn().mockResolvedValue([]) },
-      songsLastfmTags: { findMany: vi.fn().mockResolvedValue([]) }
+      genresSongs: { findMany: vi.fn().mockResolvedValue([]) },
+      artistsSongs: { findMany: vi.fn().mockResolvedValue([]) }
     }
   }
 }));
@@ -162,6 +162,173 @@ describe('recommendationEngine helpers', () => {
 
       const queue = await getSongRadioQueue(1, 2);
       expect(queue).toEqual([2, 3]);
+    });
+
+    it('should boost similar songs that share local genres and artists', async () => {
+      const { db } = await import('@main/db/db');
+      const getSongInfo = (await import('../../../../src/main/core/getSongInfo')).default;
+
+      const seedVec = '(0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0)';
+      vi.mocked(db.query.songAudioFeatures.findFirst).mockResolvedValueOnce({
+        songId: 1,
+        featureVector: seedVec
+      } as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findFirst>>);
+
+      vi.mocked(db.query.songAudioFeatures.findMany).mockResolvedValueOnce([
+        { songId: 1, featureVector: seedVec },
+        { songId: 2, featureVector: seedVec },
+        { songId: 3, featureVector: seedVec }
+      ] as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findMany>>);
+
+      // Seed genres/artists vs candidate genres/artists
+      vi.mocked(db.query.genresSongs.findMany)
+        .mockResolvedValueOnce([{ genreId: 10 }] as unknown as Awaited<
+          ReturnType<typeof db.query.genresSongs.findMany>
+        >)
+        .mockResolvedValueOnce([{ songId: 2, genreId: 10 }] as unknown as Awaited<
+          ReturnType<typeof db.query.genresSongs.findMany>
+        >);
+
+      vi.mocked(db.query.artistsSongs.findMany)
+        .mockResolvedValueOnce([{ artistId: 20 }] as unknown as Awaited<
+          ReturnType<typeof db.query.artistsSongs.findMany>
+        >)
+        .mockResolvedValueOnce([{ songId: 2, artistId: 20 }] as unknown as Awaited<
+          ReturnType<typeof db.query.artistsSongs.findMany>
+        >);
+
+      vi.mocked(getSongInfo).mockResolvedValueOnce([
+        { songId: 2, title: 'Same Genre & Artist', isBlacklisted: false } as SongData,
+        { songId: 3, title: 'Acoustic Only', isBlacklisted: false } as SongData
+      ]);
+
+      const similar = await getSimilarSongsForTrack(1, 5);
+      expect(similar).toHaveLength(2);
+      expect(similar[0].song.songId).toBe(2);
+      expect(similar[0].matchType).toBe('genre');
+      expect(similar[0].score).toBeGreaterThan(similar[1].score);
+      expect(similar[1].matchType).toBe('acoustic');
+    });
+
+    it('should score personalized recommendations using acoustic + local genre + novelty', async () => {
+      const { db } = await import('@main/db/db');
+      const getSongInfo = (await import('../../../../src/main/core/getSongInfo')).default;
+
+      const seedVec = '(0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0)';
+      vi.mocked(db.query.songAudioFeatures.findMany)
+        .mockResolvedValueOnce([{ songId: 1, featureVector: seedVec }] as unknown as Awaited<
+          ReturnType<typeof db.query.songAudioFeatures.findMany>
+        >)
+        .mockResolvedValueOnce([
+          { songId: 2, featureVector: seedVec },
+          { songId: 3, featureVector: seedVec }
+        ] as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findMany>>);
+
+      vi.mocked(db.query.genresSongs.findMany)
+        .mockResolvedValueOnce([{ genreId: 10 }] as unknown as Awaited<
+          ReturnType<typeof db.query.genresSongs.findMany>
+        >)
+        .mockResolvedValueOnce([{ songId: 2, genreId: 10 }] as unknown as Awaited<
+          ReturnType<typeof db.query.genresSongs.findMany>
+        >);
+
+      vi.mocked(getSongInfo).mockResolvedValueOnce([
+        {
+          songId: 2,
+          title: 'Genre Match',
+          artists: [{ artistId: 1, name: 'Artist A' }],
+          isBlacklisted: false
+        } as SongData,
+        {
+          songId: 3,
+          title: 'No Genre Match',
+          artists: [{ artistId: 2, name: 'Artist B' }],
+          isBlacklisted: false
+        } as SongData
+      ]);
+
+      const recs = await getPersonalizedRecommendations({ limit: 5, sessionSeedSongIds: [1] });
+      expect(recs).toHaveLength(2);
+      expect(recs[0].song.songId).toBe(2);
+      expect(recs[0].score).toBeGreaterThan(recs[1].score);
+    });
+
+    it('should exclude disliked songs from personalized recommendations, similar tracks, and radio queues', async () => {
+      const { db } = await import('@main/db/db');
+      const getSongInfo = (await import('../../../../src/main/core/getSongInfo')).default;
+
+      const seedVec = '(0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0)';
+      const dislikedVec = '(0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0)';
+      const okVec = '(0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0.8,0)';
+
+      vi.mocked(db.query.songs.findMany).mockImplementation((async (opts?: {
+        where?: Record<string, unknown>;
+      }) => {
+        if (opts?.where?.reaction === 'disliked') return [{ id: 2 }];
+        if (opts?.where?.OR) return [{ id: 2 }];
+        return [];
+      }) as never);
+
+      // 1. Radio queue excludes song 2 even though it is closest to seed 1
+      vi.mocked(db.query.songAudioFeatures.findFirst).mockResolvedValueOnce({
+        songId: 1,
+        featureVector: seedVec
+      } as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findFirst>>);
+      vi.mocked(db.query.songAudioFeatures.findMany).mockResolvedValueOnce([
+        { songId: 1, featureVector: seedVec },
+        { songId: 2, featureVector: dislikedVec },
+        { songId: 3, featureVector: okVec }
+      ] as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findMany>>);
+
+      const radio = await getSongRadioQueue(1, 5);
+      expect(radio).toEqual([3]);
+
+      // 2. Similar tracks excludes song 2
+      vi.mocked(db.query.songAudioFeatures.findFirst).mockResolvedValueOnce({
+        songId: 1,
+        featureVector: seedVec
+      } as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findFirst>>);
+      vi.mocked(db.query.songAudioFeatures.findMany).mockResolvedValueOnce([
+        { songId: 1, featureVector: seedVec },
+        { songId: 2, featureVector: dislikedVec },
+        { songId: 3, featureVector: okVec }
+      ] as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findMany>>);
+      vi.mocked(getSongInfo).mockResolvedValueOnce([
+        {
+          songId: 3,
+          title: 'Eligible Track',
+          isBlacklisted: false,
+          reaction: 'neutral'
+        } as SongData
+      ]);
+
+      const similar = await getSimilarSongsForTrack(1, 5);
+      expect(similar.map((s) => s.song.songId)).toEqual([3]);
+
+      // 3. Personalized recommendations excludes song 2
+      vi.mocked(db.query.songAudioFeatures.findMany)
+        .mockResolvedValueOnce([
+          { songId: 1, featureVector: seedVec },
+          { songId: 2, featureVector: dislikedVec }
+        ] as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findMany>>)
+        .mockResolvedValueOnce([
+          { songId: 2, featureVector: dislikedVec },
+          { songId: 3, featureVector: okVec }
+        ] as unknown as Awaited<ReturnType<typeof db.query.songAudioFeatures.findMany>>);
+      vi.mocked(getSongInfo).mockResolvedValueOnce([
+        {
+          songId: 3,
+          title: 'Eligible Rec',
+          artists: [{ artistId: 1, name: 'Artist' }],
+          isBlacklisted: false,
+          reaction: 'neutral'
+        } as SongData
+      ]);
+
+      const recs = await getPersonalizedRecommendations({ limit: 5, sessionSeedSongIds: [1] });
+      expect(recs.map((r) => r.song.songId)).toEqual([3]);
+
+      vi.mocked(db.query.songs.findMany).mockResolvedValue([]);
     });
   });
 });

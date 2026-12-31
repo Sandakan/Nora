@@ -48,7 +48,14 @@ const applyThumbarButtons = (
   isPlaying: boolean,
   attempt = 0
 ) => {
-  if (!mainWindow || mainWindow.isDestroyed() || process.platform !== 'win32') return;
+  if (
+    !mainWindow ||
+    mainWindow.isDestroyed() ||
+    !mainWindow.isVisible() ||
+    process.platform !== 'win32'
+  ) {
+    return;
+  }
 
   const isDarkMode = nativeTheme.shouldUseDarkColors;
   const applied = mainWindow.setThumbarButtons([
@@ -86,6 +93,16 @@ const applyThumbarButtons = (
       }
     }
   ]);
+
+  logger.debug('Applied taskbar thumbnail buttons.', {
+    applied,
+    attempt,
+    isVisible: mainWindow.isVisible(),
+    isMinimized: mainWindow.isMinimized(),
+    isDarkMode,
+    isPlaybackSupported,
+    isPlaying
+  });
 
   if (!applied) {
     if (attempt < MAX_THUMBAR_RETRIES) {

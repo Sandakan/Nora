@@ -1,14 +1,11 @@
-import path from 'path';
-
 import { getAllFolders, upsertFolder } from '@main/db/queries/folders';
 
 import { normalizeFolderPath, toPathKey } from '../fs/folderPathUtils';
 import { startWatchingRoot } from '../fs/folderWatcherManager';
 import parseFolderStructuresForSongPaths from '../fs/parseFolderStructuresForSongPaths';
 import logger from '../logger';
-import { dataUpdateEvent, sendMessageToRenderer } from '../main';
-import { generatePalettes } from '../other/generatePalette';
-import { tryToParseSong } from '../parseSong/parseSong';
+import { dataUpdateEvent } from '../main';
+import { ingestSongsWithWorkers } from '../parseSong/ingestSongsPipeline';
 import { timeEnd, timeStart } from '../utils/measureTimeUsage';
 
 const filterExistingStructures = (
@@ -59,35 +56,22 @@ const addMusicFromFolderStructures = async (
   const songPathsData = await parseFolderStructuresForSongPaths(eligibleStructures);
 
   const startTime = timeStart();
-  for (let i = 0; i < songPathsData.length; i += 1) {
-    if (abortSignal?.aborted) {
-      logger.warn('Parsing songs in music folders aborted by an abortController signal.', {
-        reason: abortSignal?.reason
-      });
-      break;
+  const summary = await ingestSongsWithWorkers(
+    songPathsData.map((songPathData) => ({
+      songPath: songPathData.songPath,
+      folderId: songPathData.folder.id
+    })),
+    {
+      abortSignal,
+      emitProgress: true,
+      noRendererMessages: songPathsData.length > 10,
+      scheduleFallbackPalettes: true
     }
-
-    const songPathData = songPathsData[i];
-    try {
-      await tryToParseSong(songPathData.songPath, songPathData.folder.id, false, false, i >= 10);
-      sendMessageToRenderer({
-        messageCode: 'AUDIO_PARSING_PROCESS_UPDATE',
-        data: { total: songPathsData.length, value: i + 1 }
-      });
-    } catch (error) {
-      logger.error(`Failed to parse '${path.basename(songPathData.songPath)}'.`, {
-        error,
-        songPath: songPathData.songPath
-      });
-    }
-  }
+  );
   timeEnd(startTime, 'Time to parse the whole folder');
-  if (songPathsData.length > 0) {
-    setTimeout(generatePalettes, 1500);
-  }
 
   logger.debug(
-    `Successfully parsed ${songPathsData.length} songs from the selected music folders.`,
+    `Successfully parsed ${summary.committed} of ${songPathsData.length} songs from the selected music folders (skipped=${summary.skippedExisting}, failed=${summary.failed}).`,
     {
       folderPaths: eligibleStructures.map((x) => x.path)
     }

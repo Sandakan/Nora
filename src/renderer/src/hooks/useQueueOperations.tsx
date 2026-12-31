@@ -147,6 +147,6 @@ export const useQueueOperations = () => {
     toggleShuffle,
     playSongAtPosition
     // ⚠️ State removed - use store selectors instead:
-    // const queueData = useStore(store, (state) => state.queue);
+    // const queueData = useSelector(store, (state) => state.queue);
   };
 };

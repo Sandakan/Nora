@@ -1,5 +1,6 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import {
   type CSSProperties,
   type ChangeEvent,
@@ -24,8 +25,8 @@ type Props = {
 };
 
 const SeekBarSlider = (props: Props) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
 
   const { updateSongPosition } = useContext(AppUpdateContext);
 

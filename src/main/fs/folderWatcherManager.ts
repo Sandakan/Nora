@@ -1,11 +1,13 @@
 import path from 'path';
 
 import { ensureFolderHierarchy, getFolderFromPath, getRootFolders } from '@main/db/queries/folders';
+import { isSongWithPathAvailable } from '@main/db/queries/songs';
+import { removeUnparsableSongByPath } from '@main/db/queries/unparsableSongs';
 import chokidar, { type FSWatcher } from 'chokidar';
 
 import removeMusicFolder from '../core/removeMusicFolder';
 import logger from '../logger';
-import { sendMessageToRenderer } from '../main';
+import { dataUpdateEvent, sendMessageToRenderer } from '../main';
 import { tryToParseSong } from '../parseSong/parseSong';
 import reParseSong from '../parseSong/reParseSong';
 import removeSongsFromLibrary from '../removeSongsFromLibrary';
@@ -52,8 +54,8 @@ export const startWatchingRoot = (rootPath: string): void => {
     ignoreInitial: true,
     persistent: true,
     awaitWriteFinish: {
-      stabilityThreshold: 1000,
-      pollInterval: 200
+      stabilityThreshold: 2500,
+      pollInterval: 250
     }
   });
 
@@ -65,14 +67,19 @@ export const startWatchingRoot = (rootPath: string): void => {
       `add:${toPathKey(filePath)}`,
       async () => {
         const folder = await ensureFolderHierarchy(path.dirname(filePath), normalizedRoot);
-        await tryToParseSong(
-          filePath,
-          folder.id,
-          false,
-          true,
-          false,
-          watcherAbortController.signal
-        );
+        try {
+          await tryToParseSong(
+            filePath,
+            folder.id,
+            false,
+            true,
+            false,
+            watcherAbortController.signal,
+            { retryIncompleteFile: true }
+          );
+        } catch (error) {
+          logger.warn('Failed to parse added file from folder watcher.', { error, filePath });
+        }
       },
       50
     );
@@ -85,7 +92,31 @@ export const startWatchingRoot = (rootPath: string): void => {
 
     scheduleDebounced(`change:${toPathKey(filePath)}`, async () => {
       if (isMetadataUpdatesPending(filePath)) return;
-      await reParseSong(filePath);
+      const isSongAvailable = await isSongWithPathAvailable(filePath);
+      if (isSongAvailable) {
+        await reParseSong(filePath);
+        return;
+      }
+
+      // If `add` fired while the file was still being downloaded and failed, `change` acts as a
+      // recovery path once the download completes.
+      const folder = await ensureFolderHierarchy(path.dirname(filePath), normalizedRoot);
+      try {
+        await tryToParseSong(
+          filePath,
+          folder.id,
+          false,
+          true,
+          false,
+          watcherAbortController.signal,
+          { retryIncompleteFile: true }
+        );
+      } catch (error) {
+        logger.warn('Failed to parse changed file from folder watcher fallback.', {
+          error,
+          filePath
+        });
+      }
     });
   });
 
@@ -94,6 +125,10 @@ export const startWatchingRoot = (rootPath: string): void => {
     if (!isSupportedMusicFile(filePath)) return;
 
     scheduleDebounced(`unlink:${toPathKey(filePath)}`, async () => {
+      const removedUnparsable = await removeUnparsableSongByPath(filePath);
+      if (removedUnparsable) {
+        dataUpdateEvent('songs/unparsableSongs');
+      }
       await removeSongsFromLibrary([filePath], watcherAbortController.signal);
       sendMessageToRenderer({
         messageCode: 'SONG_DELETED',

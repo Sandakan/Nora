@@ -1,11 +1,14 @@
+import os from 'os';
+import path from 'path';
+
 import { vi } from 'vitest';
 
 // Mock Electron app globally for all tests
 vi.mock('electron', () => ({
   app: {
     getPath: vi.fn((name: string) => {
-      if (name === 'userData') return '/mock/user/data';
-      return '/mock/path';
+      if (name === 'userData') return path.join(os.tmpdir(), 'nora-test-user-data');
+      return path.join(os.tmpdir(), 'nora-test-path');
     }),
     isPackaged: false,
     on: vi.fn(),
@@ -15,6 +18,9 @@ vi.mock('electron', () => ({
   ipcMain: {
     handle: vi.fn(),
     on: vi.fn()
+  },
+  net: {
+    fetch: vi.fn((...args: Parameters<typeof fetch>) => globalThis.fetch(...args))
   }
 }));
 
@@ -122,7 +128,7 @@ if (typeof globalThis.window === 'undefined') {
       playerControls: {
         songPlaybackStateChange: vi.fn(),
         toggleSongPlayback: vi.fn(),
-        toggleLikeSongs: vi.fn()
+        setSongReaction: vi.fn()
       },
       quitEvent: {
         beforeQuitEvent: vi.fn(),

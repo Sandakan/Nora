@@ -1,25 +1,25 @@
 import { lazy, useCallback, useContext } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import type { ParsedSimilarTrack } from '../../../../types/last_fm_similar_tracks_api';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 
 const OpenLinkConfirmPrompt = lazy(() => import('../OpenLinkConfirmPrompt'));
 
-type Props = Omit<ParsedSimilarTrack, 'songData' | 'match'> & {
+interface Props {
+  title: string;
+  artists?: string[];
+  url: string;
   index?: number;
-};
+}
 
-const UnAvailableTrack = (props: Props) => {
+const UnAvailableTrack = ({ title, artists = [], url, index }: Props) => {
   const { changePromptMenuData } = useContext(AppUpdateContext);
   const { t } = useTranslation();
-
-  const { title, artists = [], url, index } = props;
 
   const handleButtonClick = useCallback(() => {
     return changePromptMenuData(
       true,
-      <OpenLinkConfirmPrompt link={url} title={`View '${title}' in Last.Fm`} />,
+      <OpenLinkConfirmPrompt link={url} title={`View '${title}' on ListenBrainz`} />,
       'confirm-link-direct'
     );
   }, [changePromptMenuData, title, url]);
@@ -27,8 +27,10 @@ const UnAvailableTrack = (props: Props) => {
   return (
     <button
       type="button"
-      className="bg-background-color-2 dark:bg-dark-background-color-2 dark:text-font-color-white mr-3 mb-2 flex items-center rounded-3xl px-4 py-1 last:mr-0"
-      title={t('artistInfoPage.viewInLastFm', { name: title })}
+      className="bg-background-color-2 dark:bg-dark-background-color-2 dark:text-font-color-white mr-3 mb-2 flex cursor-pointer items-center rounded-3xl px-4 py-1 last:mr-0"
+      title={t('listenBrainz.openTrackOnListenBrainz', "View '{{title}}' on ListenBrainz", {
+        title
+      })}
       onClick={handleButtonClick}
     >
       <span className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight mr-2 text-lg">

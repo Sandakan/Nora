@@ -3,11 +3,13 @@ import logger from '@main/logger';
 
 import getSongInfo from '../core/getSongInfo';
 
+export type RecommendationMatchType = 'acoustic' | 'circadian' | 'rediscovery' | 'genre';
+
 export interface RecommendedSongResult {
   song: SongData;
   score: number;
   reason: string;
-  matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag';
+  matchType: RecommendationMatchType;
 }
 
 export interface PersonalizedRecommendationOptions {
@@ -74,11 +76,19 @@ export const getCircadianTimeBlock = (hour: number) => {
   return { label: 'Late Night Vibe', blockStart: 22, blockEnd: 5 };
 };
 
+const getExcludedRecommendationSongIds = async (): Promise<Set<number>> => {
+  const excludedRows = await db.query.songs.findMany({
+    where: { OR: [{ isBlacklisted: true }, { reaction: 'disliked' }] },
+    columns: { id: true }
+  });
+  return new Set(excludedRows.map((s) => s.id));
+};
+
 /**
  * Multi-Horizon Personalized Recommendation Scorer. Combines Session Seeds (0.40), Circadian
  * Time-of-Day (0.25), Long-Term Favorites & High-Completion History (0.35), minus Skip Penalties
- * (-0.35). Scores candidate library songs across acoustic Euclidean distance, Last.fm graph
- * connections, genre/tag overlap, and library novelty. Applies MMR artist diversity.
+ * (-0.35) and Explicit Dislike Penalties (-0.50). Scores candidate library songs across acoustic
+ * Euclidean distance, local genre overlap, and library novelty. Applies MMR artist diversity.
  */
 export const getPersonalizedRecommendations = async (
   options?: PersonalizedRecommendationOptions
@@ -123,7 +133,7 @@ export const getPersonalizedRecommendations = async (
 
     // 3. Gather Long-Term Favorites & Completion Profile (0.35)
     const favoriteSongs = await db.query.songs.findMany({
-      where: { isFavorite: true },
+      where: { reaction: 'liked' },
       columns: { id: true },
       limit: 30
     });
@@ -135,24 +145,43 @@ export const getPersonalizedRecommendations = async (
       ])
     ];
 
-    // 4. Gather Skip Penalties (-0.35)
-    const recentSkips = await db.query.skipEvents.findMany({
-      columns: { songId: true },
-      orderBy: { createdAt: 'desc' },
-      limit: 20
-    });
-    const skippedSongs = await db.query.songs.findMany({
-      where: { skipCount: { gt: 1 } },
-      columns: { id: true },
-      limit: 20
-    });
+    // 4. Gather Skip (-0.35) & Explicit Dislike (-0.50) Penalties + Exclusions
+    const [recentSkips, skippedSongs, dislikedSongs, blacklistedSongs] = await Promise.all([
+      db.query.skipEvents.findMany({
+        columns: { songId: true },
+        orderBy: { createdAt: 'desc' },
+        limit: 20
+      }),
+      db.query.songs.findMany({
+        where: { skipCount: { gt: 1 } },
+        columns: { id: true },
+        limit: 20
+      }),
+      db.query.songs.findMany({
+        where: { reaction: 'disliked' },
+        columns: { id: true }
+      }),
+      db.query.songs.findMany({
+        where: { isBlacklisted: true },
+        columns: { id: true }
+      })
+    ]);
     const skipSongIds = [
       ...new Set([...recentSkips.map((s) => s.songId), ...skippedSongs.map((s) => s.id)])
     ];
+    const dislikedSongIds = dislikedSongs.map((s) => s.id);
+    const dislikedPenaltySongIds = dislikedSongIds.slice(0, 30);
+    const excludedSongIds = new Set([...dislikedSongIds, ...blacklistedSongs.map((s) => s.id)]);
 
     // 5. Query Feature Vectors for Taste Horizons
     const allQuerySongIds = [
-      ...new Set([...sessionSongIds, ...circadianSongIds, ...longTermSongIds, ...skipSongIds])
+      ...new Set([
+        ...sessionSongIds,
+        ...circadianSongIds,
+        ...longTermSongIds,
+        ...skipSongIds,
+        ...dislikedPenaltySongIds
+      ])
     ];
 
     const featureRows =
@@ -183,11 +212,15 @@ export const getPersonalizedRecommendations = async (
     const skipVectors = skipSongIds
       .map((id) => featureMap.get(id))
       .filter((v): v is number[] => Boolean(v));
+    const dislikeVectors = dislikedPenaltySongIds
+      .map((id) => featureMap.get(id))
+      .filter((v): v is number[] => Boolean(v));
 
     const sessionCentroid = averageVectors(sessionVectors);
     const circadianCentroid = averageVectors(circadianVectors);
     const longTermCentroid = averageVectors(longTermVectors);
     const skipCentroid = averageVectors(skipVectors);
+    const dislikeCentroid = averageVectors(dislikeVectors);
 
     // Dynamic positive weight redistribution
     let wSession = sessionCentroid ? 0.4 : 0;
@@ -211,6 +244,9 @@ export const getPersonalizedRecommendations = async (
         if (skipCentroid) {
           val -= skipCentroid[i] * 0.35;
         }
+        if (dislikeCentroid) {
+          val -= dislikeCentroid[i] * 0.5;
+        }
         targetVector[i] = Math.min(1.0, Math.max(0.0, val));
       }
     } else {
@@ -227,18 +263,18 @@ export const getPersonalizedRecommendations = async (
 
     // 6. Query Candidate Songs (exclude current session seeds to avoid immediate self-recommendation)
     const allFeatureCandidates = await db.query.songAudioFeatures.findMany({
-      columns: { songId: true, featureVector: true, globalListeners: true },
+      columns: { songId: true, featureVector: true },
       limit: 200
     });
 
-    const candidateIdsToFilter = new Set(sessionSongIds);
+    const candidateIdsToFilter = new Set([...sessionSongIds, ...excludedSongIds]);
 
     const candidates = allFeatureCandidates.filter((c) => !candidateIdsToFilter.has(c.songId));
 
     if (candidates.length === 0) {
       // If no candidates in songAudioFeatures, fallback to songs directly
       const fallbackSongs = await db.query.songs.findMany({
-        where: { isBlacklisted: false },
+        where: { isBlacklisted: false, reaction: { in: ['neutral', 'liked'] } },
         columns: { id: true },
         limit
       });
@@ -258,58 +294,91 @@ export const getPersonalizedRecommendations = async (
       }));
     }
 
-    // 7. Graph & Tag Data for User
+    // 7. Local Genre Data for User & Candidates
     const userRelevantSongIds = [...new Set([...sessionSongIds, ...longTermSongIds])];
 
-    const graphSimilarities =
+    const userGenreRows =
       userRelevantSongIds.length > 0
-        ? await db.query.songSimilarities.findMany({
-            where: { sourceSongId: { in: userRelevantSongIds } },
-            columns: { targetSongId: true, matchScore: true, targetTitle: true }
-          })
-        : [];
-
-    const graphMap = new Map<number, { matchScore: number; sourceTitle?: string }>();
-    for (const sim of graphSimilarities) {
-      if (sim.targetSongId) {
-        const existing = graphMap.get(sim.targetSongId);
-        if (!existing || sim.matchScore > existing.matchScore) {
-          graphMap.set(sim.targetSongId, {
-            matchScore: sim.matchScore,
-            sourceTitle: sim.targetTitle
-          });
-        }
-      }
-    }
-
-    // User tags from userRelevantSongIds
-    const userTagRows =
-      userRelevantSongIds.length > 0
-        ? await db.query.songsLastfmTags.findMany({
+        ? await db.query.genresSongs.findMany({
             where: { songId: { in: userRelevantSongIds } },
-            columns: { tagId: true, weight: true }
+            columns: { genreId: true }
           })
         : [];
-    const userTagWeightMap = new Map<number, number>();
-    for (const t of userTagRows) {
-      userTagWeightMap.set(t.tagId, (userTagWeightMap.get(t.tagId) ?? 0) + (t.weight || 1));
+    const userGenreWeightMap = new Map<number, number>();
+    let totalUserGenreWeight = 0;
+    for (const g of userGenreRows) {
+      userGenreWeightMap.set(g.genreId, (userGenreWeightMap.get(g.genreId) ?? 0) + 1);
+      totalUserGenreWeight += 1;
     }
 
-    // Candidate tags
+    // Candidate genres
     const candidateSongIds = candidates.map((c) => c.songId);
-    const candidateTagRows =
+    const candidateGenreRows =
       candidateSongIds.length > 0
-        ? await db.query.songsLastfmTags.findMany({
+        ? await db.query.genresSongs.findMany({
             where: { songId: { in: candidateSongIds } },
-            columns: { songId: true, tagId: true, weight: true }
+            columns: { songId: true, genreId: true }
           })
         : [];
-    const candidateTagsBySong = new Map<number, Map<number, number>>();
-    for (const ct of candidateTagRows) {
-      if (!candidateTagsBySong.has(ct.songId)) {
-        candidateTagsBySong.set(ct.songId, new Map());
+    const candidateGenresBySong = new Map<number, Set<number>>();
+    for (const cg of candidateGenreRows) {
+      if (!candidateGenresBySong.has(cg.songId)) {
+        candidateGenresBySong.set(cg.songId, new Set());
       }
-      candidateTagsBySong.get(ct.songId)!.set(ct.tagId, ct.weight || 1);
+      candidateGenresBySong.get(cg.songId)!.add(cg.genreId);
+    }
+
+    // ListenBrainz tag & similarity data (optional; gracefully empty when offline/unconnected)
+    const [userLbTagRows, candLbTagRows, lbSimilarityRows] = await Promise.all([
+      userRelevantSongIds.length > 0 && db.query.songsListenBrainzTags
+        ? db.query.songsListenBrainzTags
+            .findMany({
+              where: { songId: { in: userRelevantSongIds } },
+              columns: { tagId: true, weight: true }
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      candidateSongIds.length > 0 && db.query.songsListenBrainzTags
+        ? db.query.songsListenBrainzTags
+            .findMany({
+              where: { songId: { in: candidateSongIds } },
+              columns: { songId: true, tagId: true, weight: true }
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      userRelevantSongIds.length > 0 && candidateSongIds.length > 0 && db.query.songSimilarities
+        ? db.query.songSimilarities
+            .findMany({
+              where: {
+                songId: { in: userRelevantSongIds },
+                similarSongId: { in: candidateSongIds }
+              },
+              columns: { similarSongId: true, matchScore: true }
+            })
+            .catch(() => [])
+        : Promise.resolve([])
+    ]);
+
+    const userLbTagWeightMap = new Map<number, number>();
+    let totalUserLbTagWeight = 0;
+    for (const row of userLbTagRows) {
+      const w = row.weight ?? 1;
+      userLbTagWeightMap.set(row.tagId, (userLbTagWeightMap.get(row.tagId) ?? 0) + w);
+      totalUserLbTagWeight += w;
+    }
+
+    const candLbTagsBySong = new Map<number, Set<number>>();
+    for (const row of candLbTagRows) {
+      if (!candLbTagsBySong.has(row.songId)) candLbTagsBySong.set(row.songId, new Set());
+      candLbTagsBySong.get(row.songId)!.add(row.tagId);
+    }
+
+    const lbSimilarityBySong = new Map<number, number>();
+    for (const row of lbSimilarityRows) {
+      const existing = lbSimilarityBySong.get(row.similarSongId) ?? 0;
+      if (row.matchScore > existing) {
+        lbSimilarityBySong.set(row.similarSongId, Math.min(1, Math.max(0, row.matchScore)));
+      }
     }
 
     // Play counts / play dates for novelty
@@ -330,10 +399,9 @@ export const getPersonalizedRecommendations = async (
       songId: number;
       score: number;
       reason: string;
-      matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag';
+      matchType: RecommendationMatchType;
       acousticScore: number;
-      graphScore: number;
-      tagScore: number;
+      genreScore: number;
       noveltyScore: number;
     }
 
@@ -349,21 +417,15 @@ export const getPersonalizedRecommendations = async (
         acousticScore = Math.max(0, 1.0 - dist / maxSqrt14);
       }
 
-      // Graph score (0.0 to 1.0)
-      const graphMatch = graphMap.get(cand.songId);
-      const graphScore = graphMatch ? Math.min(1.0, graphMatch.matchScore) : 0;
-
-      // Tag overlap score (0.0 to 1.0)
-      const candTags = candidateTagsBySong.get(cand.songId);
-      let tagScore = 0;
-      if (candTags && userTagWeightMap.size > 0) {
-        let intersection = 0;
-        for (const [tagId, candWeight] of candTags) {
-          if (userTagWeightMap.has(tagId)) {
-            intersection += Math.min(candWeight, userTagWeightMap.get(tagId)!);
-          }
+      // Local genre overlap score (0.0 to 1.0)
+      const candGenres = candidateGenresBySong.get(cand.songId);
+      let genreScore = 0;
+      if (candGenres && totalUserGenreWeight > 0) {
+        let matchedWeight = 0;
+        for (const genreId of candGenres) {
+          matchedWeight += userGenreWeightMap.get(genreId) ?? 0;
         }
-        tagScore = Math.min(1.0, intersection / 100.0);
+        genreScore = Math.min(1.0, (matchedWeight / totalUserGenreWeight) * 2);
       }
 
       // Novelty score (0.0 to 1.0)
@@ -377,27 +439,42 @@ export const getPersonalizedRecommendations = async (
         else noveltyScore = 0.95;
       }
 
+      // ListenBrainz tag overlap & collaborative similarity boost (0.0 to 1.0)
+      let lbTagScore = 0;
+      const candLbTags = candLbTagsBySong.get(cand.songId);
+      if (candLbTags && totalUserLbTagWeight > 0) {
+        let matchedWeight = 0;
+        for (const tagId of candLbTags) {
+          matchedWeight += userLbTagWeightMap.get(tagId) ?? 0;
+        }
+        lbTagScore = Math.min(1.0, (matchedWeight / totalUserLbTagWeight) * 2);
+      }
+      const lbSimScore = lbSimilarityBySong.get(cand.songId) ?? 0;
+      const hasLbSignal = lbTagScore > 0 || lbSimScore > 0;
+
       // Final Composite Score:
-      // Acoustic (0.35) + Graph (0.30) + Tag Overlap (0.20) + Novelty (0.15)
-      const totalScore =
-        0.35 * acousticScore + 0.3 * graphScore + 0.2 * tagScore + 0.15 * noveltyScore;
+      // Local-only: Acoustic (0.55) + Local Genre Overlap (0.25) + Novelty (0.20)
+      // With ListenBrainz enrichment: Acoustic (0.45) + Genre/LB Tags (0.25) + LB Similarity (0.15) + Novelty (0.15)
+      const combinedTagScore = hasLbSignal
+        ? Math.max(genreScore, 0.5 * genreScore + 0.5 * lbTagScore)
+        : genreScore;
+      const totalScore = hasLbSignal
+        ? 0.45 * acousticScore + 0.25 * combinedTagScore + 0.15 * lbSimScore + 0.15 * noveltyScore
+        : 0.55 * acousticScore + 0.25 * genreScore + 0.2 * noveltyScore;
 
       // Determine human-readable reason & matchType
       let reason = 'Matches your acoustic taste';
-      let matchType: 'acoustic' | 'graph' | 'circadian' | 'rediscovery' | 'tag' = 'acoustic';
+      let matchType: RecommendationMatchType = 'acoustic';
 
-      if (graphScore >= 0.5 && graphMatch?.sourceTitle) {
-        reason = `Because you listened to ${graphMatch.sourceTitle}`;
-        matchType = 'graph';
-      } else if (circadianCentroid && vec && euclideanDistance(vec, circadianCentroid) < 1.0) {
+      if (circadianCentroid && vec && euclideanDistance(vec, circadianCentroid) < 1.0) {
         reason = `${circadianInfo.label}`;
         matchType = 'circadian';
       } else if (noveltyScore >= 0.8 && acousticScore >= 0.6) {
         reason = 'Rediscover this library gem';
         matchType = 'rediscovery';
-      } else if (tagScore >= 0.5) {
+      } else if (genreScore >= 0.5) {
         reason = 'Fits your favorite genres';
-        matchType = 'tag';
+        matchType = 'genre';
       }
 
       scoredCandidates.push({
@@ -406,8 +483,7 @@ export const getPersonalizedRecommendations = async (
         reason,
         matchType,
         acousticScore,
-        graphScore,
-        tagScore,
+        genreScore,
         noveltyScore
       });
     }
@@ -438,7 +514,7 @@ export const getPersonalizedRecommendations = async (
     for (const cand of scoredCandidates) {
       if (selected.length >= limit) break;
       const songData = songDataMap.get(cand.songId);
-      if (!songData || songData.isBlacklisted) continue;
+      if (!songData || songData.isBlacklisted || songData.reaction === 'disliked') continue;
 
       const primaryArtist = songData.artists?.[0]?.name ?? 'Unknown';
       const count = artistCounts.get(primaryArtist) ?? 0;
@@ -460,7 +536,7 @@ export const getPersonalizedRecommendations = async (
         if (selected.length >= limit) break;
         if (selectedIds.has(cand.songId)) continue;
         const songData = songDataMap.get(cand.songId);
-        if (songData && !songData.isBlacklisted) {
+        if (songData && !songData.isBlacklisted && songData.reaction !== 'disliked') {
           selected.push({
             song: songData,
             score: cand.score,
@@ -480,8 +556,8 @@ export const getPersonalizedRecommendations = async (
 };
 
 /**
- * Hybrid Similarity for a Specific Song. Blends local acoustic Euclidean distance (0.45) with
- * Last.fm track similarity (0.35) and artist/genre overlap (0.20). Fully functional offline.
+ * Hybrid Similarity for a Specific Song. Blends local acoustic Euclidean distance (0.75) with local
+ * genre and artist overlap (0.25). Fully functional offline.
  */
 export const getSimilarSongsForTrack = async (
   songId: number,
@@ -495,33 +571,80 @@ export const getSimilarSongsForTrack = async (
 
     const seedVector = seedFeature ? parseVector(seedFeature.featureVector) : null;
 
-    // Last.fm cached similarities
-    const directSimilarities = await db.query.songSimilarities.findMany({
-      where: { sourceSongId: songId },
-      columns: { targetSongId: true, matchScore: true, targetTitle: true }
-    });
+    // Seed genres & artists for local metadata similarity
+    const [seedGenreRows, seedArtistRows] = await Promise.all([
+      db.query.genresSongs.findMany({
+        where: { songId },
+        columns: { genreId: true }
+      }),
+      db.query.artistsSongs.findMany({
+        where: { songId },
+        columns: { artistId: true }
+      })
+    ]);
+    const seedGenreSet = new Set(seedGenreRows.map((g) => g.genreId));
+    const seedArtistSet = new Set(seedArtistRows.map((a) => a.artistId));
 
-    const graphMap = new Map<number, number>();
-    for (const sim of directSimilarities) {
-      if (sim.targetSongId) {
-        graphMap.set(sim.targetSongId, sim.matchScore);
-      }
+    // All available feature candidates (exclude seed, blacklisted, and disliked songs)
+    const [allFeatures, excludedSongIds] = await Promise.all([
+      db.query.songAudioFeatures.findMany({
+        columns: { songId: true, featureVector: true },
+        limit: 150
+      }),
+      getExcludedRecommendationSongIds()
+    ]);
+
+    const candidates = allFeatures.filter(
+      (f) => f.songId !== songId && !excludedSongIds.has(f.songId)
+    );
+    const candidateIds = candidates.map((c) => c.songId);
+
+    const [candGenreRows, candArtistRows, lbSimRows] =
+      candidateIds.length > 0
+        ? await Promise.all([
+            db.query.genresSongs.findMany({
+              where: { songId: { in: candidateIds } },
+              columns: { songId: true, genreId: true }
+            }),
+            db.query.artistsSongs.findMany({
+              where: { songId: { in: candidateIds } },
+              columns: { songId: true, artistId: true }
+            }),
+            db.query.songSimilarities
+              ? db.query.songSimilarities
+                  .findMany({
+                    where: { songId, similarSongId: { in: candidateIds } },
+                    columns: { similarSongId: true, matchScore: true }
+                  })
+                  .catch(() => [])
+              : Promise.resolve([])
+          ])
+        : [[], [], []];
+
+    const lbSimBySongId = new Map<number, number>();
+    for (const row of lbSimRows) {
+      lbSimBySongId.set(row.similarSongId, Math.min(1, Math.max(0, row.matchScore)));
     }
 
-    // All available feature candidates
-    const allFeatures = await db.query.songAudioFeatures.findMany({
-      columns: { songId: true, featureVector: true },
-      limit: 150
-    });
+    const candGenresBySong = new Map<number, Set<number>>();
+    for (const row of candGenreRows) {
+      if (!candGenresBySong.has(row.songId)) candGenresBySong.set(row.songId, new Set());
+      candGenresBySong.get(row.songId)!.add(row.genreId);
+    }
 
-    const candidates = allFeatures.filter((f) => f.songId !== songId);
+    const candArtistsBySong = new Map<number, Set<number>>();
+    for (const row of candArtistRows) {
+      if (!candArtistsBySong.has(row.songId)) candArtistsBySong.set(row.songId, new Set());
+      candArtistsBySong.get(row.songId)!.add(row.artistId);
+    }
+
     const maxSqrt14 = Math.sqrt(14);
 
     const scored: Array<{
       songId: number;
       score: number;
       reason: string;
-      matchType: 'acoustic' | 'graph' | 'tag';
+      matchType: RecommendationMatchType;
     }> = [];
 
     for (const cand of candidates) {
@@ -532,14 +655,44 @@ export const getSimilarSongsForTrack = async (
         acousticScore = Math.max(0, 1.0 - dist / maxSqrt14);
       }
 
-      const graphScore = graphMap.get(cand.songId) ?? 0;
-      const hybridScore = 0.55 * acousticScore + 0.45 * graphScore;
+      const candGenres = candGenresBySong.get(cand.songId);
+      let genreOverlap = 0;
+      if (seedGenreSet.size > 0 && candGenres && candGenres.size > 0) {
+        let intersection = 0;
+        for (const g of candGenres) {
+          if (seedGenreSet.has(g)) intersection += 1;
+        }
+        const union = seedGenreSet.size + candGenres.size - intersection;
+        genreOverlap = union > 0 ? intersection / union : 0;
+      }
+
+      const candArtists = candArtistsBySong.get(cand.songId);
+      let artistOverlap = 0;
+      if (seedArtistSet.size > 0 && candArtists) {
+        for (const a of candArtists) {
+          if (seedArtistSet.has(a)) {
+            artistOverlap = 1;
+            break;
+          }
+        }
+      }
+
+      const metadataOverlapScore =
+        seedGenreSet.size > 0
+          ? Math.min(1.0, 0.7 * genreOverlap + 0.3 * artistOverlap)
+          : artistOverlap * 0.5;
+
+      const lbSim = lbSimBySongId.get(cand.songId) ?? 0;
+      const hybridScore =
+        lbSim > 0
+          ? 0.55 * acousticScore + 0.2 * metadataOverlapScore + 0.25 * lbSim
+          : 0.75 * acousticScore + 0.25 * metadataOverlapScore;
 
       let reason = 'Acoustically similar';
-      let matchType: 'acoustic' | 'graph' | 'tag' = 'acoustic';
-      if (graphScore > 0.5) {
+      let matchType: RecommendationMatchType = 'acoustic';
+      if (metadataOverlapScore >= 0.5) {
         reason = 'Similar style and genre';
-        matchType = 'graph';
+        matchType = 'genre';
       }
 
       scored.push({
@@ -563,7 +716,7 @@ export const getSimilarSongsForTrack = async (
     const results: RecommendedSongResult[] = [];
     for (const s of scored) {
       const songData = dataMap.get(s.songId);
-      if (songData) {
+      if (songData && !songData.isBlacklisted && songData.reaction !== 'disliked') {
         results.push({
           song: songData,
           score: s.score,
@@ -597,19 +750,23 @@ export const getSongRadioQueue = async (
 
     let currentVec = seedFeature ? parseVector(seedFeature.featureVector) : null;
 
-    const allFeatures = await db.query.songAudioFeatures.findMany({
-      columns: { songId: true, featureVector: true },
-      limit: 200
-    });
+    const [allFeatures, excludedSongIds] = await Promise.all([
+      db.query.songAudioFeatures.findMany({
+        columns: { songId: true, featureVector: true },
+        limit: 200
+      }),
+      getExcludedRecommendationSongIds()
+    ]);
 
     const parsedCandidates = allFeatures
+      .filter((f) => !excludedSongIds.has(f.songId))
       .map((f) => ({ songId: f.songId, vec: parseVector(f.featureVector) }))
       .filter((f): f is { songId: number; vec: number[] } => Boolean(f.vec && f.vec.length === 14));
 
     if (parsedCandidates.length === 0) {
       // Fallback: return library songs
       const songsList = await db.query.songs.findMany({
-        where: { isBlacklisted: false },
+        where: { isBlacklisted: false, reaction: { in: ['neutral', 'liked'] } },
         columns: { id: true },
         limit: queueLength
       });

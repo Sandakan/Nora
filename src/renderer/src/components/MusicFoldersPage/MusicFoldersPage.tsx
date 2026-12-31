@@ -1,16 +1,15 @@
-import NoFoldersImage from '@assets/images/svg/Empty Inbox _Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import Folder from '@renderer/components/MusicFoldersPage/Folder';
 import { folderDropdownOptions } from '@renderer/components/MusicFoldersPage/folderOptions';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -21,14 +20,14 @@ const AddMusicFoldersPrompt = lazy(
 );
 
 export default function MusicFoldersPage() {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const musicFoldersPageSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates.musicFoldersPage
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const [musicFoldersPageSortingState, setMusicFoldersPageSortingState] = useSortingState(
+    'musicFoldersPage',
+    'aToZ'
   );
 
   const { toggleMultipleSelections, changePromptMenuData } = useContext(AppUpdateContext);
@@ -76,8 +75,10 @@ export default function MusicFoldersPage() {
   }, [fetchFoldersData]);
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('musicFoldersPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== musicFoldersPageSortingState) {
+      setMusicFoldersPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, musicFoldersPageSortingState, setMusicFoldersPageSortingState]);
 
   const musicFoldersWithPaths = useMemo(
     () => musicFolders.map((x) => ({ ...x, folderPath: x.path })),
@@ -118,10 +119,6 @@ export default function MusicFoldersPage() {
 
       return window.api.settingsHelpers
         .importAppData()
-        .then((res) => {
-          if (res) storage.setAllItems(res);
-          return undefined;
-        })
         .finally(() => {
           setIsDisabled(false);
           setIsPending(false);
@@ -190,7 +187,7 @@ export default function MusicFoldersPage() {
                   options={folderDropdownOptions}
                   onChange={(e) => {
                     const order = e.target.value as FolderSortTypes;
-                    storage.sortingStates.setSortingStates('musicFoldersPage', order);
+                    setMusicFoldersPageSortingState(order);
                     navigate({ search: (prev) => ({ ...prev, sortingOrder: order }) });
                   }}
                 />
@@ -209,11 +206,12 @@ export default function MusicFoldersPage() {
         </div>
 
         {musicFolders.length === 0 && (
-          <div className="no-folders-container text-font-color-black dark:text-font-color-white flex h-full flex-col items-center justify-center text-lg">
-            <Img src={NoFoldersImage} className="w-60" />
-            <br />
-            <p> {t('foldersPage.empty')}</p>
-
+          <EmptyState
+            iconName="folder_off"
+            title={t('foldersPage.empty')}
+            className="no-folders-container text-lg"
+            titleClassName="text-lg"
+          >
             <div className="flex items-center justify-between">
               <Button
                 label={t('foldersPage.addFolder')}
@@ -230,7 +228,7 @@ export default function MusicFoldersPage() {
                 clickHandler={importAppData}
               />
             </div>
-          </div>
+          </EmptyState>
         )}
       </>
     </MainContainer>

@@ -1,6 +1,6 @@
 import { store } from '@renderer/store/store';
 import { getRouteApi } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 /* eslint-disable promise/catch-or-return */
 import { lazy, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -61,8 +61,8 @@ function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
     select: (params) => ({ songId: Number(params.songId) })
   });
   const effectiveRouteParams = routeParams ?? { songId: routeSongId };
-  const currentlyActivePage = useStore(store, (state) => state.currentlyActivePage);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
+  const currentlyActivePage = useSelector(store, (state) => state.currentlyActivePage);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
 
   const { addNewNotifications, changePromptMenuData, updateCurrentSongData } =
     useContext(AppUpdateContext);
@@ -461,7 +461,7 @@ function SongTagsEditingPage({ routeParams }: SongTagsEditingPageProps = {}) {
                   label={t('songTagsEditingPage.searchMetadataOnInternet')}
                   iconName="download"
                   iconClassName="mr-2"
-                  className="download-data-from-lastfm-btn mt-4 w-fit"
+                  className="download-data-from-net-btn mt-4 w-fit"
                   clickHandler={fetchSongDataFromNet}
                   tooltipLabel={isOnline ? undefined : t('common.noInternet')}
                   isDisabled={!isOnline}

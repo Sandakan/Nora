@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 
+import { cancelHoverContextMenuClose } from '../other/contextMenuHoverController';
 import { dispatch, store } from '../store/store';
 
 /** Return type for the useContextMenu hook */
@@ -36,7 +37,8 @@ export interface UseContextMenuReturn {
     menuItems?: ContextMenuItem[],
     pageX?: number,
     pageY?: number,
-    contextMenuData?: ContextMenuAdditionalData
+    contextMenuData?: ContextMenuAdditionalData,
+    options?: { isHoverTriggered?: boolean }
   ) => void;
 
   /**
@@ -98,14 +100,19 @@ export function useContextMenu(): UseContextMenuReturn {
       menuItems: ContextMenuItem[] = [],
       pageX?: number,
       pageY?: number,
-      contextMenuData?: ContextMenuAdditionalData
+      contextMenuData?: ContextMenuAdditionalData,
+      options?: { isHoverTriggered?: boolean }
     ) => {
+      if (!isVisible) {
+        cancelHoverContextMenuClose();
+      }
       const menuData: ContextMenuData = {
         isVisible,
         data: contextMenuData,
         menuItems: menuItems.length > 0 ? menuItems : store.state.contextMenuData.menuItems,
         pageX: pageX !== undefined ? pageX : store.state.contextMenuData.pageX,
-        pageY: pageY !== undefined ? pageY : store.state.contextMenuData.pageY
+        pageY: pageY !== undefined ? pageY : store.state.contextMenuData.pageY,
+        isHoverTriggered: isVisible ? (options?.isHoverTriggered ?? false) : false
       };
 
       dispatch({
@@ -118,6 +125,7 @@ export function useContextMenu(): UseContextMenuReturn {
 
   const handleContextMenuVisibilityUpdate = useCallback(() => {
     if (store.state.contextMenuData.isVisible) {
+      cancelHoverContextMenuClose();
       dispatch({
         type: 'CONTEXT_MENU_VISIBILITY_CHANGE',
         data: false

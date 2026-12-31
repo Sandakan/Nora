@@ -6,10 +6,6 @@ import type {
   PlaybackStateSnapshot,
   QueueStateSnapshot
 } from '../main/playback/types';
-import type { LastFMAlbumInfo } from '../types/last_fm_album_info_api';
-// const { contextBridge, ipcRenderer } = require('electron');
-import type { LastFMTrackInfoApi } from '../types/last_fm_api';
-import type { SimilarTracksOutput } from '../types/last_fm_similar_tracks_api';
 
 const properties = {
   isInDevelopment: process.env.NODE_ENV === 'development' || process.env.DEBUG_PROD === 'true',
@@ -40,11 +36,11 @@ const theme = {
 };
 
 const playerControls = {
-  toggleLikeSongs: (
+  setSongReaction: (
     songIds: number[],
-    isLikeSong?: boolean
-  ): Promise<ToggleLikeSongReturnValue | undefined> =>
-    ipcRenderer.invoke('app/toggleLikeSongs', songIds, isLikeSong)
+    reaction?: SongReaction
+  ): Promise<SetSongReactionReturnValue | undefined> =>
+    ipcRenderer.invoke('app/setSongReaction', songIds, reaction)
 };
 
 const audioLibraryControls = {
@@ -98,6 +94,17 @@ const audioLibraryControls = {
       chosenByUser
     ),
   resyncSongsLibrary: (): Promise<true> => ipcRenderer.invoke('app/resyncSongsLibrary'),
+  getUnparsableSongs: (): Promise<UnparsableSong[]> => ipcRenderer.invoke('app/getUnparsableSongs'),
+  retryUnparsableSong: (songPath: string): Promise<boolean> =>
+    ipcRenderer.invoke('app/retryUnparsableSong', songPath),
+  retryAllUnparsableSongs: (): Promise<{ succeeded: number; failed: number }> =>
+    ipcRenderer.invoke('app/retryAllUnparsableSongs'),
+  dismissUnparsableSong: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke('app/dismissUnparsableSong', id),
+  revealUnparsableSongInFileExplorer: (songPath: string): void =>
+    ipcRenderer.send('app/revealUnparsableSongInFileExplorer', songPath),
+  deleteUnparsableSongFromSystem: (songPath: string): PromiseFunctionReturn =>
+    ipcRenderer.invoke('app/deleteUnparsableSongFromSystem', songPath),
 
   getBlacklistData: (): Promise<Blacklist> => ipcRenderer.invoke('app/getBlacklistData'),
   blacklistSongs: (songIds: number[]): Promise<void> =>
@@ -110,13 +117,7 @@ const audioLibraryControls = {
   ): PromiseFunctionReturn =>
     ipcRenderer.invoke('app/deleteSongsFromSystem', absoluteFilePaths, isPermanentDelete),
   generatePalettes: (): Promise<void> => ipcRenderer.invoke('app/generatePalettes'),
-  clearSongHistory: (): PromiseFunctionReturn => ipcRenderer.invoke('app/clearSongHistory'),
-  scrobbleSong: (songId: number, startTimeInSecs: number): Promise<void> =>
-    ipcRenderer.invoke('app/scrobbleSong', songId, startTimeInSecs),
-  sendNowPlayingSongDataToLastFM: (songId: number): Promise<void> =>
-    ipcRenderer.invoke('app/sendNowPlayingSongDataToLastFM', songId),
-  getSimilarTracksForASong: (songId: number): Promise<SimilarTracksOutput> =>
-    ipcRenderer.invoke('app/getSimilarTracksForASong', songId)
+  clearSongHistory: (): PromiseFunctionReturn => ipcRenderer.invoke('app/clearSongHistory')
 };
 
 const suggestions = {
@@ -227,7 +228,13 @@ const lyrics = {
   resetLyrics: (): Promise<SongLyrics> => ipcRenderer.invoke('app/resetLyrics'),
 
   saveLyricsToSong: (songPath: string, text: SongLyrics): Promise<void> =>
-    ipcRenderer.invoke('app/saveLyricsToSong', songPath, text)
+    ipcRenderer.invoke('app/saveLyricsToSong', songPath, text),
+
+  saveLyricsToLrcFile: (
+    songPath: string,
+    text: SongLyrics
+  ): Promise<{ saved: boolean; filePath?: string }> =>
+    ipcRenderer.invoke('app/saveLyricsToLrcFile', songPath, text)
 };
 
 // $ APP MESSAGES
@@ -281,12 +288,7 @@ const songDataFromInternet = {
     songTitle: string,
     songArtists: string[]
   ): Promise<SongMetadataResultFromInternet[]> =>
-    ipcRenderer.invoke('app/fetchSongMetadataFromInternet', songTitle, songArtists),
-  fetchSongInfoFromNet: (
-    songTitle: string,
-    songArtists: string[]
-  ): Promise<LastFMTrackInfoApi | undefined> =>
-    ipcRenderer.invoke('app/fetchSongInfoFromNet', songTitle, songArtists)
+    ipcRenderer.invoke('app/fetchSongMetadataFromInternet', songTitle, songArtists)
 };
 
 // $ APP USER DATA
@@ -306,24 +308,12 @@ const storageData = {
 //  $ USER SETTINGS
 const settings = {
   getUserSettings: (): Promise<UserSettings> => ipcRenderer.invoke('app/getUserSettings'),
-  saveUserSettings: (settings: Partial<UserSettings>): Promise<void> =>
+  saveUserSettings: (settings: UserSettingsUpdate): Promise<void> =>
     ipcRenderer.invoke('app/saveUserSettings', settings),
 
   updateDiscordRpcState: (enableDiscordRpc: boolean): Promise<void> =>
     ipcRenderer.invoke('app/saveUserSettings', {
       enableDiscordRPC: enableDiscordRpc
-    }),
-  updateSongScrobblingToLastFMState: (enableScrobbling: boolean): Promise<void> =>
-    ipcRenderer.invoke('app/saveUserSettings', {
-      sendSongScrobblingDataToLastFM: enableScrobbling
-    }),
-  updateSongFavoritesToLastFMState: (enableFavorites: boolean): Promise<void> =>
-    ipcRenderer.invoke('app/saveUserSettings', {
-      sendSongFavoritesDataToLastFM: enableFavorites
-    }),
-  updateNowPlayingSongDataToLastFMState: (enableNowPlaying: boolean): Promise<void> =>
-    ipcRenderer.invoke('app/saveUserSettings', {
-      sendNowPlayingSongDataToLastFM: enableNowPlaying
     }),
   updateSaveLyricsInLrcFilesForSupportedSongs: (enableSave: boolean): Promise<void> =>
     ipcRenderer.invoke('app/saveUserSettings', {
@@ -416,9 +406,7 @@ const albumsData = {
   ): Promise<PaginatedResult<Album, AlbumSortTypes>> => {
     const stringIds = albumTitlesOrIds?.map(String);
     return ipcRenderer.invoke('app/getAlbumData', stringIds, sortType, start, end);
-  },
-  getAlbumInfoFromLastFM: (albumId: number): Promise<LastFMAlbumInfo | undefined> =>
-    ipcRenderer.invoke('app/getAlbumInfoFromLastFM', albumId)
+  }
 };
 
 // $ PLAYLIST DATA AND CONTROLS
@@ -508,18 +496,14 @@ const settingsHelpers = {
   openDevtools: () => ipcRenderer.send('app/openDevTools'),
   networkStatusChange: (isConnected: boolean): void =>
     ipcRenderer.send('app/networkStatusChange', isConnected),
-  exportAppData: (localStorageData: string): Promise<void> =>
-    ipcRenderer.invoke('app/exportAppData', localStorageData),
-  importAppData: (): Promise<void | LocalStorage> => ipcRenderer.invoke('app/importAppData'),
-  getLastFmSessionStatus: (): Promise<LastFmSessionStatus> =>
-    ipcRenderer.invoke('app/getLastFmSessionStatus'),
-  loginToLastFmInBrowser: () => ipcRenderer.send('app/loginToLastFmInBrowser'),
+  exportAppData: (): Promise<void> => ipcRenderer.invoke('app/exportAppData'),
+  importAppData: (): Promise<void> => ipcRenderer.invoke('app/importAppData'),
   getFolderLocation: (): Promise<string> => ipcRenderer.invoke('app/getFolderLocation'),
 
   // User Keyboard Shortcuts
-  getUserKeyboardShortcuts: (): Promise<Record<string, string>> =>
+  getUserKeyboardShortcuts: (): Promise<ShortcutOverrides> =>
     ipcRenderer.invoke('app/getUserKeyboardShortcuts'),
-  saveUserKeyboardShortcuts: (shortcuts: Record<string, string>): Promise<void> =>
+  saveUserKeyboardShortcuts: (shortcuts: ShortcutOverrides): Promise<void> =>
     ipcRenderer.invoke('app/saveUserKeyboardShortcuts', shortcuts),
 
   // User Equalizer Preset
@@ -627,6 +611,9 @@ const recommendations = {
 
   resumeIndexing: (): Promise<void> => ipcRenderer.invoke('app/recommendations/resumeIndexing'),
 
+  setFastIndexing: (enabled: boolean): Promise<void> =>
+    ipcRenderer.invoke('app/recommendations/setFastIndexing', enabled),
+
   reindex: (mode: 'missing' | 'all'): Promise<void> =>
     ipcRenderer.invoke('app/recommendations/reindex', mode),
 
@@ -646,8 +633,18 @@ const recommendations = {
 };
 
 const appUpdates = {
+  getStatus: (): Promise<AppUpdateStatus> => ipcRenderer.invoke('app/getAppUpdateStatus'),
+  checkForUpdates: (options?: { isManual?: boolean }): Promise<AppUpdateStatus> =>
+    ipcRenderer.invoke('app/checkForUpdates', options),
   downloadUpdate: (): Promise<unknown> => ipcRenderer.invoke('app/downloadUpdate'),
-  quitAndInstallUpdate: (): Promise<void> => ipcRenderer.invoke('app/quitAndInstallUpdate')
+  quitAndInstallUpdate: (): Promise<void> => ipcRenderer.invoke('app/quitAndInstallUpdate'),
+  onStatusChange: (callback: (status: AppUpdateStatus) => void) => {
+    const handler = (_event: unknown, status: AppUpdateStatus) => callback(status);
+    ipcRenderer.on('app/updateStateChange', handler);
+    return () => {
+      ipcRenderer.removeListener('app/updateStateChange', handler);
+    };
+  }
 };
 
 const playback = {
@@ -709,8 +706,10 @@ const playback = {
   clearQueue: (): Promise<void> => ipcRenderer.invoke('app/playback/clearQueue'),
   jumpToQueueIndex: (position: number, autoPlay = true): Promise<void> =>
     ipcRenderer.invoke('app/playback/jumpToQueueIndex', position, autoPlay),
-  updateCurrentSongFavorite: (isFavorite: boolean): Promise<void> =>
-    ipcRenderer.invoke('app/playback/updateCurrentSongFavorite', isFavorite),
+  updateCurrentSongReaction: (reaction: SongReaction): Promise<void> =>
+    ipcRenderer.invoke('app/playback/updateCurrentSongReaction', reaction),
+  skipNextIfAvailable: (): Promise<boolean> =>
+    ipcRenderer.invoke('app/playback/skipNextIfAvailable'),
 
   onStateChanged: (callback: (state: PlaybackStateSnapshot) => void): (() => void) => {
     const handler = (_: unknown, state: PlaybackStateSnapshot) => callback(state);
@@ -740,6 +739,23 @@ const playback = {
     ipcRenderer.on('playback/devicesChanged', handler);
     return () => ipcRenderer.removeListener('playback/devicesChanged', handler);
   }
+};
+
+// $ LISTENBRAINZ
+const listenBrainz = {
+  connect: (
+    token: string,
+    serverUrl?: string | null
+  ): Promise<{ success: boolean; username?: string; error?: string }> =>
+    ipcRenderer.invoke('app/listenBrainz/connect', token, serverUrl),
+  disconnect: (): Promise<void> => ipcRenderer.invoke('app/listenBrainz/disconnect'),
+  getSessionStatus: (): Promise<ListenBrainzSessionStatus> =>
+    ipcRenderer.invoke('app/listenBrainz/getSessionStatus'),
+  flushQueue: (): Promise<void> => ipcRenderer.invoke('app/listenBrainz/flushQueue'),
+  getOnlineAlbumInfo: (albumId: number): Promise<OnlineAlbumInfo | undefined> =>
+    ipcRenderer.invoke('app/listenBrainz/getOnlineAlbumInfo', albumId),
+  getSimilarTracks: (songId: number): Promise<SimilarTracksOutput | undefined> =>
+    ipcRenderer.invoke('app/listenBrainz/getSimilarTracks', songId)
 };
 
 export const api = {
@@ -775,7 +791,8 @@ export const api = {
   settingsHelpers,
   appControls,
   utils,
-  queue
+  queue,
+  listenBrainz
 };
 
 contextBridge.exposeInMainWorld('api', api);

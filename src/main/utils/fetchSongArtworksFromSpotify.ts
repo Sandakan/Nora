@@ -8,6 +8,8 @@
 
 // https://i.scdn.co/image/ ab6761670000 ecd483b611804e9de647b18110be
 
+import { net } from 'electron';
+
 import type { SpotifyEmbedApi } from '../../types/spotify_embed_api';
 import logger from '../logger';
 
@@ -22,7 +24,7 @@ const spotifyReqVarIdRegex = /(?<=\/image\/)(\w{12})(?=1e02|b273)/gm;
 
 const fetchSongArtworksFromSpotify = async (spotifySongId: string) => {
   try {
-    const res = await fetch(SPOTIFY_EMBED_BASE_URL + spotifySongId);
+    const res = await net.fetch(SPOTIFY_EMBED_BASE_URL + spotifySongId);
     if (res.ok) {
       const { thumbnail_url } = (await res.json()) as SpotifyEmbedApi;
 

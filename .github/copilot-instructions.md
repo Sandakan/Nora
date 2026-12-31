@@ -29,7 +29,6 @@ emphasizes simplicity, beautiful design, and essential music management features
 - Synced and unsynced lyrics support
 - Media Session API integration
 - Discord Rich Presence integration
-- Last.fm scrobbling support
 - Custom metadata editing (MP3 only via node-id3)
 - Dynamic theme generation from album artwork
 - Mini-player mode with compact controls
@@ -48,7 +47,6 @@ nora/
 │   │   ├── db/                 # Database layer (Drizzle ORM + PGlite)
 │   │   ├── core/               # Core business logic (library, playlists, etc.)
 │   │   ├── fs/                 # File system watchers and operations
-│   │   ├── auth/               # Last.fm authentication
 │   │   └── other/              # Artworks, Discord RPC, utilities
 │   │
 │   ├── preload/                # Electron preload scripts
@@ -87,17 +85,29 @@ nora/
 The main process is the heart of Nora's Electron application, handling system-level operations, database management,
 file system watching, and IPC communication.
 
-### Main Process Entry Point (`src/main/main.ts`)
+### Main Process Entry Gate (`src/main/index.ts`)
+
+Keep `src/main/index.ts` strictly free of app/logger/DB imports (`electron`, `fs`, `path`, and `src/main/utils/getAppInfo.ts` only):
+
+1. Redirects `userData` to `<appData>/nora-dev` in development (`!app.isPackaged || process.env.NODE_ENV === 'development'`).
+2. Acquires `app.requestSingleInstanceLock()` and calls `app.exit(0)` immediately if another instance holds the lock.
+3. Registers privileged `nora://` protocol schemes, Windows AppUserModelId, and Chromium CLI switches synchronously.
+4. Runs `app.whenReady()` and `import('./db/recovery')` → `initializeDatabaseWithRecovery()` concurrently via `Promise.all`, exiting with `app.exit(1)` if recovery quits.
+5. Dynamically imports `./main` and invokes `bootstrapMain()`.
+6. On unexpected bootstrap failure, appends a JSON error entry (with `APP_INFO`) directly to `<userData>/logs/<YYYY-MM-DD>.<dev|prod>.log.txt` via `fs.appendFileSync` and shows `dialog.showErrorBox` before `app.exit(1)`.
+
+### Main Process Core (`src/main/main.ts`)
 
 **Responsibilities**:
 
-- Window lifecycle management (create, resize, position, state)
+- Window lifecycle management (create, resize, position, state) via `bootstrapMain()`
+- Asset/preload/worker path resolution via `src/main/utils/resolveAppPaths.ts` (`app.getAppPath()`)
 - Player type switching (normal, mini, full-screen)
 - System integration (tray, taskbar, global shortcuts)
-- App lifecycle events (startup, quit, before-quit cleanup)
+- App lifecycle events (quit, before-quit cleanup + backup, `SIGINT`/`SIGTERM`/`shutdown` handling)
 - Power management (prevent sleep, battery detection)
 - System theme watching
-- Single instance lock enforcement
+- Second-instance focus handling (`app.on('second-instance', ...)`)
 - Protocol handling (`nora://` custom protocol)
 - Auto-launch configuration
 
@@ -137,7 +147,7 @@ MINI_PLAYER_ASPECT_RATIO = 17/10
 **System Integration**:
 
 - **Single Instance**: Uses `app.requestSingleInstanceLock()` to prevent multiple instances
-- **Custom Protocol**: Registers `nora://` for file associations and auth callbacks (Last.fm)
+- **Custom Protocol**: Registers `nora://` for file associations
 - **Tray Menu**: Show/hide app, exit option
 - **Global Shortcuts**: F12 (devtools in development)
 - **Power Monitor**: Detect AC/battery status, prevent display sleep during playback
@@ -175,7 +185,6 @@ MINI_PLAYER_ASPECT_RATIO = 17/10
    - `getArtistData`, `getGenresData`, `getAlbumData`, `getPlaylistData`
 
 7. **External APIs** (`ipcMain.handle`):
-   - Last.fm: `scrobbleSong`, `sendNowPlayingSongDataToLastFM`, `getSimilarTracksForASong`, `getAlbumInfoFromLastFM`
    - Metadata search: `searchSongMetadataResultsInInternet`, `fetchSongMetadataFromInternet`
 
 8. **File System Operations** (`ipcMain.handle`):
@@ -227,45 +236,52 @@ ipcMain.handle('app/deleteSongsFromSystem', (_, paths: string[], isPermanent: bo
 
 ```
 db/
-├── db.ts              # Database initialization, migrations, seeding
+├── db.ts              # Lazy db Proxy, initDatabase(), generation counter, checkpointing, migrations
+├── backup.ts          # Rolling gzipped dumpDataDir snapshots & corrupt-DB archiving (Windows EPERM fallback)
+├── prepared.ts        # Generation-aware lazy createPreparedQuery() helper
+├── recovery.ts        # Startup init + APP_INFO logging + native recovery dialog
 ├── schema.ts          # Drizzle table schemas
 ├── seed.ts            # Default data seeding
-└── queries/           # Organized query modules
-    ├── songs.ts       # Song CRUD operations
-    ├── artists.ts     # Artist queries
-    ├── albums.ts      # Album queries
-    ├── playlists.ts   # Playlist management
-    ├── genres.ts      # Genre operations
-    ├── folders.ts     # Music folder tracking
-    ├── history.ts     # Listening history
-    ├── listens.ts     # Song play counts and stats
-    ├── settings.ts    # User preferences
-    ├── artworks.ts    # Artwork caching
-    ├── palettes.ts    # Color palette storage
-    ├── queue.ts       # Queue state persistence
-    ├── search.ts      # Search history
-    └── other.ts       # Database metrics, utilities
+└── queries/           # Organized query modules (prepared via createPreparedQuery)
+    ├── songs.ts               # Song CRUD operations
+    ├── artists.ts             # Artist queries
+    ├── albums.ts              # Album queries
+    ├── playlists.ts           # Playlist management
+    ├── genres.ts              # Genre operations
+    ├── folders.ts             # Music folder tracking
+    ├── history.ts             # Listening history
+    ├── listens.ts             # Song play counts and stats
+    ├── settings.ts            # User preferences
+    ├── userPreferences.ts     # Keyboard shortcuts & equalizer presets
+    ├── playback.ts            # Playback preferences, session & queue persistence
+    ├── artworks.ts            # Artwork caching
+    ├── palettes.ts            # Color palette storage
+    ├── queue.ts               # Queue state lookups
+    ├── search.ts              # Similarity/alpha & autocomplete search
+    ├── ignoredItems.ts        # Ignored artists, featuring artists & duplicates
+    ├── listenbrainz_queue.ts  # Offline ListenBrainz retry queue
+    ├── unparsableSongs.ts     # Unparsable song tracking
+    ├── blacklist.ts           # Song blacklist queries
+    └── other.ts               # Database metrics, utilities
 ```
 
-**Database Initialization** (`db.ts`):
+**Database Initialization & Prepared Queries** (`db.ts`, `prepared.ts`):
 
 ```typescript
-// PGlite with extensions
-const pgliteInstance = await PGlite.create(DB_PATH, {
-  extensions: { pg_trgm, citext } // Full-text search, case-insensitive text
-});
+// Lazy Proxy delegating to the active Drizzle instance after initDatabase() runs
+export const db: DrizzleDatabase = new Proxy(...);
 
-// Drizzle ORM instance
-export const db = drizzle(pgliteInstance, { schema });
+// Explicit async initialization (called from src/main/index.ts via initializeDatabaseWithRecovery)
+await initDatabase(); // Opens PGlite with pg_trgm/citext/cube, runs migrations, seeds, bumps databaseGeneration
 
-// Run migrations automatically on startup
-await migrate(db, { migrationsFolder });
-await seedDatabase(); // Insert default settings if needed
+// Prepared queries MUST be lazy (never top-level db.*.prepare())
+const getSongByIdPrepared = createPreparedQuery((client) =>
+  client.query.songs.findFirst({ where: { id: sql.placeholder('songId') } }).prepare('songs_get_by_id')
+);
 
-// Graceful shutdown
-export const closeDatabaseInstance = async () => {
-  await pgliteInstance.close();
-};
+// Flush WAL on suspend / library changes & close gracefully on quit
+await checkpointDatabase();
+await closeDatabaseInstance();
 ```
 
 **Query Pattern** (example from `songs.ts`):
@@ -327,8 +343,7 @@ export async function getAllSongs(sortType?: SongSortTypes, filterType?: SongFil
    - `resolveFeaturingArtists.ts`: Extract featuring artists from titles
 
 5. **External APIs**:
-   - `fetchSongInfoFromLastFM.ts`: Scrobbling, metadata enrichment
-   - `getArtistInfoFromNet.ts`: Artist bio and images
+   - `getArtistInfoFromNet.ts`: Artist artworks and palettes (Deezer)
    - `getSongLyrics.ts`: Fetch from multiple lyrics APIs
 
 6. **User Data**:
@@ -422,13 +437,6 @@ abortController.signal.addEventListener('abort', () => watcher.close());
 3. **Color Palette Generation** (`generatePalette.ts`):
    - Extract dominant colors from artwork using `node-vibrant`
    - Used for dynamic themes in renderer
-
-4. **Last.fm Integration** (`lastFm/`):
-   - Scrobbling (`scrobbleSong.ts`)
-   - Now playing updates (`sendNowPlayingSongDataToLastFM.ts`)
-   - Similar tracks (`getSimilarTracks.ts`)
-   - Album info (`getAlbumInfoFromLastFM.ts`)
-   - Authentication (`../auth/manageLastFmAuth.ts`)
 
 ### Song Parsing (`src/main/parseSong/`)
 
@@ -1039,15 +1047,21 @@ import AudioPlayer from '../other/player';
 
 **Main Process**:
 
-| File                              | Purpose                  | Why Important                                                        |
-| --------------------------------- | ------------------------ | -------------------------------------------------------------------- |
-| `src/main/main.ts`                | Electron entry point     | Window initialization, app lifecycle, system integration (835 lines) |
-| `src/main/ipc.ts`                 | IPC handler registration | Maps all IPC calls to main process logic, 100+ handlers              |
-| `src/main/db/db.ts`               | Database initialization  | PGlite setup, migrations, Drizzle ORM instance                       |
-| `src/main/db/schema.ts`           | Database schema          | All table definitions (songs, artists, albums, playlists, etc.)      |
-| `src/main/db/queries/songs.ts`    | Song CRUD operations     | Most frequently used database queries                                |
-| `src/main/db/queries/settings.ts` | User settings            | Get/save app preferences (stored in DB, not localStorage)            |
-| `src/main/logger.ts`              | Logging infrastructure   | Winston logger configuration for debugging                           |
+| File                                | Purpose                  | Why Important                                                                            |
+| ----------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
+| `src/main/index.ts`                 | Electron entry gate      | Dev `userData` isolation, single-instance lock, parallel DB init, fatal error log/dialog |
+| `src/main/main.ts`                  | Main process core        | `bootstrapMain()`, window lifecycle, system integration, shutdown cleanup                |
+| `src/main/ipc.ts`                   | IPC handler registration | Maps all IPC calls to main process logic, 100+ handlers                                  |
+| `src/main/db/db.ts`                 | Database lifecycle       | Lazy `db` Proxy, `initDatabase()`, generation counter, migrations, checkpointing         |
+| `src/main/db/backup.ts`             | Rolling DB backups       | Atomic gzipped `dumpDataDir` snapshots & corrupt-DB archiving (`EPERM` fallback)         |
+| `src/main/db/prepared.ts`           | Prepared query helper    | Generation-aware lazy `createPreparedQuery()` (mock-safe with `Object.hasOwn`)           |
+| `src/main/db/recovery.ts`           | Startup DB recovery      | Early `APP_INFO` log, init retry, native recovery dialog (restore/reset/quit)            |
+| `src/main/db/schema.ts`             | Database schema          | All table definitions (songs, artists, albums, playlists, etc.)                          |
+| `src/main/db/queries/songs.ts`      | Song CRUD operations     | Most frequently used database queries                                                    |
+| `src/main/db/queries/settings.ts`   | User settings            | Get/save app preferences (stored in DB, not localStorage)                                |
+| `src/main/utils/getAppInfo.ts`      | System/version metadata  | Zero-app-dependency `APP_INFO` helper using `os` + `app.getVersion()`                    |
+| `src/main/utils/resolveAppPaths.ts` | Main path resolution     | Chunk-location-independent `app.getAppPath()` helpers for preload, renderer & worker     |
+| `src/main/logger.ts`                | Logging infrastructure   | Winston logger configuration for debugging                                               |
 
 **IPC Bridge**:
 

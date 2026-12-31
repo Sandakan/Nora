@@ -1,4 +1,4 @@
-import { LOCAL_STORAGE_DEFAULT_TEMPLATE } from '@renderer/other/appReducer';
+import { DEFAULT_EQUALIZER_PRESET } from '@common/userSettingsDefaults';
 import {
   type ReactNode,
   useContext,
@@ -79,7 +79,7 @@ const EqualizerSettings = () => {
   const { equalizerPreset } = useUserPreferences();
   const { t } = useTranslation();
 
-  const [content, dispatch] = useReducer(reducer, LOCAL_STORAGE_DEFAULT_TEMPLATE.equalizerPreset);
+  const [content, dispatch] = useReducer(reducer, DEFAULT_EQUALIZER_PRESET);
 
   const [selectedPreset, setSelectedPreset] = useState<string>('flat');
   const hasHydratedFromDatabaseRef = useRef(false);
@@ -94,7 +94,7 @@ const EqualizerSettings = () => {
       return;
     }
 
-    const hydratedEqualizer = { ...LOCAL_STORAGE_DEFAULT_TEMPLATE.equalizerPreset };
+    const hydratedEqualizer = { ...DEFAULT_EQUALIZER_PRESET };
 
     equalizerBandKeys.forEach((key, index) => {
       hydratedEqualizer[key] = bands[index] ?? 0;

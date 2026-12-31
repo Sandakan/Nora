@@ -12,7 +12,7 @@ import { type ExportedUserPreferences, importUserPreferences } from './userPrefe
 
 const requiredItemsForImport = ['nora.pglite.db.sql', 'song_covers'];
 
-const optionalItemsForImport = ['local_storage.json', 'user_preferences.json'];
+const optionalItemsForImport = ['user_preferences.json'];
 
 const DEFAULT_EXPORT_DIALOG_OPTIONS: OpenDialogOptions = {
   title: `Select a Destination where you saved Nora's Exported App Data`,
@@ -40,20 +40,11 @@ const importRequiredData = async (importDir: string) => {
 const importOptionalData = async (
   entries: string[],
   importDir: string
-): Promise<{ localStorageData?: LocalStorage; userPreferences?: ExportedUserPreferences }> => {
+): Promise<{ userPreferences?: ExportedUserPreferences }> => {
   try {
     const result: {
-      localStorageData?: LocalStorage;
       userPreferences?: ExportedUserPreferences;
     } = {};
-
-    // LOCAL STORAGE DATA
-    if (entries.includes('local_storage.json')) {
-      const localStorageDataString = await fs.readFile(path.join(importDir, 'local_storage.json'), {
-        encoding: 'utf-8'
-      });
-      result.localStorageData = JSON.parse(localStorageDataString);
-    }
 
     // USER PREFERENCES DATA
     if (entries.includes('user_preferences.json')) {
@@ -102,12 +93,10 @@ const importAppData = async () => {
       );
 
       if (doesRequiredItemsExist) {
-        let localStorageData: LocalStorage | undefined;
         let userPreferences: ExportedUserPreferences | undefined;
 
         if (availableOptionalEntries.length > 0) {
           const optionalData = await importOptionalData(availableOptionalEntries, importDir);
-          localStorageData = optionalData.localStorageData;
           userPreferences = optionalData.userPreferences;
         }
 
@@ -119,18 +108,13 @@ const importAppData = async () => {
           logger.info('Imported user preferences from backup');
         }
 
-        logger.info('Successfully imported app data.');
+        logger.info('Successfully imported app data. Restarting app in 5 seconds');
         sendMessageToRenderer({ messageCode: 'APPDATA_IMPORT_SUCCESS' });
-
-        if (localStorageData) {
-          logger.info('Successfully imported app data. Restarting app in 5 seconds');
-          sendMessageToRenderer({
-            messageCode: 'APPDATA_IMPORT_SUCCESS_WITH_PENDING_RESTART'
-          });
-          setTimeout(restartFunc, 5000);
-          return localStorageData;
-        }
-        return restartFunc();
+        sendMessageToRenderer({
+          messageCode: 'APPDATA_IMPORT_SUCCESS_WITH_PENDING_RESTART'
+        });
+        setTimeout(restartFunc, 5000);
+        return;
       }
       logger.error('Failed to import app data. Missing required files in the selected folder.', {
         missingEntries

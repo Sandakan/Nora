@@ -1,20 +1,21 @@
-import NoSongsImage from '@assets/images/svg/Empty Inbox _Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
 import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPage/SongOptions';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useFilteringState, useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { queryClient } from '@renderer/index';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
+import { resolveSongFilterOrder, resolveSongSortOrder } from '@renderer/utils/zod/songSchema';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,19 +26,19 @@ const AddMusicFoldersPrompt = lazy(
 );
 
 export function SongsPage() {
-  const songsPageSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates.songsPage
+  const [songsPageSortingState, setSongsPageSortingState] = useSortingState('songsPage', 'aToZ');
+  const [songsPageFilteringState, setSongsPageFilteringState] = useFilteringState(
+    'songsPage',
+    'notSelected'
   );
-  const isSongIndexingEnabled = useStore(
-    store,
-    (state) => state.localStorage.preferences.isSongIndexingEnabled
-  );
-  const isMultipleSelectionEnabled = useStore(
+  const {
+    preferences: { isSongIndexingEnabled }
+  } = useUiPreferences();
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const {
     createQueue,
@@ -49,9 +50,11 @@ export function SongsPage() {
   const { t } = useTranslation();
   const {
     scrollTopOffset,
-    sortingOrder = songsPageSortingState || 'aToZ',
-    filteringOrder = 'notSelected'
+    sortingOrder: searchSortingOrder,
+    filteringOrder: searchFilteringOrder
   } = songsRouteApi.useSearch();
+  const sortingOrder = resolveSongSortOrder(searchSortingOrder, songsPageSortingState);
+  const filteringOrder = resolveSongFilterOrder(searchFilteringOrder, songsPageFilteringState);
   const navigate = useNavigate({ from: '/main-player/songs/' });
 
   const {
@@ -61,8 +64,16 @@ export function SongsPage() {
   );
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('songsPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== songsPageSortingState) {
+      setSongsPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, songsPageSortingState, setSongsPageSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== songsPageFilteringState) {
+      setSongsPageFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, songsPageFilteringState, setSongsPageFilteringState]);
 
   const addNewSongs = useCallback(() => {
     changePromptMenuData(
@@ -93,10 +104,6 @@ export function SongsPage() {
 
       return window.api.settingsHelpers
         .importAppData()
-        .then((res) => {
-          if (res) storage.setAllItems(res);
-          return undefined;
-        })
         .finally(() => {
           setIsDisabled(false);
           setIsPending(false);
@@ -110,9 +117,7 @@ export function SongsPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = songData
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = songData.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'songs', false, undefined, false);
       playSong(currSongId, true);
     },
@@ -211,7 +216,7 @@ export function SongsPage() {
             iconName="play_arrow"
             clickHandler={() =>
               createQueue(
-                songData.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                songData.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'songs',
                 false,
                 undefined,
@@ -226,7 +231,7 @@ export function SongsPage() {
             iconName="shuffle"
             clickHandler={() =>
               createQueue(
-                songData.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                songData.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'songs',
                 true,
                 undefined,
@@ -297,9 +302,11 @@ export function SongsPage() {
         )}
       </div>
       {songData === null && (
-        <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[8%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-          <Img src={NoSongsImage} alt="" className="mb-8 w-60" />
-          <span>{t('songsPage.empty')}</span>
+        <EmptyState
+          iconName="music_off"
+          title={t('songsPage.empty')}
+          className="no-songs-container my-[8%]"
+        >
           <div className="flex items-center justify-between">
             <Button
               label={t('foldersPage.addFolder')}
@@ -315,7 +322,7 @@ export function SongsPage() {
               clickHandler={importAppData}
             />
           </div>
-        </div>
+        </EmptyState>
       )}
     </MainContainer>
   );

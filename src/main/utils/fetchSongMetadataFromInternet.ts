@@ -1,78 +1,12 @@
+import { net } from 'electron';
+
 import type { AppleITunesMusicAPI } from '../../types/apple_itunes_music_api';
 import type { DeezerTrackDataAPI, DeezerTrackResultsAPI } from '../../types/deezer_api';
 import type { GeniusLyricsAPI, GeniusSongMetadataResponse } from '../../types/genius_lyrics_api';
-import type { LastFMHitCache, LastFMTrackInfoApi } from '../../types/last_fm_api';
-import type { MusixmatchHitCache, MusixmatchLyricsAPI } from '../../types/musixmatch_lyrics_api';
 import logger from '../logger';
-import { parseMusicmatchDataFromLyrics } from './fetchLyricsFromMusixmatch';
-import parseSongMetadataFromMusixmatchApiData from './parseSongMetadataFromMusixmatchApiData';
 
 const resultsController = new AbortController();
 const metadataController = new AbortController();
-
-const musixmatchHitCache = { id: '' } as MusixmatchHitCache;
-
-const MUSIXMATCH_BASE_URL = 'https://apic-desktop.musixmatch.com/';
-
-async function fetchSongMetadataFromMusixmatch(songTitle: string, songArtist?: string) {
-  const MUSIXMATCH_USER_TOKEN = import.meta.env.MAIN_VITE_MUSIXMATCH_DEFAULT_USER_TOKEN;
-  if (typeof MUSIXMATCH_USER_TOKEN !== 'string') {
-    logger.debug('MUSIXMATCH_USER_TOKEN not found.', { MUSIXMATCH_USER_TOKEN });
-    throw new Error('MUSIXMATCH_USER_TOKEN not found');
-  }
-
-  const headers = {
-    authority: 'apic-desktop.musixmatch.com',
-    cookie: 'x-mxm-token-guid='
-  };
-
-  const url = new URL('/ws/1.1/macro.subtitles.get', MUSIXMATCH_BASE_URL);
-  url.searchParams.set('namespace', 'lyrics_richsynched');
-  url.searchParams.set('app_id', 'web-desktop-app-v1.0');
-  url.searchParams.set('subtitle_format', 'mxm');
-  url.searchParams.set('format', 'json');
-  url.searchParams.set('usertoken', MUSIXMATCH_USER_TOKEN);
-  url.searchParams.set('q_track', songTitle);
-  if (songArtist) url.searchParams.set('q_artist', songArtist);
-
-  try {
-    const res = await fetch(url, { headers, signal: resultsController.signal });
-    if (res.ok) {
-      const data = (await res.json()) as MusixmatchLyricsAPI;
-      const metadata = await parseSongMetadataFromMusixmatchApiData(data, true);
-      const lyrics = await parseMusicmatchDataFromLyrics(data, 'ANY');
-
-      if (metadata) {
-        const { title, artist, duration, lang, album, album_artwork_urls } = metadata;
-        const result: SongMetadataResultFromInternet = {
-          title,
-          album,
-          artworkPaths: album_artwork_urls,
-          duration,
-          artists: [artist],
-          language: lang,
-          lyrics: lyrics ? lyrics.lyrics : undefined,
-          source: 'MUSIXMATCH',
-          // Musixmatch api isn't working as expected to provide searching for multiple hits.
-          sourceId: title
-        };
-
-        musixmatchHitCache.id = metadata.title;
-        musixmatchHitCache.data = result;
-
-        return [result];
-      }
-    }
-    logger.warn(`Failed to fetch song metadata from Musixmatch`, {
-      status: res.status,
-      statusText: res.statusText
-    });
-    return [];
-  } catch (error) {
-    logger.error(`Failed to fetch song metadata from Musixmatch`, { error });
-    return [];
-  }
-}
 
 const ITUNES_API_URL = 'https://itunes.apple.com/';
 let itunesHitsCache: SongMetadataResultFromInternet[] = [];
@@ -85,7 +19,7 @@ async function fetchSongMetadataResultsFromITunes(
   url.searchParams.set('media', 'music');
   url.searchParams.set('term', `${songTitle} ${songArtist}`);
 
-  const res = await fetch(url, { signal: resultsController.signal });
+  const res = await net.fetch(url.toString(), { signal: resultsController.signal });
 
   if (res.ok) {
     itunesHitsCache = [];
@@ -118,7 +52,7 @@ async function fetchSongMetadataResultsFromITunes(
     }
     logger.warn(`Failed to fetch song metadata from itunes api.`, { songArtist, songTitle });
   }
-  logger.error('Failed to fetch song metadata results from LastFM', {
+  logger.error('Failed to fetch song metadata results from iTunes', {
     status: res.status,
     statusText: res.statusText
   });
@@ -134,59 +68,6 @@ const fetchSongMetadataFromItunes = (sourceId: string) => {
   logger.warn(`No hit found for the given sourceId.`, { sourceId });
   return undefined;
 };
-
-const LAST_FM_API_URL = 'http://ws.audioscrobbler.com/2.0/';
-const lastFMHitCache = { id: '' } as LastFMHitCache;
-
-async function fetchSongMetadataResultsFromLastFM(
-  songTitle: string,
-  songArtist?: string
-): Promise<SongMetadataResultFromInternet[]> {
-  const LAST_FM_API_KEY = import.meta.env.MAIN_VITE_LAST_FM_API_KEY;
-
-  if (typeof LAST_FM_API_KEY !== 'string') {
-    logger.error('LAST_FM_API_KEY not found.', { LAST_FM_API_KEY });
-    throw new Error('LAST_FM_API_KEY not found');
-  }
-
-  const url = new URL(LAST_FM_API_URL);
-  url.searchParams.set('method', 'track.getInfo');
-  url.searchParams.set('format', 'json');
-  url.searchParams.set('api_key', LAST_FM_API_KEY);
-  url.searchParams.set('track', songTitle);
-  if (songArtist) url.searchParams.set('artist', songArtist);
-
-  const res = await fetch(url, { signal: resultsController.signal });
-
-  if (res.ok) {
-    const data = (await res.json()) as LastFMTrackInfoApi;
-
-    if ('track' in data) {
-      const { track } = data;
-      const result: SongMetadataResultFromInternet = {
-        title: track.name,
-        artists: [track.artist.name],
-        artworkPaths: track?.album?.image.map((x) => x['#text']) ?? [],
-        album: track?.album?.title || 'Unknown Album Title',
-        genres: track?.toptags?.tag ? track?.toptags?.tag.map((x) => x.name) : [],
-        source: 'LAST_FM',
-        // LastFM api isn't working as expected to provide searching for multiple hits.
-        sourceId: track.name
-      };
-
-      lastFMHitCache.id = track.name;
-      lastFMHitCache.data = result;
-
-      return [result];
-    }
-  }
-
-  logger.warn('Failed to fetch song metadata results from LastFM.', {
-    status: res.status,
-    statusText: res.statusText
-  });
-  return [];
-}
 
 const GENIUS_API_BASE_URL = 'https://api.genius.com/';
 
@@ -205,7 +86,7 @@ async function searchSongMetadataResultsInGenius(
   const url = new URL('/search', GENIUS_API_BASE_URL);
   url.searchParams.set('q', query);
 
-  const res = await fetch(url, {
+  const res = await net.fetch(url.toString(), {
     headers: {
       Authorization: `Bearer ${GENIUS_API_KEY}`
     },
@@ -271,7 +152,7 @@ async function fetchSongMetadataFromGenius(
   const url = new URL('/songs', GENIUS_API_BASE_URL);
   url.searchParams.set('q', geniusSongId);
 
-  const res = await fetch(url, {
+  const res = await net.fetch(url.toString(), {
     headers: {
       Authorization: `Bearer ${GENIUS_API_KEY}`
     },
@@ -314,7 +195,7 @@ async function searchSongMetadataResultsInDeezer(
   const url = new URL('/search', DEEZER_BASE_URL);
   url.searchParams.set('q', query);
 
-  const res = await fetch(url, { signal: resultsController.signal });
+  const res = await net.fetch(url.toString(), { signal: resultsController.signal });
 
   if (res.ok) {
     const data = (await res.json()) as DeezerTrackResultsAPI;
@@ -367,7 +248,7 @@ async function fetchSongMetadataFromDeezer(
 ): Promise<SongMetadataResultFromInternet | undefined> {
   const url = new URL(`/track/${deezerSongId}`, DEEZER_BASE_URL);
 
-  const res = await fetch(url, { signal: metadataController.signal });
+  const res = await net.fetch(url.toString(), { signal: metadataController.signal });
 
   if (res.ok) {
     const data = (await res.json()) as DeezerTrackDataAPI;
@@ -423,16 +304,6 @@ export const searchSongMetadataResultsInInternet = async (
     songTitle,
     songArtsits ? songArtsits.join(' ') : undefined
   ).catch((error) => logger.warn(`Failed to fetch song metadata hits from Genius API.`, { error }));
-  const lastFMHits = fetchSongMetadataResultsFromLastFM(
-    songTitle,
-    songArtsits ? songArtsits.join(' ') : undefined
-  ).catch((error) => logger.warn(`Failed to fetch song metadata hits from LastFM API.`, { error }));
-  const musixmatchHits = fetchSongMetadataFromMusixmatch(
-    songTitle,
-    songArtsits ? songArtsits.join(' ') : undefined
-  ).catch((error) =>
-    logger.warn(`Failed to fetch song metadata hits from Musixmatch API.`, { error })
-  );
   const deezerHits = searchSongMetadataResultsInDeezer(
     songTitle,
     songArtsits ? songArtsits.join(' ') : undefined
@@ -440,7 +311,7 @@ export const searchSongMetadataResultsInInternet = async (
     logger.warn(`Failed to fetch song metadata hits from Deezer API.;`, { error })
   );
 
-  const hits = await Promise.all([musixmatchHits, itunesHits, geniusHits, deezerHits, lastFMHits]);
+  const hits = await Promise.all([itunesHits, geniusHits, deezerHits]);
   const allHits = hits.flat(2);
 
   if (Array.isArray(allHits) && allHits.length > 0) return allHits.filter((x) => x);
@@ -452,10 +323,6 @@ export const fetchSongMetadataFromInternet = async (
   sourceId: string
 ): Promise<SongMetadataResultFromInternet | undefined> => {
   // metadataController.abort();
-  if (source === 'LAST_FM' && lastFMHitCache.id === sourceId) return lastFMHitCache.data;
-
-  if (source === 'MUSIXMATCH' && musixmatchHitCache.id === sourceId) return musixmatchHitCache.data;
-
   if (source === 'ITUNES') {
     const metadata = fetchSongMetadataFromItunes(sourceId);
     if (metadata) return metadata;

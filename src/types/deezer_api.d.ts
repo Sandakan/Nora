@@ -79,38 +79,6 @@ export interface DeezerArtistInfoApi {
   next: string;
 }
 
-interface LastFMArtistInfo {
-  name: string;
-  mbid: string;
-  url: string;
-  image: {
-    text: string;
-    size: 'small' | 'medium' | 'large' | 'extralarge' | 'mega';
-  }[];
-  streamable: '0' | '1';
-  ontour: '0' | '1';
-  stats: {
-    listeners: number;
-    playcount: number;
-  };
-  similar: LastFMArtistInfo[];
-  tags: {
-    tag: { name: string; url: string }[];
-  };
-  bio: {
-    links: {
-      link: {
-        text: string;
-        rel: string;
-        url: string;
-      };
-    };
-    published: string;
-    summary: string;
-    content: string;
-  };
-}
-
 export interface DeezerArtistInfo extends OnlineArtistArtworks {
   id: number;
   name: string;

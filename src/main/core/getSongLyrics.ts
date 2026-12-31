@@ -4,7 +4,6 @@ import path from 'path';
 import { getUserSettings } from '@main/db/queries/settings';
 import songlyrics from 'songlyrics';
 
-// import fetchLyricsFromMusixmatch from '../utils/fetchLyricsFromMusixmatch';
 import { appPreferences } from '../../../package.json';
 import parseLyrics from '../../common/parseLyrics';
 import { removeDefaultAppProtocolFromFilePath } from '../fs/resolveFilePaths';
@@ -151,65 +150,6 @@ const getLyricsFromLrclib = async (
   return undefined;
 };
 
-// const getLyricsFromMusixmatch = async (
-//   trackInfo: LyricsRequestTrackInfo,
-//   lyricsType?: LyricsTypes,
-//   abortControllerSignal?: AbortSignal
-// ) => {
-//   const { songTitle, songArtists = [], duration } = trackInfo;
-
-//   const userData = await getAllSettings();
-
-//   let mxmUserToken = import.meta.env.MAIN_VITE_MUSIXMATCH_DEFAULT_USER_TOKEN;
-//   const encryptedCustomMxmToken = userData?.customMusixmatchUserToken?.trim();
-
-//   if (encryptedCustomMxmToken) {
-//     const decryptedCustomMxmToken = decrypt(encryptedCustomMxmToken);
-//     mxmUserToken = decryptedCustomMxmToken;
-//   }
-
-//   if (mxmUserToken && userData?.preferences?.isMusixmatchLyricsEnabled) {
-//     // Searching internet for lyrics because none present on audio source.
-//     try {
-//       const musixmatchLyrics = await fetchLyricsFromMusixmatch(
-//         {
-//           q_track: songTitle,
-//           q_artist: songArtists[0] || '',
-//           q_artists: songArtists.join(' '),
-//           q_duration: duration.toString()
-//         },
-//         mxmUserToken,
-//         lyricsType,
-//         abortControllerSignal
-//       );
-
-//       if (musixmatchLyrics) {
-//         const { lyrics, metadata, lyricsType: lyricsSyncState } = musixmatchLyrics;
-//         logger.info(`Found musixmatch lyrics for '${metadata.title}' song.`);
-
-//         const parsedLyrics = parseLyrics(lyrics);
-
-//         return {
-//           lyrics: parsedLyrics,
-//           title: songTitle,
-//           source: 'MUSIXMATCH',
-//           lang: metadata.lang,
-//           link: metadata.link,
-//           lyricsType: lyricsSyncState,
-//           copyright: metadata.copyright
-//         };
-//       }
-//     } catch (error) {
-//       logger.error(`Failed to fetch lyrics from musixmatch.`, {
-//         trackInfo,
-//         lyricsType,
-//         error
-//       });
-//     }
-//   }
-//   return undefined;
-// };
-
 const fetchUnsyncedLyrics = async (songTitle: string, songArtists: string[]) => {
   const str = songArtists ? `${songTitle} ${songArtists.join(' ')}` : songTitle;
   // no abort controller support for songLyrics.
@@ -315,7 +255,6 @@ const getSongLyrics = async (
   if (isConnectedToInternet && lyricsRequestType !== 'OFFLINE_ONLY') {
     try {
       const onlineLyrics = await getLyricsFromLrclib(trackInfo, lyricsType, abortControllerSignal);
-      // || (await getLyricsFromMusixmatch(trackInfo, lyricsType, abortControllerSignal));
 
       if (onlineLyrics) {
         cachedLyrics = {

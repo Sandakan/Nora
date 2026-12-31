@@ -1,5 +1,7 @@
 import { settingsQuery } from '@renderer/queries/settings';
+import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useContext, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -14,7 +16,6 @@ import AppIcon from '../../../assets/images/webp/logo_light_mode.webp';
 import SLFlag from '../../../assets/images/webp/sl-flag.webp';
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
 import calculateElapsedTime from '../../../utils/calculateElapsedTime';
-import storage from '../../../utils/localStorage';
 import Button from '../../Button';
 import Hyperlink from '../../Hyperlink';
 import Img from '../../Img';
@@ -34,6 +35,7 @@ const AboutSettings = () => {
     ...settingsQuery.all,
     select: (data) => ({ isDarkMode: data.isDarkMode })
   });
+  const appUpdateInfo = useSelector(store, (state) => state.appUpdateInfo);
   const { changePromptMenuData, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -216,6 +218,35 @@ const AboutSettings = () => {
             }
           />
           <Button
+            iconName={appUpdateInfo.state === 'DOWNLOADED' ? 'restart_alt' : 'system_update'}
+            iconClassName="material-icons-round-outlined"
+            className="check-for-updates-btn mb-4"
+            label={
+              appUpdateInfo.state === 'DOWNLOADED'
+                ? t('common.restartAndInstall', 'Restart & Install')
+                : appUpdateInfo.state === 'DOWNLOADING'
+                  ? t('releaseNotesPrompt.downloadingUpdate', {
+                      defaultValue: 'Downloading update... ({{progress}}%)',
+                      progress:
+                        typeof appUpdateInfo.downloadProgress === 'number'
+                          ? appUpdateInfo.downloadProgress
+                          : 0
+                    })
+                  : t('settingsPage.checkForUpdates', 'Check for updates')
+            }
+            isDisabled={appUpdateInfo.state === 'CHECKING' || appUpdateInfo.state === 'DOWNLOADING'}
+            pendingAnimationOnDisabled={
+              appUpdateInfo.state === 'CHECKING' || appUpdateInfo.state === 'DOWNLOADING'
+            }
+            clickHandler={() => {
+              if (appUpdateInfo.state === 'DOWNLOADED') {
+                void window.api.appUpdates.quitAndInstallUpdate();
+              } else {
+                void window.api.appUpdates.checkForUpdates({ isManual: true });
+              }
+            }}
+          />
+          <Button
             iconName="receipt_long"
             className="open-source-licenses-btn mb-4"
             label={t('settingsPage.openSourceLicenses')}
@@ -333,7 +364,7 @@ const AboutSettings = () => {
               setIsPending(true);
 
               return window.api.settingsHelpers
-                .exportAppData(JSON.stringify(storage.getAllItems()))
+                .exportAppData()
                 .finally(() => {
                   setIsDisabled(false);
                   setIsPending(false);
@@ -352,10 +383,6 @@ const AboutSettings = () => {
 
               return window.api.settingsHelpers
                 .importAppData()
-                .then((res) => {
-                  if (res) storage.setAllItems(res);
-                  return undefined;
-                })
                 .finally(() => {
                   setIsDisabled(false);
                   setIsPending(false);

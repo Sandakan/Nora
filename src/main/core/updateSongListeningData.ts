@@ -26,11 +26,6 @@ const updateSongListeningData = async (
     if (dataType === 'LISTEN' && typeof value === 'number') {
       const percentage = Number(value.toFixed(3));
       await addSongPlayEvent(songId, percentage, chosenByUser);
-
-      // Trigger Last.fm enrichment asynchronously on play
-      import('../recommendations/lastFmEnricher')
-        .then(({ enrichSongOnPlayOrFavorite }) => enrichSongOnPlayOrFavorite(songId))
-        .catch(() => {});
     } else if (dataType === 'SKIP' && typeof value === 'number') {
       await db.transaction(async (trx) => {
         await addSongSkipEvent(songId, value, trx);

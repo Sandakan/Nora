@@ -12,57 +12,137 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added native Rust-based audio engine (`audio-engine`) powered by Symphonia and cpal to circumvent Chromium audio playback issues, integrated via N-API and IPC.
-- Added batch equalizer gain adjustments via `set_eq_gains` method on `PlayerEngine` and IPC handlers.
-- Added equalizer preset management and user preferences synchronization.
-- Added volume state management with smooth ramping and clamping in the native audio engine.
-- Added error handling, logging, and playback recovery mechanisms in the audio engine.
-- Added track ended callback and enhanced audio player transition handling.
-- Added engine load functionality with configurable auto play, volume, and playback rate options.
-- Added playback status handling and metadata support to the native audio engine.
-- Added window hide-on-close functionality.
-- Added in-app React toast notifications for auto-updater statuses (`APP_UPDATE_AVAILABLE`, `APP_UPDATE_NOT_AVAILABLE`, `APP_UPDATE_PROGRESS`, and `APP_UPDATE_DOWNLOADED`) with interactive "Update now", "View changelog", and "Restart & Install" actions.
-- Added Main process startup memory profiling telemetry (`memoryProfiler.ts`).
-- Added sub-millisecond high-resolution monotonic clock interpolation (`performance.now()`) to `AudioPlayer` via `getExactCurrentTime()` for continuous audio position precision.
-- Exported `getPlayer()` singleton accessor from `useAudioPlayer.tsx`.
-- Added smooth 60 FPS `requestAnimationFrame` duration counter animation to `LyricsEditingPageDurationCounter` during playback.
-- Added centralized `useActiveLyricLine` coordinator hook to track active lyric lines at 60 FPS using monotonic clock interpolation while keeping inactive lines idle.
-- Added central Main-process playback architecture (`src/main/playback/`): `PlaybackService`, `QueueManager`, `ListeningSessionManager` (monotonic elapsed-time analytics, Last.fm scrobbling, unified Discord RPC), and `PlaybackPersistence` backed by 3 PGlite/Drizzle singleton tables (`playback_preferences`, `playback_session`, `playback_queue`).
-- Added unified `window.api.playback` IPC namespace and thin renderer `PlaybackClient` / `QueueClient` adapter.
+- Added automatic rolling database backups (up to 3 recent snapshots) and a startup recovery dialog allowing you to restore from a backup or start fresh without affecting your music files if the local database becomes damaged.
+- Added startup error logging and a visible error dialog if Nora encounters a fatal issue before opening its window, ensuring version and system details are captured for troubleshooting.
+- Added a **Song parsing workers** slider in **Settings → Performance** (spanning up to your PC's thread count, with live estimated songs/minute and memory guidance) so you can tune import speed versus RAM usage.
+- Added an **Index quickly** / **Normal speed** toggle and a live progress bar notification (with a one-click **Index quickly** action) for audio feature indexing.
 
 ### Changed
 
-- Removed deprecated `electron-store` dependency and silent audio anchor.
-- Updated project dependencies including Electron, `i18next` v27, `react-i18next` v18, `romaja` 0.9, `@electric-sql/pglite`, `@tanstack/react-query`, `@tanstack/react-pacer`, `oxfmt`, `material-symbols`, and `audio-engine` Cargo crates (`napi`, `rubato`, `souvlaki`).
-- Added documentation and troubleshooting guides for the native audio engine crate build process.
-- Optimized Main process startup memory footprint by lazy-loading Kuroshiro / Kuromoji on demand (~132MB heap savings), tuning PGlite PostgreSQL memory parameters (`shared_buffers`, `work_mem`), and bounding Sharp libvips cache limits.
-- Replaced blocking native OS update dialogs with silent background checks and in-app React notifications.
-- Updated LyricsEditingPage shortcut handler (Enter / Shift+Enter) to sample player.getExactCurrentTime() synchronously at keypress time for sub-millisecond accurate timestamping.
-- Upgraded `LyricLine` and `EnhancedSyncedLyricWord` to support sub-millisecond precision word-by-word karaoke highlighting.
-- Upgraded `LyricsProgressBar` to 60 FPS real-time rendering via `requestAnimationFrame` and removed the 300ms CSS transition delay.
-- Upgraded `useSkipLyricsLines` to sample exact playback position synchronously on keypress for instantaneous line skipping.
-- Further reduced Main and Renderer memory usage (~71 MiB combined savings) by lazy-loading language/conversion, translation, palette, and database-dump modules (`pinyin-pro`, `romaja`, `wanakana`, `@vitalets/google-translate-api`, `node-vibrant`, `pg_dump`) on demand, stripping `ReactQueryDevtools` from production builds, tightening TanStack Query `gcTime` to 2 minutes, and clearing Chromium session cache when hiding to tray.
-- Prefixed the playing window title with `Nora — ` in `useWindowManagement.tsx` so Windows Task Manager and Alt+Tab clearly identify the app alongside the active track.
-- Updated npm dependencies (including Electron `45.5.0`, `@electric-sql/pglite` `0.6.1`, Vite `8.4.0`, Vitest `5.1.2`, Oxlint `1.95.0`, Oxfmt `0.80.0`, TanStack Query/Router/Store, `i18next`, `sharp`, and `marked`) and `audio-engine` Rust Cargo crates (`napi`, `jiff`, `env_logger`, `walkdir`), while pinning `drizzle-orm` and `drizzle-kit` to `1.0.0-rc.6`.
-- Upgraded Drizzle ORM and Drizzle Kit to `1.0.0-rc.6`, migrated schema relations to `defineRelations()` (RQB v2), and converted local migrations to v3 folder format.
-- Moved queue management, listening session recording, `upNextSong` tracking, audio device switching, and equalizer preset persistence from the renderer into Main's `PlaybackService`, removing legacy renderer playback/queue/listening/RPC modules and dead `app/audioEngine/*` and `app/player/*` IPC channels.
-- Routed OS media controls, Windows taskbar thumbnail buttons, and system suspend events directly to `PlaybackService`, and gated 100ms position tick IPC broadcasts on window visibility (`0 Hz` when hidden or minimized).
-- Refactored TanStack Router route files into thin route definitions by extracting page components into `src/renderer/src/components/`, moving module-scope `lazy(...)` prompts into `LazyPrompts.tsx`, and separating helper utilities from `VersionNote.tsx` to support React Fast Refresh (HMR) cleanly.
-- Replaced explicit `any` type assertions in `parseSong`, `tryToParseSong`, and `recommendationEngine` test mocks with `unknown`-based type assertions, resolving all remaining `oxlint` warnings across the repository.
+- Updated npm and Rust Cargo dependencies to latest compatible versions (including Electron 45.6.2, Vite 8.4.2, TanStack Router/Query, PGlite 0.6.3, and Material Symbols 0.50.0).
+- Improved database query performance and durability by preparing common queries, flushing pending changes on system sleep and after library updates, and shutting down cleanly on system exit signals.
+- Isolated development builds into a separate data folder so development sessions cannot interfere with your installed Nora library or settings.
+- Significantly sped up music library imports (over **4× faster** for first-time imports and **7.7× faster** when cover art is already cached) by moving song parsing, cover art encoding, and color palette extraction to background worker threads, deduplicating identical album covers across songs, and batching database writes — see the [README Performance section](https://github.com/Sandakan/Nora/blob/master/README.md#-performance) for details.
+- Sped up background audio feature indexing by more than **2×** in gentle mode and up to **4×** faster in **Index quickly** mode while keeping the app responsive during playback.
 
 ### Fixed
 
-- Fixed an issue where the song paused or skipped unexpectedly on play next.
-- Fixed favorite button hover background in `Song.tsx` ([#536](https://github.com/Sandakan/Nora/issues/536)).
-- Prevented potential ReDoS vulnerability in protocol and query string removal in filesystem path utils.
-- Fixed an issue where a modal "No Updates: Current version is up-to-date." dialog popped up on every app startup.
-- Fixed native error dialogs appearing when auto-updater checks fail while offline.
-- Fixed up to 100ms lyric timestamp quantization jitter when syncing lyrics in the lyrics editor.
-- Fixed up to 100ms line transition delay and word-level karaoke timing jitter across Lyrics Page, Full Screen Player, and Mini Player.
-- Fixed `[INEFFECTIVE_DYNAMIC_IMPORT]` build warning and circular dependency between `featureIndexer.ts` and `main.ts` by resolving the window via `BrowserWindow.getAllWindows()`.
-- Fixed gapless track transitions reloading the next song in a paused state due to `positionChange` bypassing the `currentLoadedSongId` guard.
-- Fixed Windows taskbar thumbnail playback buttons (`setThumbarButtons`) not appearing or disappearing after hide/restore cycles by adding bounded registration retries and re-applying buttons on `show` and `restore`.
-- Fixed a shutdown race condition where `playback_session` persistence and `enrichSongOnPlayOrFavorite` queries could fail after the PGlite database closed during app quit.
+- Fixed database corruption that could occur when launching a second Nora instance while the app was already running by enforcing the single-instance lock before opening the database and exiting duplicate instances immediately.
+- Fixed Windows database recovery failing when archiving a damaged database folder held open after a failed startup attempt.
+- Fixed an issue where removing an ignored duplicate song could affect other duplicate groups containing the same song.
+- Fixed the **Save verbose logs** setting in **Settings → Advanced** not taking effect on startup or when toggled.
+- Fixed excessive audio decoder warnings flooding production log files during audio feature indexing.
+- Fixed the worker count reported in song import logs not matching your selected **Song parsing workers** setting.
+- Fixed a bundling warning so the Release Notes dialog properly lazy-loads when opened.
+
+## [4.0.0-alpha.10] - 2026-12-07
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Added
+
+- Added **ListenBrainz** integration in **Settings → Accounts**: connect your ListenBrainz account to scrobble listens and Now Playing updates, sync loved tracks, view community tags and listening stats on Song, Artist, and Album pages, and enrich Similar Tracks and Similar Artists recommendations.
+- Added an **Unparsable songs** management dialog in **Settings → Storage** (and a **View in Settings** action on parse-failure notifications) to inspect failed audio files and retry parsing, reveal them in your file explorer, dismiss them, or move them to the trash.
+- Added persistence for library filter selections across Songs, Artists, Folders, Genres, and Playlists so your active filters are remembered across sessions.
+- Added a **Save as LRC** button in both the Lyrics page and the Lyrics Editor save dialog, allowing you to export lyrics as an `.lrc` file to any folder (defaulting to your configured LRC save location or the song's folder) without modifying the audio file's tags.
+- Added metadata editing support for `.flac`, `.wav`, `.ogg`, `.aac`, `.m4a`, and `.opus` files in addition to `.mp3`, covering song details, lyrics, and cover art ([#431](https://github.com/Sandakan/Nora/issues/431)).
+
+### Changed
+
+- Improved artist and online metadata fetching with rate-limited MusicBrainz lookups, enhanced Deezer artist image fetching, response caching, and unified network request handling.
+- Improved startup library reconciliation to skip unchanged files already marked as unparsable for faster launches, while still retrying them when modified or during a manual library resync.
+- Unified end-of-queue playback behavior when Repeat and Smart Auto-Play are off: finishing the last song or pressing Next now rewinds the queue to the first track, pauses at `0:00`, and displays a notification.
+- Improved Smart Auto-Play to pre-fetch and preload the next recommended track before the last song finishes for gapless transitions, and allowed pressing Next on the last song to advance into Smart Auto-Play.
+
+### Fixed
+
+- Fixed an issue where songs still being downloaded into a watched folder could fail to parse prematurely and miss being added when the download completed.
+- Fixed playback state and queue restoration reliability during app startup.
+- Fixed an issue where Repeat All on a single-song queue failed to replay the song on track end or manual skip.
+- Fixed a Linux crash when importing music folders or processing album artwork caused by a native image-processing library conflict ([#552](https://github.com/Sandakan/Nora/issues/552)).
+- Fixed Windows taskbar thumbnail playback controls not appearing when the window starts hidden before playback initialization.
+- Fixed an error during app shutdown where playback session persistence could run after the database had already closed.
+
+## [4.0.0-alpha.9] - 2026-12-03
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Added
+
+- Enhanced the playlists page with a special playlists header and updated localization.
+
+### Changed
+
+- Rewired Similar Tracks on the Song Info page to use Nora's local acoustic and genre/artist similarity engine.
+- Rebalanced the recommendation engine to use local acoustic vectors, local library genres, and novelty scoring.
+- Refactored empty state handling across multiple components with clearer icons.
+
+### Fixed
+
+- Corrected `artifactName` format in `electron-builder` configuration.
+
+### Removed
+
+- Completely removed all Last.fm integration (scrobbling, Now Playing, favorites sync, auth, artist/album/track info, recommendation enrichment, database tables/columns, and UI references) due to Last.fm requiring a paid Pro subscription for API keys starting December 1.
+
+## [4.0.0-alpha.8] - 2026-12-01
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Fixed
+
+- Fixed song sorting by Date Added and Date Modified to use file creation and modification timestamps accurately.
+
+### Removed
+
+- Completely removed all Musixmatch integration, endpoints, token settings, and UI references.
+
+## [4.0.0-alpha.7] - 2026-11-30
+
+<!-- release-flags: prerelease, incomplete-major, linux-untested -->
+
+### Added
+
+- Added a **Check for updates** (and **Restart & Install** when ready) button in About Settings and live download progress notifications.
+
+### Changed
+
+- Unified app update checking on the main-process `electron-updater` and synced its full lifecycle state (`CHECKING`, `LATEST`, `OLD`, `DOWNLOADING`, `DOWNLOADED`, `ERROR`, `NO_NETWORK_CONNECTION`) to the titlebar indicator, Changelog modal, and Settings.
+
+### Fixed
+
+- Fixed unresponsive **"Update now"** and **"View changelog"** buttons (and missing button icons) in update notifications caused by the progress bar overlay intercepting pointer events.
+- Fixed false "You do not have the latest version" warnings on alpha/pre-release builds and removed empty `vUnreleased / Invalid Date` entries from the Changelog modal.
+
+## [4.0.0-alpha.6] - 2026-11-30
+
+### Added
+
+- Added a native Rust-based audio engine for smoother, more reliable playback, smooth volume ramping, gapless track transitions, and built-in equalizer support.
+- Added equalizer preset management and automatic persistence for your playback state, queue, and audio device preferences across restarts.
+- Added a hide-on-close option to keep Nora running in the system tray.
+- Added in-app notifications for app updates with interactive "Update now", "View changelog", and "Restart & Install" actions.
+- Added smoother 60 FPS animations for the lyrics progress bar, duration counter, and word-by-word karaoke highlighting.
+
+### Changed
+
+- Significantly reduced startup and background memory usage (~200+ MiB saved) by loading language, translation, and artwork tools on demand and reducing background work when minimized to the tray.
+- Replaced blocking system update dialogs with silent background update checks and in-app notifications.
+- Improved lyrics editor keyboard shortcut precision and instant lyric line skipping.
+- Prefixed the window title with `Nora —` during playback so Windows Task Manager and Alt+Tab clearly identify the app alongside the active track.
+- Revamped music folder scanning and live folder watching for faster startup syncing, automatic detection of newly added nested album folders and external tag edits, and safer handling of files still being copied.
+- Upgraded core app dependencies (including Electron 45, React 19, Vite 8, PGlite, and native audio engine libraries) and streamlined the database schema.
+
+### Fixed
+
+- Fixed an issue where songs could pause or skip unexpectedly when pressing play next.
+- Fixed favorite button hover background on song items ([#536](https://github.com/Sandakan/Nora/issues/536)).
+- Fixed a "No Updates: Current version is up-to-date." popup appearing on every app startup and error dialogs when checking for updates offline.
+- Fixed lyric timestamp jitter in the lyrics editor and line/word transition delays across the Lyrics Page, Full Screen Player, and Mini Player.
+- Fixed gapless track transitions reloading the next song in a paused state.
+- Fixed Windows taskbar thumbnail playback buttons disappearing after hiding or restoring the window.
+- Fixed occasional errors when quitting the app while playback state or recommendation data was still saving.
+- Improved resilience when scanning malformed or partially written audio files.
 
 ## [4.0.0-alpha.5] - 2026-08-05
 
@@ -287,7 +367,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where Nora doesn't check for LRC files in the custom LRC file path.
 - Fixed a bug where lyrics with the same timestamps don't appear correctly.
 - Fixed a bug where users can't change pages through the sidebar when the app language is changed to other than English.
-- Fixed showing the musixmatch disclaimer twice in the disclaimer dialog.
   <br>
   <br>
 
@@ -304,7 +383,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed a bug where the installer doesn't include required environment variables.
-- Fixed a bug where users can't apply custom musixmatch tokens.
 - Fixed a bug where users can't authenticate with Last.FM.
   <br>
 
@@ -390,8 +468,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where the text style of `Unknown artist` is inconsistent across different pages.
 - Fixed a bug where scrolling to the page section is not working.
 - Added a fix for flickering issues in notifications with progress indicators.
-- Fixed a bug where the `Update token` button in the Musixmatch Settings prompt is not disabled even though the typed token is the same saved token.
-- Fixed a bug where the `Show token` button is not disabled when opening Musixmatch Settings prompt with a previously saved token.
 - Fixed a bug where clicking the `Adjust Playback Speed` context menu option doesn't point you to the correct section of Settings.
 - Increased the brightness of Song Card artworks.
 - Fixed a bug where some messages sent from the main process to the renderer have timestamps.
@@ -409,7 +485,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moved lyrics-related settings from the Audio Playback section to the new 'Lyrics' section in Settings.
 - Fixed a bug where the app doesn't start with the previous window's dimensions.
 - Fixed a bug where sometimes the app doesn't show an error message when the player stops due to an error.
-- Moved musixmatch metadata result from the bottom of the list to the top.
 - Linked Nora's official website to the app.
 - Improved the render cycle timings to improve app performance.
 - Marked notifications as a low priority to improve performance.
@@ -502,7 +577,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where metrics in ListeningActivityBarGraph overflow out of its container.
 - Fixed a bug where the `Download Synced Lyrics` button in the metadata editing page keeps spinning even though fetching lyrics failed.
 - Improved the app version detection algorithm of the app.
-- Updated Musixmatch Settings to show a message about the token updating process.
 - Fixed a bug where library updates don't reflect on the AllSearchResultsPage.
 
 ### Known Issues
@@ -693,7 +767,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bug where some pages like HomePage, CurrentQueuePage not updating songs when a song gets blacklisted.
 - Reduced image file sizes by using them in webp format.
 - Removed change theme button on the title bar for production builds.
-- Updated Musixmatch Lyrics Disclaimer.
 
 ### Known Issues
 
@@ -711,7 +784,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Now LyricsPage will show the copyright info of the lyrics at the bottom of the page.
-- Metadata of Musixmatch for songs now include artworks from Spotify.
 - Auto-scrolling of synced lyrics can be toggled now in the LyricsPage.
 - Ability to sort songs relative to the released year.
 - Song component now displays the song released year.
@@ -725,7 +797,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a new button to show offline lyrics when after user have requested for the online lyrics.
 - Added a new placeholder image for MusicFoldersPage when there are no any folders.
 - Added a new AppShortcutsPrompt that show app shortcuts.
-- Added a setting to change Musixmatch token.
 - Added support to get metadata for songs from iTunes.
 - Added the functionality to start selecting multiple items by holding shift key and selecting an item.
 - Added support for sorting on lot of pages including AlbumsPage, FoldersPage, AlbumsInfoPage etc.
@@ -749,7 +820,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New network connection indicator on the header.
 - Now users can fetch song metadata from internet and update their songs. (Experimental)
 - Support for Synced Lyrics.
-- Lyrics from Musixmatch (Implementation from Fashni's <a href ="https://github.com/fashni/MxLRC">MxLRC package</a>). (Experimental)
 - Now users can go back and forward when going through different pages. (Experimental)
 - Now users can select multiple songs, artists etc and do specific tasks with them. (Experimental)
 - New background artworks when viewing ArtistsPage, SongInfoPage etc.
@@ -761,10 +831,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Improved musixmatch lyrics matching which helps to send correct lyrics for songs.
 - Reduced font size on context menu items.
 - Updated the UI of some components of the app.
-- Updated musixmatchSettingsPrompt with a link to how to generate a new user token.
 - Updated app dependencies, removed unnecessary dependencies and fixed some dependency vulnerabilities.
 - Updated the maximum dimensions that can be achieved by the Mini Player.
 - Updated AUDIO_FADE_INTERVAL and AUDIO_FADE_DURATION.
@@ -1112,7 +1180,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a lyrics pane which shows lyrics according to the current song.
 - Instant identification of newly added songs.
 
-[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.5...HEAD
+[Unreleased]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.10...HEAD
+[4.0.0-alpha.10]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.9...v4.0.0-alpha.10
+[4.0.0-alpha.9]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.8...v4.0.0-alpha.9
+[4.0.0-alpha.8]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.7...v4.0.0-alpha.8
+[4.0.0-alpha.7]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.6...v4.0.0-alpha.7
+[4.0.0-alpha.6]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.5...v4.0.0-alpha.6
 [4.0.0-alpha.5]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.4...v4.0.0-alpha.5
 [4.0.0-alpha.4]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.3...v4.0.0-alpha.4
 [4.0.0-alpha.3]: https://github.com/Sandakan/Nora/compare/v4.0.0-alpha.2...v4.0.0-alpha.3

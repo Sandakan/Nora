@@ -41,7 +41,9 @@ vi.mock('../../../../src/main/main', () => ({
 }));
 
 vi.mock('../../../../src/main/other/artworks', () => ({
-  storeArtworks: vi.fn()
+  prepareArtworkFiles: vi.fn(),
+  persistPreparedArtworks: vi.fn(),
+  cleanupPreparedArtworks: vi.fn()
 }));
 
 vi.mock('../../../../src/main/other/generatePalette', () => ({
@@ -51,6 +53,11 @@ vi.mock('../../../../src/main/other/generatePalette', () => ({
 vi.mock('../../../../src/main/db/queries/songs', () => ({
   isSongWithPathAvailable: vi.fn(),
   saveSong: vi.fn()
+}));
+
+vi.mock('../../../../src/main/db/queries/unparsableSongs', () => ({
+  upsertUnparsableSong: vi.fn().mockResolvedValue(undefined),
+  removeUnparsableSongByPath: vi.fn().mockResolvedValue(false)
 }));
 
 vi.mock('../../../../src/main/db/queries/artworks', () => ({
@@ -97,7 +104,8 @@ describe('tryToParseSong', () => {
     const taglib = await import('node-taglib-sharp');
     const { isSongWithPathAvailable, saveSong } =
       await import('../../../../src/main/db/queries/songs');
-    const { storeArtworks } = await import('../../../../src/main/other/artworks');
+    const { prepareArtworkFiles, persistPreparedArtworks, cleanupPreparedArtworks } =
+      await import('../../../../src/main/other/artworks');
     const { linkArtworksToSong } = await import('../../../../src/main/db/queries/artworks');
     const manageAlbumsOfParsedSong = (
       await import('../../../../src/main/parseSong/manageAlbumsOfParsedSong')
@@ -122,9 +130,17 @@ describe('tryToParseSong', () => {
     vi.mocked(saveSong).mockResolvedValue(
       createMockSongData() as unknown as Awaited<ReturnType<typeof saveSong>>
     );
-    vi.mocked(storeArtworks).mockResolvedValue(
-      createMockArtworkData() as unknown as Awaited<ReturnType<typeof storeArtworks>>
+    vi.mocked(prepareArtworkFiles).mockResolvedValue({
+      isDefaultArtwork: true,
+      artworkPath: 'nora://localfiles/default.webp',
+      optimizedArtworkPath: 'nora://localfiles/default.webp',
+      realArtworkPath: 'default.webp',
+      realOptimizedArtworkPath: 'default.webp'
+    });
+    vi.mocked(persistPreparedArtworks).mockResolvedValue(
+      createMockArtworkData() as unknown as Awaited<ReturnType<typeof persistPreparedArtworks>>
     );
+    vi.mocked(cleanupPreparedArtworks).mockResolvedValue(undefined);
     vi.mocked(linkArtworksToSong).mockResolvedValue(
       [] as unknown as Awaited<ReturnType<typeof linkArtworksToSong>>
     );
@@ -380,6 +396,68 @@ describe('tryToParseSong', () => {
       );
     });
 
+    test('should retry incomplete-file errors 4 times when retryIncompleteFile is true', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/downloading-song.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const { upsertUnparsableSong } =
+        await import('../../../../src/main/db/queries/unparsableSongs');
+      const { sendMessageToRenderer } = await import('../../../../src/main/main');
+
+      vi.mocked(isSongWithPathAvailable).mockRejectedValue(
+        new Error('MPEG audio header not found')
+      );
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+      const caught = promise ? promise.catch((err) => err) : undefined;
+
+      for (const delayMs of [500, 1000, 2000, 4000]) {
+        await vi.advanceTimersByTimeAsync(delayMs);
+      }
+
+      const result = await caught;
+      expect(result).toBeInstanceOf(Error);
+      expect(isSongWithPathAvailable).toHaveBeenCalledTimes(5);
+      expect(upsertUnparsableSong).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: songPath,
+          errorMessage: 'MPEG audio header not found'
+        })
+      );
+      expectMessageSentToRenderer(sendMessageToRenderer, 'PARSE_FAILED', 'downloading-song.mp3');
+
+      vi.useRealTimers();
+    });
+
+    test('should clear unparsable song record when parsing succeeds on retry', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/recovered-song.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const { removeUnparsableSongByPath } =
+        await import('../../../../src/main/db/queries/unparsableSongs');
+      const { dataUpdateEvent } = await import('../../../../src/main/main');
+
+      vi.mocked(removeUnparsableSongByPath).mockResolvedValueOnce(true);
+      vi.mocked(isSongWithPathAvailable)
+        .mockRejectedValueOnce(new Error('MPEG audio header not found'))
+        .mockResolvedValue(false);
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+
+      await vi.advanceTimersByTimeAsync(500);
+      await promise;
+
+      expect(removeUnparsableSongByPath).toHaveBeenCalledWith(songPath);
+      expect(dataUpdateEvent).toHaveBeenCalledWith('songs/unparsableSongs');
+      expect(dataUpdateEvent).toHaveBeenCalledWith('songs/newSong');
+
+      vi.useRealTimers();
+    });
+
     test('should cancel pending retries and release queue when aborted', async () => {
       vi.useFakeTimers();
       const songPath = '/test/song-abort.mp3';
@@ -507,6 +585,57 @@ describe('tryToParseSong', () => {
 
       const { saveSong } = await import('../../../../src/main/db/queries/songs');
       expect(saveSong).not.toHaveBeenCalled();
+    });
+
+    test('should suppress logger.error on intermediate retryable attempts when retry succeeds', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/song-retry-quiet.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const logger = (await import('../../../../src/main/logger')).default;
+
+      vi.mocked(isSongWithPathAvailable)
+        .mockRejectedValueOnce(new Error('MPEG audio header not found'))
+        .mockResolvedValue(false);
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+      await vi.advanceTimersByTimeAsync(500);
+      await promise;
+
+      const parseErrorCalls = vi
+        .mocked(logger.error)
+        .mock.calls.filter((call) => call[0] === 'Error occurred when parsing a song.');
+      expect(parseErrorCalls).toHaveLength(0);
+      vi.useRealTimers();
+    });
+
+    test('should log logger.error once after all transient retries are exhausted', async () => {
+      vi.useFakeTimers();
+      const songPath = '/test/song-retry-exhausted.mp3';
+      const { isSongWithPathAvailable } = await import('../../../../src/main/db/queries/songs');
+      const logger = (await import('../../../../src/main/logger')).default;
+
+      vi.mocked(isSongWithPathAvailable).mockRejectedValue(
+        new Error('MPEG audio header not found')
+      );
+
+      const promise = tryToParseSong(songPath, undefined, false, false, false, undefined, {
+        retryIncompleteFile: true
+      });
+      const caught = promise ? promise.catch((err) => err) : undefined;
+
+      for (const delayMs of [500, 1000, 2000, 4000]) {
+        await vi.advanceTimersByTimeAsync(delayMs);
+      }
+
+      const result = await caught;
+      expect(result).toBeInstanceOf(Error);
+      const parseErrorCalls = vi
+        .mocked(logger.error)
+        .mock.calls.filter((call) => call[0] === 'Error occurred when parsing a song.');
+      expect(parseErrorCalls).toHaveLength(1);
+      vi.useRealTimers();
     });
   });
 });

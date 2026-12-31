@@ -349,7 +349,9 @@
     "clearSongHistoryConfirm": "Limpar histórico de músicas",
     "clearSongHistoryConfirmNotice": "Tem certeza de que deseja limpar seu histórico de músicas? Esta ação não pode ser desfeita.",
     "clearSongHistorySuccess": "Seu histórico de músicas foi limpo com sucesso.",
-    "empty": "Nenhuma playlist criada ainda.",
+    "empty": "Nenhuma playlist de usuário criada ainda.",
+    "userPlaylistWithCount_one": "{{count}} playlist de usuário",
+    "userPlaylistWithCount_other": "{{count}} playlists de usuário",
 
     "favorites": "Favoritos",
     "history": "Histórico"
@@ -389,23 +391,6 @@
     "second_other": "segundos",
 
     "accounts": "Contas",
-    "integrateLastFm": "Integrar Last.fm com o Nora.",
-    "lastFmLogo": "Logotipo do LastFM",
-    "lastFmConnected": "LastFM conectado",
-    "lastFmNotConnected": "LastFM não conectado",
-    "loggedInAs": "Conectado como",
-    "lastFmDescription1": "Conecte-se ao Last.fm para ativar o Scrobbling.",
-    "lastFmDescription2": "Scrobbling é uma forma de enviar informações sobre a música que um usuário está ouvindo.",
-    "lastFmDescription3": "Sempre que você ouvir uma música, o Last.fm faz \"Scrobble\" dessa música e a adiciona à sua conta.",
-    "lastFmDescription4": "Este recurso requer uma conexão com a internet.",
-    "authenticateAgain": "Autenticar novamente",
-    "loginInBrowser": "Entrar via navegador",
-    "scrobblingDescription": "Ative o Scrobbling do Last.fm para enviar dados relacionados a como você ouve músicas.",
-    "enableScrobbling": "Ativar Scrobbling do Last.fm",
-    "sendFavoritesToLastFmDescription": "Enviar dados de favoritos para o Last.fm quando você curtir/não curtir músicas.",
-    "sendFavoritesToLastFm": "Enviar dados de favoritos",
-    "sendNowPlayingToLastFmDescription": "Enviar os dados da música em reprodução para o Last.fm automaticamente quando você começar a tocar uma música.",
-    "sendNowPlayingToLastFm": "Enviar dados da música atual",
     "enableDiscordRpcDescription": "Integrar Discord Rich Presence com o Nora",
     "enableDiscordRpc": "Ativar Discord Rich Presence",
 
@@ -413,11 +398,6 @@
     "syncedLyricsOnly": "Apenas letras sincronizadas",
     "saveEitherLyrics": "Letras sincronizadas ou não sincronizadas",
     "lyrics": "Letras",
-    "enableMusixmatchLyricsDescription": "Ativar letras do Musixmatch, que fornece letras sincronizadas e não sincronizadas para suas músicas sob demanda.",
-    "musixmatchDisclaimerNotice": "Ativar e usar este recurso significa que você concorda e aceita o <Button>Aviso de Isenção do Musixmatch</Button>.",
-    "editMusixmatchSettings": "Editar configurações do Musixmatch",
-    "enableMusixmatch": "Ativar letras do Musixmatch",
-    "musixmatchEnabled": "Letras do Musixmatch estão ativadas",
     "saveLyricsAutomaticallyDescription": "Selecione uma opção para salvar as letras das músicas automaticamente quando buscadas na página de letras.",
     "saveLyricsAutomaticallyInfo": "As letras baixadas automaticamente serão salvas após a música atual terminar para evitar qualquer corrupção.",
     "saveLyricsInLrcFilesDescription": "Ativar salvamento de letras em arquivos LRC para músicas que suportam edição de metadados. O Nora salvará as letras em um arquivo LRC se o arquivo de música não suportar edição de metadados.",
@@ -541,10 +521,7 @@
     "likeArtist": "Curtir {{name}}",
     "dislikeArtist": "Não curtir {{name}}",
     "appearsInAlbums": "Aparece em álbuns",
-    "appearsInSongs": "Aparece em músicas",
-    "similarArtistsInLibrary": "Artistas semelhantes na biblioteca",
-    "otherSimilarArtists": "Outros artistas semelhantes",
-    "viewInLastFm": "Ver `{{name}}` no Last.fm"
+    "appearsInSongs": "Aparece em músicas"
   },
 
   "albumInfoPage": {
@@ -672,8 +649,7 @@
     "avoidSyncedOnUnsyncedLyricsTab": "Evite inserir letras sincronizadas na aba de letras não sincronizadas.",
     "pendingLyricsSavesAvailable": "Há letras pendentes para serem salvas nesta música. Elas serão salvas e visíveis aqui após a música atual terminar.",
     "downloadLyrics": "Baixar letras",
-    "downloadSyncedLyrics": "Baixar letras sincronizadas",
-    "musixmatchNotEnabled": "Você precisa ativar as letras do Musixmatch nas Configurações para usar este recurso."
+    "downloadSyncedLyrics": "Baixar letras sincronizadas"
   },
 
   "miniPlayer": {
@@ -941,27 +917,6 @@
     "restartNotice": "O Nora será reiniciado após o processo."
   },
 
-  "musixmatchDisclaimerPrompt": {
-    "title": "Aviso de Isenção - Letras do Musixmatch",
-    "message": "<li> As letras do Musixmatch são adicionadas como um recurso de avaliação a este software e podem ser removidas a qualquer momento.</li><li>O Nora não é afiliado, autorizado, mantido, patrocinado ou endossado pelo Musixmatch ou qualquer uma de suas afiliadas ou subsidiárias.</li><li>Os mantenedores deste aplicativo apelam à responsabilidade pessoal de seus usuários para usar este recurso de forma justa, conforme pretendido, obedecendo aos direitos autorais implementados pelo Musixmatch.</li>",
-    "implementationNotice": "Implementação do repositório Github de Fashni's <Hyperlink/>.",
-    "hyperlinkTitle": "Repositório Github MxLRC",
-    "contactAboutComplaints": "Se você tiver alguma reclamação, pode entrar em contato comigo através do servidor Discord do Nora, ou através do meu <Hyperlink>e-mail</Hyperlink>."
-  },
-
-  "musixmatchSettingsPrompt": {
-    "title": "Configurações do Musixmatch",
-    "message": "<li>O Musixmatch requer um token de usuário para fornecer seu serviço adequadamente.</li><li>O Musixmatch pode às vezes falhar ao mostrar letras devido ao uso prolongado do serviço com o mesmo token.</li><li>Siga o guia da <Hyperlink>Wiki do Spicetify</Hyperlink> para obter um novo token Musixmatch.</li>",
-    "showToken": "Mostrar token",
-    "hideToken": "Ocultar token",
-    "updateToken": "Atualizar token",
-    "tokenUpdateSuccess": "Token atualizado com sucesso.",
-    "tokenUpdateFailed": "Falha ao atualizar o token.",
-    "tokenMissingCharacters": "O TOKEN deve ser uma string com 54 caracteres. ({{count}} caracteres adicionais necessários).",
-    "tokenIncorrectCharacters": "O TOKEN deve conter apenas caracteres alfanuméricos.",
-    "savedTokenAvailableMessage": "<Title><span/> Um token salvo disponível.</Title><p> Um token Musixmatch válido salvo pelo usuário já está disponível no Nora.</p> <p> Você só precisa alterar o token se o serviço não estiver funcionando corretamente.</p>"
-  },
-
   "customizeSelectedMetadataPrompt": {
     "selected": "Selecionado",
     "select": "Selecionar",
@@ -1026,13 +981,6 @@
     "modificationNotice": "Lembre-se de que adicionar artistas participantes à música atualizará os dados da música na biblioteca, bem como os metadados da música."
   },
 
-  "biography": {
-    "readMore": "Leia mais...",
-    "readMoreInLastFm": "Leia mais no LastFM",
-    "aboutName": "Sobre <span/>",
-    "goToTagInLastFm": "Ir para a tag {{name}} no LastFM"
-  },
-
   "notifications": {
     "clearAll": "Limpar tudo",
     "playingNext": "`{{title}}` será reproduzida em seguida.",
@@ -1061,7 +1009,6 @@
     "PENDING_METADATA_UPDATES_SAVED": "Atualizações de metadados pendentes de `{{title}}` salvas com sucesso.",
     "METADATA_UPDATE_FAILED": "Falha na atualização de metadados. {{message}}",
     "SONG_EXT_NOT_SUPPORTED_FOR_LYRICS_SAVES": "As letras não podem ser salvas porque a extensão da música atual ({{ext}}) não é suportada para modificação de metadados.",
-    "LASTFM_LOGIN_SUCCESS": "Você fez login no LastFM com sucesso.",
     "AUDIO_PARSING_PROCESS_UPDATE": "{{value}} concluído(s) de {{total}} músicas.",
     "SONG_PALETTE_GENERATING_PROCESS_UPDATE": "Gerando paletas para {{value}} de {{total}} músicas.",
     "GENRE_PALETTE_GENERATING_PROCESS_UPDATE": "Gerando paletas para {{value}} de {{total}} gêneros.",

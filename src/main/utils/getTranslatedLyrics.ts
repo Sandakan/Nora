@@ -94,31 +94,31 @@ const getTranslatedLyrics = async (languageCode: string) => {
             }
           }
         }
-
-        const lrcLyricsLines = getLrcLyricLinesFromParsedLyrics(parsedLyrics);
-        lyricsArr.push(...lrcLyricsLines);
-
-        if (cachedLyrics.lyrics.translatedLanguages) {
-          if (!cachedLyrics.lyrics.translatedLanguages.includes(translatedLang))
-            cachedLyrics.lyrics.translatedLanguages.push(translatedLang);
-        } else cachedLyrics.lyrics.translatedLanguages = [translatedLang];
-        cachedLyrics.lyrics.isTranslated = true;
-
-        const translatedLyrics = parseLyrics(lyricsArr.join('\n'));
-        const convertedLyrics = cachedLyrics.lyrics.parsedLyrics.map((line) => line.romanizedText);
-        const isRomanized = cachedLyrics.lyrics.isRomanized;
-
-        cachedLyrics.lyrics = translatedLyrics;
-        cachedLyrics.lyrics.parsedLyrics.map((line, index) => {
-          line.romanizedText = convertedLyrics[index];
-        });
-        cachedLyrics.lyrics.isRomanized = isRomanized;
-        updateCachedLyrics(() => cachedLyrics);
-
-        sendMessageToRenderer({
-          messageCode: 'LYRICS_TRANSLATION_SUCCESS'
-        });
       }
+
+      const lrcLyricsLines = getLrcLyricLinesFromParsedLyrics(parsedLyrics);
+      lyricsArr.push(...lrcLyricsLines);
+
+      if (cachedLyrics.lyrics.translatedLanguages) {
+        if (!cachedLyrics.lyrics.translatedLanguages.includes(translatedLang))
+          cachedLyrics.lyrics.translatedLanguages.push(translatedLang);
+      } else cachedLyrics.lyrics.translatedLanguages = [translatedLang];
+      cachedLyrics.lyrics.isTranslated = true;
+
+      const translatedLyrics = parseLyrics(lyricsArr.join('\n'));
+      const convertedLyrics = cachedLyrics.lyrics.parsedLyrics.map((line) => line.romanizedText);
+      const isRomanized = cachedLyrics.lyrics.isRomanized;
+
+      cachedLyrics.lyrics = translatedLyrics;
+      cachedLyrics.lyrics.parsedLyrics.map((line, index) => {
+        line.romanizedText = convertedLyrics[index];
+      });
+      cachedLyrics.lyrics.isRomanized = isRomanized;
+      updateCachedLyrics(() => cachedLyrics);
+
+      sendMessageToRenderer({
+        messageCode: 'LYRICS_TRANSLATION_SUCCESS'
+      });
     }
     return cachedLyrics;
   } catch (error) {

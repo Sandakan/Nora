@@ -1,13 +1,14 @@
 {
   "name": "nora",
-  "version": "4.0.0-alpha.5",
+  "version": "4.0.0-alpha.10",
   "type": "module",
   "description": "Nora",
   "devEngines": {
     "packageManager": [
       {
         "name": "npm",
-        "version": "^11.6.2"
+        "version": ">=11.6.2 <13.0.0",
+        "onFail": "warn"
       }
     ]
   },
@@ -46,7 +47,13 @@
   },
   "appPreferences": {
     "metadataEditingSupportedExtensions": [
-      "mp3"
+      "mp3",
+      "wav",
+      "ogg",
+      "aac",
+      "m4a",
+      "opus",
+      "flac"
     ],
     "removeReactStrictMode": false,
     "showSongIdInsteadOfSongYear": false,
@@ -70,8 +77,9 @@
     "uuid": "^12.0.0"
   },
   "_comments": {
-    "sharp": "Using WASM build for cross-platform compatibility. Install with: npm install --cpu=wasm32 sharp",
-    "prebuild:wasm": "Creates placeholder directory for Sharp platform compatibility due to package-lock.json references"
+    "sharp": "Using WASM build on Linux via prebuild:linux-wasm (@img/sharp-wasm32) to avoid GLib conflicts; Windows and macOS use native sharp binaries.",
+    "prebuild:wasm": "Creates placeholder directory for Sharp platform compatibility due to package-lock.json references",
+    "prebuild:linux-wasm": "Installs @img/sharp-wasm32 and removes native Linux sharp binaries before Linux builds"
   },
   "workspaces": [
     "audio-engine"
@@ -80,6 +88,8 @@
     "build:engine": "cd audio-engine && npx --package=@napi-rs/cli napi build --platform -o dist --release",
     "build:engine:debug": "cd audio-engine && npx --package=@napi-rs/cli napi build --platform -o dist",
     "test": "vitest run",
+    "benchmark": "node test/benchmarks/runBenchmark.mjs",
+    "test:assets": "node scripts/download-test-assets.mjs",
     "coverage": "vitest run --coverage",
     "check-types": "tsc --noEmit",
     "husky-test": "npm run format && npm run lint && npm test",
@@ -101,19 +111,20 @@
     "dev": "npm run build:engine:debug && electron-vite dev --watch --inspect --sourcemap",
     "build": "npm run build:engine && electron-vite build",
     "prebuild:wasm": "node -e \"const fs = require('fs'); const path = require('path'); const dir = path.join(__dirname, 'node_modules', '@img', 'sharp-darwin-arm64'); if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); console.log('Created placeholder for Sharp platform compatibility (using WASM build)'); }\"",
+    "prebuild:linux-wasm": "node scripts/setup-sharp-wasm.mjs",
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run prebuild:wasm && npm run build && electron-builder --dir --publish=never",
     "build:win": "npm run prebuild:wasm && npm run build && electron-builder --win --publish=never",
     "build:win-x64": "npm run prebuild:wasm && npm run build && electron-builder --win --x64 --publish=never",
     "build:mac": "npm run prebuild:wasm && npm run build && electron-builder --mac --publish=never",
     "build:mac-arm64": "npm run prebuild:wasm && npm run build && electron-builder --mac --arm64 --publish=never",
-    "build:linux": "npm run prebuild:wasm && npm run build && electron-builder --linux --publish=never",
-    "build:flatpak": "npm run build && electron-builder --linux --dir --publish=never",
+    "build:linux": "npm run prebuild:linux-wasm && npm run build && electron-builder --linux --publish=never",
+    "build:flatpak": "npm run prebuild:linux-wasm && npm run build && electron-builder --linux --dir --publish=never",
     "package:win": "npm run prebuild:wasm && electron-builder --win --publish=never",
     "package:win-x64": "npm run prebuild:wasm && electron-builder --win --x64 --publish=never",
     "package:mac": "npm run prebuild:wasm && electron-builder --mac --publish=never",
     "package:mac-arm64": "npm run prebuild:wasm && electron-builder --mac --arm64 --publish=never",
-    "package:linux": "npm run prebuild:wasm && electron-builder --linux --publish=never",
+    "package:linux": "npm run prebuild:linux-wasm && electron-builder --linux --publish=never",
     "db:migrate": "drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
@@ -145,10 +156,10 @@
     "@tanstack/react-store": "^0.11.2",
     "@vitalets/google-translate-api": "^9.2.1",
     "@vitejs/plugin-react": "^6.1.2",
+    "@xhayper/discord-rpc": "^1.5.1",
     "audio-engine": "^0.1.0",
     "chokidar": "^6.0.0",
     "didyoumean2": "^7.0.4",
-    "discord-rpc": "^4.0.1",
     "dotenv": "^18.0.8",
     "drizzle-orm": "1.0.0-rc.6",
     "electron-updater": "^6.8.9",
@@ -178,7 +189,6 @@
     "@tanstack/router-cli": "^1.167.45",
     "@tanstack/router-plugin": "^1.168.47",
     "@types/babel__core": "^7.20.5",
-    "@types/discord-rpc": "^4.0.11",
     "@types/node": "^26.6.5",
     "@types/pinyin": "^2.10.2",
     "@types/react": "^19.3.0",
@@ -192,9 +202,9 @@
     "electron-vite": "^6.0.0",
     "globals": "^17.13.0",
     "husky": "^9.1.7",
-    "material-symbols": "^0.49.0",
+    "material-symbols": "^0.50.0",
     "oxc-transform-react": "^0.156.0",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.89.0",
     "oxlint-tsgolint": "^7.0.2004",
     "react": "^19.3.1",

@@ -1,5 +1,5 @@
 import AlbumImgAndInfoContainer from '@renderer/components/AlbumInfoPage/AlbumImgAndInfoContainer';
-import OnlineAlbumInfoContainer from '@renderer/components/AlbumInfoPage/OnlineAlbumInfoContainer';
+import OnlineTagsAndStats from '@renderer/components/ListenBrainz/OnlineTagsAndStats';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
 import { songSortOptions } from '@renderer/components/SongsPage/SongOptions';
@@ -7,13 +7,14 @@ import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState, useUiPreferences } from '@renderer/hooks/useSettings';
 import { albumQuery } from '@renderer/queries/albums';
 import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
+import { isSongPlayableInQueue } from '@renderer/utils/isSongPlayableInQueue';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -23,30 +24,36 @@ export function AlbumInfoPage() {
   const { albumId } = albumInfoRouteApi.useParams({
     select: (params) => ({ albumId: Number(params.albumId) })
   });
-  const albumDetailSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates?.albumDetailPage || 'trackNoDescending'
+  const [albumDetailSortingState, setAlbumDetailSortingState] = useSortingState(
+    'albumDetailPage',
+    'trackNoDescending',
+    `album:${albumId}`
   );
   const { scrollTopOffset, sortingOrder = albumDetailSortingState } = albumInfoRouteApi.useSearch();
   const navigate = useNavigate({ from: '/main-player/albums/$albumId' });
 
-  const preferences = useStore(store, (state) => state?.localStorage?.preferences);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const { preferences } = useUiPreferences();
+  const queue = useSelector(store, (state) => state.queue);
 
   const { createQueue, updateQueueData, addNewNotifications, playSong } =
     useContext(AppUpdateContext);
   const { t } = useTranslation();
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('albumDetailPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== albumDetailSortingState) {
+      setAlbumDetailSortingState(sortingOrder);
+    }
+  }, [sortingOrder, albumDetailSortingState, setAlbumDetailSortingState]);
 
   const { data: albumData } = useSuspenseQuery({
     ...albumQuery.single({ albumId: albumId }),
     select: (data) => data.data[0]
   });
 
-  const { data: onlineAlbumInfo } = useQuery(albumQuery.fetchOnlineInfo({ albumId }));
+  const { data: onlineAlbumInfo } = useQuery({
+    ...albumQuery.fetchOnlineInfo({ albumId }),
+    staleTime: 30 * 60 * 1000
+  });
 
   const { data: albumSongs = [] } = useQuery({
     ...songQuery.allSongInfo({
@@ -61,9 +68,7 @@ export function AlbumInfoPage() {
 
   const handleSongPlayBtnClick = useCallback(
     (currSongId: number) => {
-      const queueSongIds = albumSongs
-        .filter((song) => !song.isBlacklisted)
-        .map((song) => song.songId);
+      const queueSongIds = albumSongs.filter(isSongPlayableInQueue).map((song) => song.songId);
       createQueue(queueSongIds, 'album', false, albumData.albumId, false);
       playSong(currSongId, true);
     },
@@ -90,7 +95,7 @@ export function AlbumInfoPage() {
             iconName: 'shuffle',
             clickHandler: () =>
               createQueue(
-                albumSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                albumSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'songs',
                 true,
                 albumData.albumId,
@@ -125,7 +130,7 @@ export function AlbumInfoPage() {
             iconName: 'play_arrow',
             clickHandler: () =>
               createQueue(
-                albumSongs.filter((song) => !song.isBlacklisted).map((song) => song.songId),
+                albumSongs.filter(isSongPlayableInQueue).map((song) => song.songId),
                 'songs',
                 false,
                 albumData.albumId,
@@ -161,10 +166,12 @@ export function AlbumInfoPage() {
           Header: () => <AlbumImgAndInfoContainer albumData={albumData} songsData={albumSongs} />,
           Footer: onlineAlbumInfo
             ? () => (
-                <OnlineAlbumInfoContainer
-                  biographyClassName="ml-0!"
-                  albumTitle={albumData.title}
-                  otherAlbumData={onlineAlbumInfo}
+                <OnlineTagsAndStats
+                  tags={onlineAlbumInfo.tags}
+                  stats={onlineAlbumInfo.stats}
+                  listenBrainzUrl={onlineAlbumInfo.listenBrainzUrl}
+                  musicBrainzUrl={onlineAlbumInfo.musicBrainzUrl}
+                  className="mx-2 mb-6"
                 />
               )
             : undefined

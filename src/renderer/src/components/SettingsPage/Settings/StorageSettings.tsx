@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import calculateElapsedTime from '../../../utils/calculateElapsedTime';
 import parseByteSizes from '../../../utils/parseByteSizes';
 import Button from '../../Button';
+import UnparsableSongsSection from './UnparsableSongsSection';
 
 const StorageSettings = () => {
   const { t } = useTranslation();
@@ -241,6 +242,8 @@ const StorageSettings = () => {
           />
         </div>
       )}
+
+      <UnparsableSongsSection />
     </li>
   );
 };

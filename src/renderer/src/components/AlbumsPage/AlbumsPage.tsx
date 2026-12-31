@@ -1,19 +1,18 @@
-import NoAlbumsImage from '@assets/images/svg/Easter bunny_Monochromatic.svg';
 import { Album } from '@renderer/components/AlbumsPage/Album';
 import { albumSortOptions } from '@renderer/components/AlbumsPage/AlbumOptions';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useSortingState } from '@renderer/hooks/useSettings';
 import { albumQuery } from '@renderer/queries/albums';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -23,15 +22,12 @@ const MIN_ITEM_WIDTH = 220;
 const MIN_ITEM_HEIGHT = 280;
 
 export function AlbumsPage() {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const albumsPageSortingState = useStore(
-    store,
-    (state) => state.localStorage.sortingStates.albumsPage
-  );
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const [albumsPageSortingState, setAlbumsPageSortingState] = useSortingState('albumsPage', 'aToZ');
 
   const { toggleMultipleSelections } = useContext(AppUpdateContext);
   const { sortingOrder = albumsPageSortingState || 'aToZ' } = albumsRouteApi.useSearch();
@@ -43,8 +39,10 @@ export function AlbumsPage() {
   } = useSuspenseQuery(albumQuery.all({ sortType: sortingOrder }));
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('albumsPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== albumsPageSortingState) {
+      setAlbumsPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, albumsPageSortingState, setAlbumsPageSortingState]);
 
   const selectAllHandler = useSelectAllHandler(albumsData, 'album', 'albumId');
 
@@ -92,10 +90,7 @@ export function AlbumsPage() {
                 value={sortingOrder}
                 options={albumSortOptions}
                 onChange={(e) => {
-                  storage.sortingStates.setSortingStates(
-                    'albumsPage',
-                    e.currentTarget.value as AlbumSortTypes
-                  );
+                  setAlbumsPageSortingState(e.currentTarget.value as AlbumSortTypes);
                   navigate({
                     search: (prev) => ({
                       ...prev,
@@ -135,10 +130,11 @@ export function AlbumsPage() {
           )}
         </div>
         {albumsData && albumsData.length === 0 && (
-          <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-            <Img src={NoAlbumsImage} alt="No songs available." className="mb-8 w-60" />
-            <div>{t('albumsPage.empty')}</div>
-          </div>
+          <EmptyState
+            iconName="album"
+            title={t('albumsPage.empty')}
+            className="no-songs-container my-[10%]"
+          />
         )}
       </>
     </MainContainer>

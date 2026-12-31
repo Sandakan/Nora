@@ -16,7 +16,6 @@ import { artistQuery } from '@renderer/queries/aritsts';
 import { homeQuery } from '@renderer/queries/home';
 import { recommendationQuery } from '@renderer/queries/recommendations';
 import { songQuery } from '@renderer/queries/songs';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { lazy, useCallback, useContext, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -78,10 +77,6 @@ export function HomePage() {
 
       return window.api.settingsHelpers
         .importAppData()
-        .then((res) => {
-          if (res) storage.setAllItems(res);
-          return undefined;
-        })
         .finally(() => {
           setIsDisabled(false);
           setIsPending(false);

@@ -1,4 +1,3 @@
-import NoArtistImage from '@assets/images/svg/Sun_Monochromatic.svg';
 import { Artist } from '@renderer/components/ArtistPage/Artist';
 import {
   artistFilterOptions,
@@ -6,18 +5,18 @@ import {
 } from '@renderer/components/ArtistPage/ArtistOptions';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
-import Img from '@renderer/components/Img';
+import EmptyState from '@renderer/components/EmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
+import { useFilteringState, useSortingState } from '@renderer/hooks/useSettings';
 import { artistQuery } from '@renderer/queries/aritsts';
 import { store } from '@renderer/store/store';
-import storage from '@renderer/utils/localStorage';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
-import { useContext, useEffect, useState } from 'react';
+import { useSelector } from '@tanstack/react-store';
+import { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const artistsRouteApi = getRouteApi('/main-player/artists/');
@@ -26,27 +25,44 @@ const MIN_ITEM_WIDTH = 175;
 const MIN_ITEM_HEIGHT = 200;
 
 export function ArtistsPage() {
-  const isMultipleSelectionEnabled = useStore(
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const sortingStates = useStore(store, (state) => state.localStorage.sortingStates);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const [artistsPageSortingState, setArtistsPageSortingState] = useSortingState(
+    'artistsPage',
+    'aToZ'
+  );
+  const [artistsPageFilteringState, setArtistsPageFilteringState] = useFilteringState(
+    'artistsPage',
+    'notSelected'
+  );
 
   const { toggleMultipleSelections } = useContext(AppUpdateContext);
-  const { scrollTopOffset, sortingOrder = sortingStates?.artistsPage || 'aToZ' } =
-    artistsRouteApi.useSearch();
+  const {
+    scrollTopOffset,
+    sortingOrder = artistsPageSortingState || 'aToZ',
+    filteringOrder = artistsPageFilteringState || 'notSelected'
+  } = artistsRouteApi.useSearch();
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/main-player/artists/' });
 
-  const [filteringOrder, setFilteringOrder] = useState<ArtistFilterTypes>('notSelected');
   const {
     data: { data: artistsData }
   } = useSuspenseQuery(artistQuery.all({ sortType: sortingOrder, filterType: filteringOrder }));
 
   useEffect(() => {
-    storage.sortingStates.setSortingStates('artistsPage', sortingOrder);
-  }, [sortingOrder]);
+    if (sortingOrder !== artistsPageSortingState) {
+      setArtistsPageSortingState(sortingOrder);
+    }
+  }, [sortingOrder, artistsPageSortingState, setArtistsPageSortingState]);
+
+  useEffect(() => {
+    if (filteringOrder !== artistsPageFilteringState) {
+      setArtistsPageFilteringState(filteringOrder);
+    }
+  }, [filteringOrder, artistsPageFilteringState, setArtistsPageFilteringState]);
 
   const selectAllHandler = useSelectAllHandler(artistsData, 'artist', 'artistId');
 
@@ -98,7 +114,12 @@ export function ArtistsPage() {
                 value={filteringOrder}
                 options={artistFilterOptions}
                 onChange={(e) => {
-                  setFilteringOrder(e.currentTarget.value as ArtistFilterTypes);
+                  navigate({
+                    search: (prev) => ({
+                      ...prev,
+                      filteringOrder: e.currentTarget.value as ArtistFilterTypes
+                    })
+                  });
                 }}
               />
               <Dropdown
@@ -150,10 +171,11 @@ export function ArtistsPage() {
           )}
         </div>
         {artistsData && artistsData.length === 0 && (
-          <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-            <Img src={NoArtistImage} alt="Sun in a desert" className="mb-8 w-60" />
-            <div>{t('artistsPage.empty')}</div>
-          </div>
+          <EmptyState
+            iconName="artist"
+            title={t('artistsPage.empty')}
+            className="no-songs-container my-[10%]"
+          />
         )}
       </>
     </MainContainer>

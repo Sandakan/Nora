@@ -1,6 +1,6 @@
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -21,8 +21,8 @@ const featArtistsRegex = /\(? ?feat.? (?<featArtists>[^\n\t()]+)\)?/gm;
 
 const SongsWithFeaturingArtistsSuggestion = (props: Props) => {
   const navigate = useNavigate();
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  const currentSongData = useStore(store, (state) => state.currentSongData);
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
   const { ignoredFeaturingArtists, addIgnoredFeaturingArtistMutation } = useUserPreferences();
 
   const { addNewNotifications, updateCurrentSongData } = useContext(AppUpdateContext);

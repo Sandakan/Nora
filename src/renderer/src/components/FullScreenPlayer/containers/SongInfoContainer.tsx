@@ -1,5 +1,7 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { useSongReactionButton } from '@renderer/hooks/useSongReactionButton';
 import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,20 +22,45 @@ type Props = {
 };
 
 const SongInfoContainer = (props: Props) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const isMuted = useStore(store, (state) => state.player.volume.isMuted);
-  const volume = useStore(store, (state) => state.player.volume.value);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const isMuted = useSelector(store, (state) => state.player.volume.isMuted);
+  const volume = useSelector(store, (state) => state.player.volume.value);
+  const { preferences } = useUiPreferences();
 
   const {
-    toggleIsFavorite,
+    setCurrentSongReaction,
     handleSkipBackwardClick,
     handleSkipForwardClick,
     toggleSongPlayback,
     toggleMutedState
   } = useContext(AppUpdateContext);
   const { t } = useTranslation();
+
+  const {
+    displayedReaction,
+    handleClick: handleReactionClick,
+    handleDoubleClick: handleReactionDoubleClick,
+    handleContextMenu: handleReactionContextMenu,
+    handleMouseEnter: handleReactionMouseEnter,
+    handleMouseLeave: handleReactionMouseLeave
+  } = useSongReactionButton({
+    songId: currentSongData.songId,
+    reaction: currentSongData.reaction,
+    disabled: !currentSongData.isKnownSource,
+    onCommitReaction: (nextReaction) => setCurrentSongReaction(nextReaction)
+  });
+
+  const isAFavorite = displayedReaction === 'liked';
+  const isDisliked = displayedReaction === 'disliked';
+
+  const reactionTooltipLabel = !currentSongData.isKnownSource
+    ? t('player.likeDislikeDisabled')
+    : isDisliked
+      ? t('player.likeDislikeDisliked')
+      : isAFavorite
+        ? t('player.likeDislikeLiked')
+        : t('player.likeDislike');
 
   const { songPos, isLyricsVisible, setIsLyricsVisible, isLyricsAvailable, isMouseActive } = props;
 
@@ -94,20 +121,22 @@ const SongInfoContainer = (props: Props) => {
             <Button
               className="favorite-btn bg-background-color-3/15! text-font-color-white hover:bg-background-color-3/30! dark:text-font-color-white dark:after:bg-dark-font-color-highlight h-fit cursor-pointer border-0! p-3! outline-offset-1 backdrop-blur-lg! transition-[background] focus-visible:outline!"
               iconClassName={`!text-2xl ${
-                currentSongData.isAFavorite
-                  ? 'meterial-icons-round text-font-color-highlight! dark:text-dark-font-color-highlight!'
-                  : 'material-icons-round-outlined'
+                isAFavorite || isDisliked ? 'material-icons-round' : 'material-icons-round-outlined'
+              } ${
+                isDisliked
+                  ? 'text-font-color-crimson! dark:text-font-color-crimson!'
+                  : isAFavorite
+                    ? 'text-font-color-highlight! dark:text-dark-font-color-highlight!'
+                    : ''
               }`}
               isDisabled={!currentSongData.isKnownSource}
-              tooltipLabel={
-                currentSongData.isKnownSource
-                  ? t('player.likeDislike')
-                  : t('player.likeDislikeDisabled')
-              }
-              clickHandler={() =>
-                currentSongData.isKnownSource && toggleIsFavorite(!currentSongData.isAFavorite)
-              }
-              iconName="favorite"
+              tooltipLabel={reactionTooltipLabel}
+              clickHandler={handleReactionClick}
+              onDoubleClick={handleReactionDoubleClick}
+              onContextMenu={handleReactionContextMenu}
+              onMouseEnter={handleReactionMouseEnter}
+              onMouseLeave={handleReactionMouseLeave}
+              iconName={isDisliked ? 'heart_broken' : 'favorite'}
               removeFocusOnClick
             />
             <Button

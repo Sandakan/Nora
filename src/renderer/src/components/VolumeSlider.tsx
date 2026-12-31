@@ -1,4 +1,5 @@
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useRef, type CSSProperties } from 'react';
 
 import { AppUpdateContext } from '../contexts/AppUpdateContext';
@@ -13,8 +14,8 @@ type Props = {
 };
 
 const VolumeSlider = (props: Props) => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
-  const volume = useStore(store, (state) => state.player.volume.value);
+  const { preferences } = useUiPreferences();
+  const volume = useSelector(store, (state) => state.player.volume.value);
 
   const { updateVolume } = useContext(AppUpdateContext);
   const { id, name, className, sliderOpacity, onSeek } = props;

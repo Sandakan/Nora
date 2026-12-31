@@ -1,0 +1,25 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e52e9ed7-c779-413e-b06a-edd04585e35c",
+  "prevIds": ["68d1b17e-b423-47ae-8b2a-e8ce5a8e2c91"],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "user_settings", "is_musixmatch_lyrics_enabled"],
+      "writes": [
+        "s|col|public.user_settings.is_musixmatch_lyrics_enabled",
+        "n|col|public.user_settings.is_musixmatch_lyrics_enabled",
+        "e|col|public.user_settings.is_musixmatch_lyrics_enabled"
+      ],
+      "reads": ["n|tbl|public.user_settings", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user_settings\",\"is_musixmatch_lyrics_enabled\"]"
+    }
+  ]
+}

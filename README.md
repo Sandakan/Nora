@@ -9,16 +9,16 @@
 Built with Electron, React, Rust (`audio-engine`), and PGlite • Inspired by [Oto Music](https://play.google.com/store/apps/details?id=com.piyush.music&gl=us)
 
 ![GitHub all releases](https://img.shields.io/github/downloads/Sandakan/Nora/total?label=all%20time%20downloads&style=for-the-badge)
-![GitHub release (latest by date)](https://img.shields.io/github/downloads/Sandakan/Nora/v3.1.0-stable/total?style=for-the-badge)
+![GitHub release (latest by date)](https://img.shields.io/github/downloads/Sandakan/Nora/latest/total?style=for-the-badge)
 ![GitHub package.json version](https://img.shields.io/github/package-json/v/Sandakan/Nora?color=blue&label=latest%20version&style=for-the-badge)
 
 [![GitHub license](https://img.shields.io/github/license/Sandakan/Nora?style=for-the-badge)](https://github.com/Sandakan/Nora/blob/master/LICENSE)
-[![GitHub issues](https://img.shields.io/github/issues/Sandakan/Oto-Music-for-Desktop?style=for-the-badge)](https://github.com/Sandakan/Nora/issues)
+[![GitHub issues](https://img.shields.io/github/issues/Sandakan/Nora?style=for-the-badge)](https://github.com/Sandakan/Nora/issues)
 ![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/Sandakan/Nora/build.yml?branch=master&style=for-the-badge)
 
 [![Crowdin](https://badges.crowdin.net/nora/localized.svg)](https://crowdin.com/project/nora)
 
-[Download](https://github.com/Sandakan/Nora/releases/latest) • [Features](#-features) • [Build Guide](#-build-from-source) • [Changelog](/CHANGELOG.md) • [Discord](https://discord.gg/c5rGKnBs4y)
+[Download](https://github.com/Sandakan/Nora/releases/latest) • [Features](#-features) • [Performance](#-performance) • [Build Guide](#-build-from-source) • [Changelog](/CHANGELOG.md) • [Discord](https://discord.gg/c5rGKnBs4y)
 
 </div>
 
@@ -34,44 +34,69 @@ Nora reimagines desktop music playback with thoughtful design and powerful featu
 
 **Library Management**
 
-- ✅ Organize songs, artists, albums, and playlists with ease
+- ✅ Organize songs, artists, albums, folders, and playlists with ease
+- ✅ Fast startup folder scanning, live directory watching, and PGlite-backed storage
 - ✅ Advanced search with smart song filters
-- ✅ Edit song metadata easily and conveniently[^3]
+- ✅ Edit song metadata and album art easily and conveniently[^3]
 
 **Listening Experience**
 
-- ✅ High-fidelity native Rust audio engine with gapless playback and hardware device switching
-- ✅ 10-band parametric equalizer and pitch-preserving playback speed control (0.25x–4.0x)
+- ✅ High-fidelity native Rust audio engine (`audio-engine`) with smooth volume ramping, gapless playback, and hardware device switching
+- ✅ 10-band parametric equalizer with preset management and pitch-preserving playback speed control (0.25x–4.0x)
 - ✅ Sing along with synced and word-level karaoke lyrics[^1] + built-in lyrics editor
-- ✅ Last.FM scrobbling (with offline retry queue) and Discord Rich Presence
-- ✅ Mini-player mode and OS media controls integration
+- ✅ Discord Rich Presence integration
+- ✅ Mini-player mode, system tray / hide-on-close support, and OS media controls integration
 
-**Personalization**
+**Personalization & Updates**
 
 - ✅ Keep favorite songs and artists close to you
 - ✅ Read your favorite artist's biography
 - ✅ Create playlists that meet your needs
 - ✅ Personalized music recommendations, song radio, and Smart Auto-Play[^2]
+- ✅ Built-in background update checker with in-app notifications and changelog viewer
 
 **Customization**
 
-- ✅ Switch between Light and Dark themes, plus dynamic artwork-based themes
+- ✅ Switch between Light and Dark themes, plus dynamic artwork-based themes and configurable UI zoom
 
 ![Latest Version Artwork](/resources/other/release%20artworks/whats-new-v3.1.0-stable.webp)
 
 Check out the [changelog](/CHANGELOG.md) to see what's new in the latest release.
 
+## ⚡ Performance
+
+Nora's ingestion pipeline offloads tag parsing, WebP artwork encoding, and color palette extraction to a configurable `node:worker_threads` pool (default **4 workers**, adjustable up to your PC's thread count in **Settings → Performance**), paired with content-addressed artwork deduplication and micro-batched PGlite commits. Acoustic feature extraction runs off-thread in native Rust (`tokio::task::spawn_blocking`) with both a gentle background mode and an on-demand **Index quickly** boost mode.
+
+| Pipeline Stage                 |                 Before (Sequential) |   After — Cold Covers (6w Prod) |                       After — Warm Covers (6w Prod) |
+| :----------------------------- | ----------------------------------: | ------------------------------: | --------------------------------------------------: |
+| **Song Parsing & Artwork**     |           `63.44s` (`34.8 songs/s`) |   **`22.52s`** (`97.9 songs/s`) |                       **`6.01s`** (`366.9 songs/s`) |
+| **Palette Generation**         |                            `33.89s` | **`0.03s`** _(fused in-memory)_ |                   **`6.60s`** _(parallel fallback)_ |
+| **Combined Import + Palettes** |                            `97.33s` |   **`22.55s` (`4.32×` faster)** |                       **`12.61s` (`7.72×` faster)** |
+| **Acoustic Feature Indexing**  | `54.95s` _(1t bench / ~10m gentle)_ |                               — | **`13.75s`** _(**`4.00×`** vs 1t, `157.3 songs/s`)_ |
+
+- **Parallel Worker Pool:** Keeps the main thread and playback responsive during massive imports; idle workers shut down automatically after 20 seconds.
+- **Content-Addressed Artwork Deduplication:** Tracks sharing identical embedded covers (`<sha256-16>.webp`) reuse the same files, database rows, and palettes, with reference-checked cleanup on deletion or cover edits.
+- **Micro-Batched PGlite Commits:** Commits songs in batches of 25 with a staged transactional cache and single-query path pre-filtering, cutting ~2,205 individual transactions down to ~90.
+- **Dual-Speed Feature Indexing:** Gentle background mode (`1` song, `100 ms` yield) stays invisible during playback; **Index quickly** saturates Rust Tokio threads matching your configured worker count with `0 ms` wait time.
+
+<sub>Measured on 2,206 songs (`D:\Music`), AMD Ryzen 5 7600X (6c / 12t), 31.38 GB RAM, Windows x64. **Cold covers** = first-time import with an empty `song_covers/` cache (every unique cover is encoded and paletted inline). **Warm covers** = re-import into a fresh database where the content-addressed WebP files already exist in `song_covers/`, skipping image encoding and running parallel fallback palette generation afterward.</sub>
+
 ## 📥 Download
 
 Go to the **[Releases page](https://github.com/Sandakan/Nora/releases) > Assets > Choose your platform** or [download the latest version directly](https://github.com/Sandakan/Nora/releases/latest).
+
+> [!NOTE]
+> **macOS Unsigned Builds:** Nora's macOS builds are currently not notarized with an Apple Developer certificate. Gatekeeper may block the app or show _"Nora is damaged and can't be opened"_ after moving it to `/Applications`. Remove the quarantine extended attribute before launching:
+>
+> ```bash
+> xattr -cr /Applications/Nora.app
+> ```
 
 ## 📸 Gallery
 
 ![Support for Online and Offline Lyrics](/resources/other/artwork%201.webp)
 
 ![Switch between Dark and Light Modes](/resources/other/artwork%202.webp)
-
-![Support for Last.FM Scrobbling](/resources/other/artwork%209.webp)
 
 ![Organize your music library with ease](/resources/other/artwork%203.webp)
 
@@ -105,6 +130,13 @@ Go to the **[Releases page](https://github.com/Sandakan/Nora/releases) > Assets 
 </div>
 
 ## 🛠 Build From Source
+
+### Prerequisites
+
+- **Node.js** (LTS recommended) and **npm**
+- **Rust toolchain** (`rustup` / `cargo`) to compile the native `audio-engine`
+
+### Steps
 
 Clone the repository
 
@@ -144,6 +176,33 @@ npm run build
 
 > [!TIP]
 > If you encounter issues (such as `Error: Electron uninstall` or audio engine build errors), check out the [Troubleshooting Guide](docs/TROUBLESHOOTING.md).
+
+### Folder-Import Benchmark
+
+Measure Nora's real folder-scanning, parsing, artwork storage, palette generation, and audio feature indexing pipeline against a local music directory in an isolated temporary `userData` folder:
+
+```powershell
+# PowerShell
+$env:BENCHMARK_SONGS_DIR="C:\path\to\your\music"
+npm run benchmark -- "effort 0"
+```
+
+```bash
+# macOS / Linux
+BENCHMARK_SONGS_DIR="/path/to/your/music" npm run benchmark -- "effort 0"
+```
+
+Descriptions can be passed as a positional argument (`npm run benchmark -- "my label"`), with `--desc`, `--description`, or `-d`, or via the `BENCHMARK_DESCRIPTION` env var (in shell or `.env`). Precedence is CLI argument > `BENCHMARK_DESCRIPTION` > automatic continuation from the previous run for the same folder (appending `(run-N)`, or defaulting to `run-1` / `run-2` when no description has been set yet).
+
+Optional environment variables:
+
+- `BENCHMARK_DESCRIPTION` — label saved in the JSON report and shown in the summary/comparison output
+- `BENCHMARK_KEEP_DATA=true` — keep the temporary `userData` folder (`nora.pglite.db`, `song_covers/`, `logs/`) after the run
+- `BENCHMARK_SKIP_FEATURES=true` — skip Stage 4 acoustic feature indexing
+- `BENCHMARK_OUTPUT_PATH` — additionally write the JSON report to a custom path
+- `NORA_PARSE_WORKERS` — override the `node:worker_threads` pool size for parsing benchmarks (default: `min(4, max(2, cores - 2))`)
+
+JSON reports are saved under `test/benchmarks/reports/` (gitignored) and each run compares its results against the latest prior report for the same folder.
 
 ## 📊 Star History
 

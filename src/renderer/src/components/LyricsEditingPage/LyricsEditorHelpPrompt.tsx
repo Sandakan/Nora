@@ -1,9 +1,7 @@
-import { store } from '@renderer/store/store';
-import { useStore } from '@tanstack/react-store';
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { lazy, useContext } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import storage from '../../../src/utils/localStorage';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import Button from '../Button';
 import Checkbox from '../Checkbox';
@@ -16,7 +14,7 @@ type Props = {
 };
 
 const LyricsEditorHelpPrompt = (props: Props) => {
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const { preferences, setPreference } = useUiPreferences();
   const { changePromptMenuData } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -37,7 +35,7 @@ const LyricsEditorHelpPrompt = (props: Props) => {
             labelContent={t('common.doNotShowThisMessageAgain')}
             isChecked={preferences?.doNotShowHelpPageOnLyricsEditorStartUp || false}
             checkedStateUpdateFunction={(state) => {
-              storage.preferences.setPreferences('doNotShowHelpPageOnLyricsEditorStartUp', state);
+              setPreference('doNotShowHelpPageOnLyricsEditorStartUp', state);
             }}
           />
         )}

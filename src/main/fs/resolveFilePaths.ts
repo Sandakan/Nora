@@ -36,6 +36,40 @@ export const resetArtworkCache = (type: keyof typeof timestamps | 'all') => {
   return now;
 };
 
+const DEFAULT_ARTWORK_ASSETS = [
+  songCoverImage,
+  albumCoverImage,
+  artistCoverImage,
+  playlistCoverImage,
+  favoritesPlaylistCoverImage,
+  historyPlaylistCoverImage
+];
+
+export const removeDefaultAppProtocolFromFilePath = (
+  filePath: string,
+  currentPlatform: NodeJS.Platform = platform
+) => {
+  const queryIndex = filePath.indexOf('?');
+  const pathWithoutQuery = queryIndex !== -1 ? filePath.slice(0, queryIndex) : filePath;
+  const strippedPath = pathWithoutQuery.replace(/^nora:[/\\]{1,2}localfiles[/\\]{1,2}/, '');
+
+  if (currentPlatform === 'linux' || currentPlatform === 'darwin') return `/${strippedPath}`;
+  return strippedPath;
+};
+
+const normalizeAssetComparisonPath = (targetPath: string): string => {
+  const withoutProtocol = removeDefaultAppProtocolFromFilePath(targetPath, platform);
+  const normalized = withoutProtocol.replaceAll('\\', '/').replace(/^\/+/, '/');
+  return platform === 'win32' ? normalized.toLowerCase() : normalized;
+};
+
+export const isDefaultArtworkPath = (targetPath: string): boolean => {
+  const normalizedTarget = normalizeAssetComparisonPath(targetPath);
+  return DEFAULT_ARTWORK_ASSETS.some(
+    (assetPath) => normalizeAssetComparisonPath(assetPath) === normalizedTarget
+  );
+};
+
 export const resolveSongFilePath = (songPath: string, resetCache = true, sendRealPath = false) => {
   if (resetCache) resetArtworkCache('songs');
 
@@ -67,7 +101,7 @@ export const getSongArtworkPath = (
   }
   const defaultPath = joinPath(FILE_URL, songCoverImage) + timestampStr;
   return {
-    isDefaultArtwork: isArtworkAvailable,
+    isDefaultArtwork: !isArtworkAvailable,
     artworkPath: defaultPath,
     optimizedArtworkPath: defaultPath
   };
@@ -90,7 +124,8 @@ export const parseSongArtworks = (
 
     if (highResImage && lowResImage) {
       return {
-        isDefaultArtwork: !isArtworkAvailable,
+        isDefaultArtwork:
+          isDefaultArtworkPath(highResImage.path) || isDefaultArtworkPath(lowResImage.path),
         artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
         optimizedArtworkPath: joinPath(FILE_URL, lowResImage.path) + timestampStr
       };
@@ -147,7 +182,7 @@ export const parseArtistArtworks = (
 
     if (highResImage) {
       return {
-        isDefaultArtwork: !isArtworkAvailable,
+        isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
         artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
         optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
       };
@@ -229,7 +264,7 @@ export const parseAlbumArtworks = (
 
     if (highResImage) {
       return {
-        isDefaultArtwork: !isArtworkAvailable,
+        isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
         artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
         optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
       };
@@ -286,7 +321,7 @@ export const parseGenreArtworks = (
 
     if (highResImage) {
       return {
-        isDefaultArtwork: !isArtworkAvailable,
+        isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
         artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
         optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
       };
@@ -342,7 +377,7 @@ export const parsePlaylistArtworks = (
 
     if (highResImage) {
       return {
-        isDefaultArtwork: !isArtworkAvailable,
+        isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
         artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
         optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
       };
@@ -355,18 +390,6 @@ export const parsePlaylistArtworks = (
     artworkPath: defaultPath,
     optimizedArtworkPath: defaultPath
   };
-};
-
-export const removeDefaultAppProtocolFromFilePath = (
-  filePath: string,
-  currentPlatform: NodeJS.Platform = platform
-) => {
-  const queryIndex = filePath.indexOf('?');
-  const pathWithoutQuery = queryIndex !== -1 ? filePath.slice(0, queryIndex) : filePath;
-  const strippedPath = pathWithoutQuery.replace(/^nora:[/\\]{1,2}localfiles[/\\]{1,2}/, '');
-
-  if (currentPlatform === 'linux' || currentPlatform === 'darwin') return `/${strippedPath}`;
-  return strippedPath;
 };
 
 export const addDefaultAppProtocolToFilePath = (filePath: string) => {

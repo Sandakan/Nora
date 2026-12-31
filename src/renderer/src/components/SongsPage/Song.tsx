@@ -1,4 +1,5 @@
 import { type DraggableProvided } from '@hello-pangea/dnd';
+import { useSongReactionButton } from '@renderer/hooks/useSongReactionButton';
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 import {
@@ -26,11 +27,12 @@ const DeleteSongsFromSystemConfrimPrompt = lazy(
 );
 
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 
 import { appPreferences } from '../../../../../package.json';
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
 import { useQueueOperations } from '../../hooks/useQueueOperations';
+import { useUiPreferences } from '../../hooks/useSettings';
 import { store } from '../../store/store';
 import Button from '../Button';
 import NavLink from '../NavLink';
@@ -50,7 +52,7 @@ interface SongProp {
   index: number;
   trackNo?: number | string;
   isIndexingSongs: boolean;
-  isAFavorite: boolean;
+  reaction: SongReaction;
   className?: string;
   onPlayClick?: (currSongId: number) => void;
   style?: CSSProperties;
@@ -60,22 +62,22 @@ interface SongProp {
 }
 
 const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
-  const localStorageData = useStore(store, (state) => state.localStorage);
-  const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
-  const isMultipleSelectionEnabled = useStore(
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
+  const { preferences } = useUiPreferences();
+  const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
 
   const {
     playSong,
     updateContextMenuData,
     changePromptMenuData,
     addNewNotifications,
-    toggleIsFavorite,
+    setCurrentSongReaction,
     toggleMultipleSelections,
     updateMultipleSelections,
     createQueue
@@ -107,58 +109,97 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     onPlayClick
   } = props;
 
-  const [isAFavorite, setIsAFavorite] = useState(props.isAFavorite);
+  const [reaction, setReaction] = useState<SongReaction>(props.reaction);
   const [isSongPlaying, setIsSongPlaying] = useState(false);
   const clickTimeoutRef = useRef<NodeJS.Timeout>(undefined);
+
+  const isAFavorite = reaction === 'liked';
+  const isDisliked = reaction === 'disliked';
 
   useEffect(() => {
     setIsSongPlaying(() => currentSongData?.songId === songId && isCurrentSongPlaying);
   }, [currentSongData?.songId, isCurrentSongPlaying, songId]);
 
   useEffect(() => {
-    setIsAFavorite(() => {
-      if (currentSongData?.songId === songId) return currentSongData.isAFavorite;
-      return props.isAFavorite;
+    setReaction(() => {
+      if (currentSongData?.songId === songId) return currentSongData.reaction;
+      return props.reaction;
     });
-  }, [currentSongData?.songId, currentSongData?.isAFavorite, songId, props.isAFavorite]);
+  }, [currentSongData?.songId, currentSongData?.reaction, songId, props.reaction]);
 
   const handlePlayBtnClick = useCallback(() => {
     if (onPlayClick) return onPlayClick(songId);
     return playSong(songId);
   }, [onPlayClick, playSong, songId]);
 
-  const handleLikeButtonClick = useCallback(() => {
-    window.api.playerControls
-      .toggleLikeSongs([songId], !isAFavorite)
-      .then((res) => {
-        if (res && res.likes.length + res.dislikes.length > 0) {
-          if (currentSongData.songId === songId)
-            toggleIsFavorite(!currentSongData.isAFavorite, true);
-          return setIsAFavorite((prevData) => !prevData);
+  const applySongReaction = useCallback(
+    async (targetSongIds: number[], targetReaction?: SongReaction) => {
+      try {
+        const res = await window.api.playerControls.setSongReaction(targetSongIds, targetReaction);
+        if (!res) return;
+
+        const nextReactionForSong: SongReaction | undefined = res.liked.includes(songId)
+          ? 'liked'
+          : res.disliked.includes(songId)
+            ? 'disliked'
+            : res.neutral.includes(songId)
+              ? 'neutral'
+              : undefined;
+
+        if (nextReactionForSong) {
+          setReaction(nextReactionForSong);
         }
-        setIsAFavorite((prevData) => !prevData);
-        return undefined;
-      })
-      .catch((err) => {
+
+        if (currentSongData.songId) {
+          const currentNextReaction: SongReaction | undefined = res.liked.includes(
+            currentSongData.songId
+          )
+            ? 'liked'
+            : res.disliked.includes(currentSongData.songId)
+              ? 'disliked'
+              : res.neutral.includes(currentSongData.songId)
+                ? 'neutral'
+                : undefined;
+
+          if (currentNextReaction) {
+            setCurrentSongReaction(currentNextReaction, true);
+            if (currentNextReaction === 'disliked') {
+              void window.api.playback.skipNextIfAvailable();
+            }
+          }
+        }
+      } catch (err) {
         console.error(err);
         addNewNotifications([
           {
-            id: `toggleLikeError-${songId}`,
-            content: t('song.toggleLikeFailed'),
+            id: `toggleReactionError-${songId}`,
+            content: t(
+              targetReaction === 'disliked' ? 'song.toggleDislikeFailed' : 'song.toggleLikeFailed'
+            ),
             iconName: 'error',
             duration: 5000
           }
         ]);
-      });
-  }, [
-    addNewNotifications,
-    currentSongData.isAFavorite,
-    currentSongData.songId,
-    isAFavorite,
+      }
+    },
+    [addNewNotifications, currentSongData.songId, setCurrentSongReaction, songId, t]
+  );
+
+  const {
+    displayedReaction,
+    handleClick: handleReactionClick,
+    handleDoubleClick: handleReactionDoubleClick,
+    handleContextMenu: handleReactionContextMenu,
+    handleMouseEnter: handleReactionMouseEnter,
+    handleMouseLeave: handleReactionMouseLeave
+  } = useSongReactionButton({
     songId,
-    t,
-    toggleIsFavorite
-  ]);
+    reaction,
+    onCommitReaction: (nextReaction) => applySongReaction([songId], nextReaction)
+  });
+
+  const isButtonFavorite = displayedReaction === 'liked';
+  const isButtonDisliked = displayedReaction === 'disliked';
 
   const { minutes, seconds } = useMemo(() => {
     const addZero = (num: number) => {
@@ -358,24 +399,35 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
         label: isMultipleSelectionsEnabled
           ? t('song.toggleLikeSongs')
           : t(`song.${isAFavorite ? 'unlikeSong' : 'likeSong'}`),
-        iconName: `favorite`,
+        iconName: 'favorite',
         iconClassName: isMultipleSelectionsEnabled
           ? 'material-icons-round-outlined mr-4 text-xl'
           : isAFavorite
             ? 'material-icons-round mr-4 text-xl'
             : 'material-icons-round-outlined mr-4 text-xl',
         handlerFunction: () => {
-          window.api.playerControls
-            .toggleLikeSongs(isMultipleSelectionsEnabled ? [...songIds] : [songId])
-            .then((res) => {
-              if (res && res.likes.length + res.dislikes.length > 0) {
-                if (currentSongData.songId === songId)
-                  toggleIsFavorite(!currentSongData.isAFavorite);
-                return setIsAFavorite((prevData) => !prevData);
-              }
-              return undefined;
-            })
-            .catch((err) => console.error(err));
+          applySongReaction(
+            isMultipleSelectionsEnabled ? [...songIds] : [songId],
+            isMultipleSelectionsEnabled ? undefined : isAFavorite ? 'neutral' : 'liked'
+          );
+          toggleMultipleSelections(false);
+        }
+      },
+      {
+        label: isMultipleSelectionsEnabled
+          ? t('song.toggleDislikeSongs')
+          : t(`song.${isDisliked ? 'undislikeSong' : 'dislikeSong'}`),
+        iconName: 'heart_broken',
+        iconClassName: isMultipleSelectionsEnabled
+          ? 'material-icons-round-outlined mr-4 text-xl'
+          : isDisliked
+            ? 'material-icons-round mr-4 text-xl'
+            : 'material-icons-round-outlined mr-4 text-xl',
+        handlerFunction: () => {
+          applySongReaction(
+            isMultipleSelectionsEnabled ? [...songIds] : [songId],
+            isMultipleSelectionsEnabled ? 'disliked' : isDisliked ? 'neutral' : 'disliked'
+          );
           toggleMultipleSelections(false);
         }
       },
@@ -474,7 +526,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
             window.api.audioLibraryControls
               .restoreBlacklistedSongs([songId])
               .catch((err) => console.error(err));
-          else if (localStorageData?.preferences.doNotShowBlacklistSongConfirm)
+          else if (preferences.doNotShowBlacklistSongConfirm)
             window.api.audioLibraryControls
               .blacklistSongs([songId])
               .then(() =>
@@ -521,6 +573,8 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     additionalContextMenuItems,
     t,
     isAFavorite,
+    isDisliked,
+    applySongReaction,
     goToSongInfoPage,
     album,
     isBlacklisted,
@@ -530,19 +584,16 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     playSong,
     addToNext,
     addToEnd,
-    currentSongData.songId,
-    currentSongData.isAFavorite,
     addNewNotifications,
     title,
     songId,
     artworkPaths?.optimizedArtworkPath,
-    toggleIsFavorite,
     changePromptMenuData,
     isMultipleSelectionEnabled,
     updateMultipleSelections,
     navigate,
     path,
-    localStorageData?.preferences.doNotShowBlacklistSongConfirm
+    preferences.doNotShowBlacklistSongConfirm
   ]);
 
   const contextMenuItemData: ContextMenuAdditionalData =
@@ -629,8 +680,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
               block
             </span>
           </div>
-        ) : isIndexingSongs ||
-          (trackNo && localStorageData.preferences.showTrackNumberAsSongIndex) ? (
+        ) : isIndexingSongs || (trackNo && preferences.showTrackNumberAsSongIndex) ? (
           <div
             className={`bg-background-color-1 text-font-color-highlight group-even:bg-background-color-2/75 group-hover:bg-background-color-1 dark:bg-dark-background-color-1 dark:text-dark-background-color-3 dark:group-even:bg-dark-background-color-2/50 dark:group-hover:bg-dark-background-color-1 relative mx-1 flex items-center justify-center rounded-2xl px-3 py-1 text-center ${
               index < 10
@@ -718,23 +768,30 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
         <div className="song-duration flex w-full! items-center justify-between pr-4 pl-2 text-center transition-none sm:pr-1">
           <Button
             className="mt-1 mr-0! rounded-none! border-0! bg-transparent p-0! text-inherit! outline-offset-1 hover:bg-transparent focus-visible:outline! dark:bg-transparent dark:hover:bg-transparent"
-            iconName="favorite"
+            iconName={isButtonDisliked ? 'heart_broken' : 'favorite'}
             iconClassName={`${
-              isAFavorite ? 'material-icons-round' : 'material-icons-round-outlined'
+              isButtonFavorite || isButtonDisliked
+                ? 'material-icons-round'
+                : 'material-icons-round-outlined'
             } leading-none! text-xl! font-light! md:hidden ${
-              isAFavorite
-                ? currentSongData.songId === songId || isAMultipleSelection
-                  ? 'text-font-color-black! dark:text-font-color-black!'
-                  : 'text-font-color-highlight! dark:text-dark-background-color-3!'
-                : currentSongData.songId === songId || isAMultipleSelection
-                  ? 'text-font-color-black! dark:text-font-color-black!'
-                  : 'text-font-color-highlight! dark:text-dark-background-color-3!'
+              currentSongData.songId === songId || isAMultipleSelection
+                ? 'text-font-color-black! dark:text-font-color-black!'
+                : 'text-font-color-highlight! dark:text-dark-background-color-3!'
             }`}
-            tooltipLabel={t(`song.${isAFavorite ? 'likedThisSong' : 'dislikedThisSong'}`)}
-            clickHandler={(e) => {
-              e.stopPropagation();
-              handleLikeButtonClick();
-            }}
+            tooltipLabel={t(
+              `song.${
+                isButtonDisliked
+                  ? 'dislikedThisSong'
+                  : isButtonFavorite
+                    ? 'likedThisSong'
+                    : 'notLikedThisSong'
+              }`
+            )}
+            clickHandler={handleReactionClick}
+            onDoubleClick={handleReactionDoubleClick}
+            onContextMenu={handleReactionContextMenu}
+            onMouseEnter={handleReactionMouseEnter}
+            onMouseLeave={handleReactionMouseLeave}
           />
           <span className="">
             {minutes ?? '--'}:{seconds ?? '--'}

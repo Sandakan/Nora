@@ -4,7 +4,9 @@ import { app } from 'electron';
 import winston from 'winston';
 // import { sendMessageToRenderer } from './main';
 
-const IS_DEVELOPMENT = app?.isPackaged || process.env.NODE_ENV === 'development';
+const IS_DEVELOPMENT = !app?.isPackaged || process.env.NODE_ENV === 'development';
+export const DEBUG_LOGS_CLI_FLAG = '--debug-logs';
+export const IS_DEBUG_LOGS_ENABLED = process.argv.includes(DEBUG_LOGS_CLI_FLAG);
 
 export interface LogOptions {
   preventLoggingToConsole?: boolean;
@@ -57,7 +59,7 @@ const getLogFilePath = () => {
 
 export const logFilePath = getLogFilePath();
 
-const DEFAULT_LOGGER_LEVEL = IS_DEVELOPMENT ? 'debug' : 'info';
+const DEFAULT_LOGGER_LEVEL = IS_DEVELOPMENT || IS_DEBUG_LOGS_ENABLED ? 'debug' : 'info';
 
 const transports = {
   console: new winston.transports.Console({

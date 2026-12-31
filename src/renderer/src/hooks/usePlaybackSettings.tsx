@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 
 import type PlaybackClient from '../other/playbackClient';
-import toggleSongIsFavorite from '../other/toggleSongIsFavorite';
+import updateSongReaction from '../other/updateSongReaction';
 import { store } from '../store/store';
 
 export function usePlaybackSettings(player: PlaybackClient) {
@@ -29,23 +29,59 @@ export function usePlaybackSettings(player: PlaybackClient) {
     [player]
   );
 
-  const toggleIsFavorite = useCallback(
-    (isFavorite?: boolean, onlyChangeCurrentSongData = false) => {
-      toggleSongIsFavorite(
-        store.state.currentSongData.songId,
-        store.state.currentSongData.isAFavorite,
-        isFavorite,
-        onlyChangeCurrentSongData
-      )
-        .then((newFavorite) => {
-          if (typeof newFavorite === 'boolean') {
-            return window.api.playback.updateCurrentSongFavorite(newFavorite);
+  const setCurrentSongReaction = useCallback(
+    async (targetReaction: SongReaction, onlyChangeCurrentSongData = false): Promise<void> => {
+      const { songId, reaction: currentReaction, isKnownSource } = store.state.currentSongData;
+      if (!isKnownSource || !songId) return;
+
+      try {
+        const nextReaction = await updateSongReaction(
+          songId,
+          currentReaction,
+          targetReaction,
+          onlyChangeCurrentSongData
+        );
+        if (nextReaction) {
+          await window.api.playback.updateCurrentSongReaction(nextReaction);
+          if (nextReaction === 'disliked' && !onlyChangeCurrentSongData) {
+            await window.api.playback.skipNextIfAvailable();
           }
-          return undefined;
-        })
-        .catch((err) => console.error(err));
+        }
+      } catch (err) {
+        console.error(err);
+      }
     },
     []
+  );
+
+  const toggleIsFavorite = useCallback(
+    (isFavorite?: boolean, onlyChangeCurrentSongData = false) => {
+      const targetReaction: SongReaction =
+        typeof isFavorite === 'boolean'
+          ? isFavorite
+            ? 'liked'
+            : 'neutral'
+          : store.state.currentSongData.reaction === 'liked'
+            ? 'neutral'
+            : 'liked';
+      setCurrentSongReaction(targetReaction, onlyChangeCurrentSongData);
+    },
+    [setCurrentSongReaction]
+  );
+
+  const toggleIsDisliked = useCallback(
+    (isDisliked?: boolean, onlyChangeCurrentSongData = false) => {
+      const targetReaction: SongReaction =
+        typeof isDisliked === 'boolean'
+          ? isDisliked
+            ? 'disliked'
+            : 'neutral'
+          : store.state.currentSongData.reaction === 'disliked'
+            ? 'neutral'
+            : 'disliked';
+      setCurrentSongReaction(targetReaction, onlyChangeCurrentSongData);
+    },
+    [setCurrentSongReaction]
   );
 
   const updateEqualizerOptions = useCallback(
@@ -66,7 +102,9 @@ export function usePlaybackSettings(player: PlaybackClient) {
     toggleMutedState,
     updateVolume,
     updateSongPosition,
+    setCurrentSongReaction,
     toggleIsFavorite,
+    toggleIsDisliked,
     updateEqualizerOptions
   };
 }

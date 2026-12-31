@@ -2,24 +2,25 @@ import React, { Fragment, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
-import storage from '../../utils/localStorage';
+import { useUserPreferences } from '../../hooks/useUserPreferences';
+import { resolveShortcuts } from '../../other/keyboardShortcutsDefaults';
 import Button from '../Button';
 import SensitiveActionConfirmPrompt from '../SensitiveActionConfirmPrompt';
 import ShortcutButton from './ShortcutButton';
 
 const AppShortcutsPrompt = () => {
   const { t } = useTranslation();
-  const [shortcuts, setShortcuts] = React.useState(
-    storage.keyboardShortcuts.getKeyboardShortcuts()
-  );
-  const [newShortcut, setNewShortcut] = useState<Shortcut | null>(null);
+  const { keyboardShortcuts: shortcutOverrides, saveKeyboardShortcuts } = useUserPreferences();
+
+  const resolvedShortcuts = useMemo(() => resolveShortcuts(shortcutOverrides), [shortcutOverrides]);
+
   const [newKeys, setNewKeys] = useState<string[]>([]);
-  const [editingShortcut, setEditingShortcut] = React.useState<string | null>(null);
+  const [editingShortcutId, setEditingShortcutId] = React.useState<ShortcutActionId | null>(null);
   const { changePromptMenuData, addNewNotifications } = React.useContext(AppUpdateContext);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!editingShortcut) return;
+      if (!editingShortcutId) return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -31,51 +32,34 @@ const AppShortcutsPrompt = () => {
       if (e.shiftKey) keys.push('Shift');
 
       const key = e.key;
-      if (!['CONTROL', 'SHIFT', 'ALT', 'META'].includes(key)) {
+      if (!['Control', 'Shift', 'Alt', 'Meta'].includes(key)) {
         keys.push(key === ' ' ? 'Space' : key);
       }
 
-      const new_shortcut: Shortcut = {
-        label: editingShortcut,
-        keys: keys
-      };
-
       setNewKeys(keys);
-      setNewShortcut(new_shortcut);
-
-      setShortcuts((prevShortcuts) =>
-        prevShortcuts.map((category) => ({
-          ...category,
-          shortcuts: category.shortcuts.map((shortcut) =>
-            shortcut.label === new_shortcut.label
-              ? { ...shortcut, keys: new_shortcut.keys }
-              : shortcut
-          )
-        }))
-      );
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [editingShortcut]);
+  }, [editingShortcutId]);
 
   useEffect(() => {
-    if (!editingShortcut) return;
+    if (!editingShortcutId) return;
 
-    const handleClickOutside = (e) => {
+    const handleClickOutside = (e: MouseEvent) => {
       const shortcutElements = document.querySelectorAll('.shortcut.editing');
-      const clickedOutside = Array.from(shortcutElements).every((el) => !el.contains(e.target));
+      const clickedOutside = Array.from(shortcutElements).every(
+        (el) => !el.contains(e.target as Node)
+      );
 
-      const allShortcuts = storage.keyboardShortcuts
-        .getKeyboardShortcuts()
-        .flatMap((category) => category.shortcuts);
+      const allShortcuts = resolvedShortcuts.flatMap((category) => category.shortcuts);
       const duplicate = allShortcuts.some(
         (shortcut) =>
-          shortcut.label !== editingShortcut &&
+          shortcut.id !== editingShortcutId &&
           JSON.stringify(shortcut.keys) === JSON.stringify(newKeys)
       );
 
-      const editingElement = document.querySelector(`.shortcut.editing`);
+      const editingElement = document.querySelector('.shortcut.editing');
 
       if (duplicate && newKeys.length > 0) {
         editingElement?.classList.add('bg-font-color-crimson', 'dark:bg-font-color-crimson');
@@ -91,35 +75,43 @@ const AppShortcutsPrompt = () => {
       }
 
       if (clickedOutside) {
-        if (newShortcut && !duplicate) {
-          storage.keyboardShortcuts.setKeyboardShortcuts(newShortcut.label, newShortcut.keys);
-          setShortcuts(storage.keyboardShortcuts.getKeyboardShortcuts());
+        if (newKeys.length > 0 && !duplicate) {
+          saveKeyboardShortcuts({
+            ...(shortcutOverrides ?? {}),
+            [editingShortcutId]: newKeys
+          });
         }
-        setEditingShortcut(null);
+        setEditingShortcutId(null);
       }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [editingShortcut, newShortcut, newKeys, addNewNotifications]);
+  }, [
+    editingShortcutId,
+    newKeys,
+    resolvedShortcuts,
+    shortcutOverrides,
+    saveKeyboardShortcuts,
+    addNewNotifications
+  ]);
 
   const shortcutCategoryComponents = useMemo(
     () =>
-      shortcuts.map((category, categoryIndex) => (
+      resolvedShortcuts.map((category, categoryIndex) => (
         <li key={categoryIndex} className="shortcut-category mt-8">
           <div className="shortcut-category-title text-font-color-highlight dark:text-dark-font-color-highlight text-2xl">
             {category.shortcutCategoryTitle}
           </div>
           <div className="shortcuts-container ml-4 flex flex-row flex-wrap justify-between">
-            {category.shortcuts.map((shortcut, shortcutIndex) => {
-              const isEditing = editingShortcut === shortcut.label;
-              // const elementId = `${categoryIndex}-${shortcutIndex}`;
+            {category.shortcuts.map((shortcut) => {
+              const isEditing = editingShortcutId === shortcut.id;
 
               return (
                 <div
-                  key={shortcutIndex}
+                  key={shortcut.id}
                   className={`shortcut mb-4 flex w-[45%] items-center justify-between p-2 ${
-                    isEditing && editingShortcut === shortcut.label
+                    isEditing
                       ? 'editing bg-dark-background-color-3/75 dark:bg-dark-background-color-3/15 rounded-md'
                       : ''
                   }`}
@@ -151,10 +143,10 @@ const AppShortcutsPrompt = () => {
                         <Button
                           className="m-0 ml-4 p-2"
                           clickHandler={() => {
-                            setEditingShortcut(shortcut.label);
+                            setEditingShortcutId(shortcut.id);
                             setNewKeys(shortcut.keys);
                           }}
-                          isDisabled={!!editingShortcut}
+                          isDisabled={!!editingShortcutId}
                           iconName="edit"
                           iconClassName="material-icons-round-outlined"
                         />
@@ -167,7 +159,7 @@ const AppShortcutsPrompt = () => {
           </div>
         </li>
       )),
-    [shortcuts, editingShortcut, newKeys]
+    [resolvedShortcuts, editingShortcutId, newKeys]
   );
 
   return (
@@ -175,7 +167,7 @@ const AppShortcutsPrompt = () => {
       <div className="title-container text-center text-3xl font-medium">
         {t('appShortcutsPrompt.inAppShortcuts')}
       </div>
-      {editingShortcut && (
+      {editingShortcutId && (
         <div className="instruction-text text-font-color-dimmed px-4 text-center text-sm">
           {'Edit your shortcut'}
         </div>
@@ -197,7 +189,7 @@ const AppShortcutsPrompt = () => {
                 confirmButton={{
                   label: 'RESET',
                   clickHandler: () => {
-                    storage.keyboardShortcuts.resetShortcutsToDefaults();
+                    saveKeyboardShortcuts({});
                     addNewNotifications([
                       {
                         id: 'shortcutsReset',

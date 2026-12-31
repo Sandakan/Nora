@@ -1,3 +1,6 @@
+import { getCachedUiPreferences } from '@renderer/hooks/useSettings';
+
+import { router } from '..';
 import i18n from '../i18n';
 import openReleaseNotesPrompt from './openReleaseNotesPrompt';
 
@@ -11,6 +14,12 @@ interface AppNotificationConfig extends Partial<AppNotification> {
    * a boolean.
    */
   validate?: (obj: {
+    data?: Record<string, unknown>;
+    message: string;
+    messageCode: MessageCodes;
+  }) => boolean;
+  /** When returning `true`, the notification is suppressed completely and not displayed. */
+  suppressIf?: (obj: {
     data?: Record<string, unknown>;
     message: string;
     messageCode: MessageCodes;
@@ -33,7 +42,6 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'RESYNC_SUCCESSFUL',
       'RESET_SUCCESSFUL',
       'PENDING_METADATA_UPDATES_SAVED',
-      'LASTFM_LOGIN_SUCCESS',
       'SONG_BLACKLISTED',
       'ARTWORK_SAVED',
       'FOLDER_PARSED_FOR_DIRECTORIES',
@@ -70,10 +78,16 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'PLAYLIST_IMPORT_TO_EXISTING_PLAYLIST_FAILED',
       'PLAYLIST_CREATION_FAILED',
       'SONG_REPARSE_FAILED',
-      'LASTFM_SESSION_EXPIRED',
-      'ENCRYPTION_UNAVAILABLE'
+      'ENCRYPTION_UNAVAILABLE',
+      'LISTENBRAINZ_LOGIN_FAILED',
+      'APP_UPDATE_ERROR'
     ],
     iconName: 'error',
+    iconClassName: 'material-icons-round-outlined'
+  },
+  {
+    trigger: ['LISTENBRAINZ_LOGIN_SUCCESS', 'LISTENBRAINZ_DISCONNECTED'],
+    iconName: 'podcasts',
     iconClassName: 'material-icons-round-outlined'
   },
   {
@@ -96,7 +110,8 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       'NO_MORE_SONG_PALETTES',
       'PLAYLIST_IMPORT_TO_EXISTING_PLAYLIST',
       'PLAYLIST_NOT_FOUND',
-      'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE'
+      'LYRICS_TRANSLATION_TO_SAME_SOURCE_LANGUAGE',
+      'QUEUE_RESTARTED_FROM_TOP'
     ],
     iconName: 'info',
     iconClassName: 'material-icons-round-outlined'
@@ -136,14 +151,29 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
   {
     trigger: ['PARSE_FAILED'],
     duration: 15000,
-    buttons: [
-      {
-        label: i18n.t('settingsPage.resyncLibrary'),
-        iconClassName: 'sync',
-        className: defaultButtonStyles,
-        clickHandler: () => window.api.audioLibraryControls.resyncSongsLibrary()
-      }
-    ]
+    update({ data }) {
+      const songPath = typeof data?.path === 'string' ? data.path : undefined;
+      this.buttons = [
+        {
+          label: i18n.t('settingsPage.viewInSettings'),
+          iconName: 'settings',
+          className: defaultButtonStyles,
+          clickHandler: () => {
+            void router.navigate({
+              to: '/main-player/settings',
+              search: { section: 'unparsable-songs', highlightPath: songPath }
+            });
+          }
+        },
+        {
+          label: i18n.t('settingsPage.resyncLibrary'),
+          iconName: 'sync',
+          className: defaultButtonStyles,
+          clickHandler: () => window.api.audioLibraryControls.resyncSongsLibrary()
+        }
+      ];
+      return this;
+    }
   },
   {
     trigger: ['PLAYBACK_FROM_UNKNOWN_SOURCE'],
@@ -246,6 +276,55 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     }
   },
   {
+    trigger: ['AUDIO_FEATURE_INDEXING_PROGRESS', 'AUDIO_FEATURE_INDEXING_FAST_PROGRESS'],
+    id: 'AUDIO_FEATURE_INDEXING_PROGRESS',
+    duration: 10000,
+    iconName: 'graphic_eq',
+    iconClassName: 'material-icons-round-outlined',
+    type: 'WITH_PROGRESS_BAR',
+    validate({ data }) {
+      if (data) return 'total' in data && 'value' in data;
+      return false;
+    },
+    update({ data, messageCode }) {
+      const total = (data?.total as number) || 0;
+      const value = (data?.value as number) || 0;
+      const isFast = messageCode === 'AUDIO_FEATURE_INDEXING_FAST_PROGRESS';
+      const isComplete = total > 0 && value >= total;
+
+      this.progressBarData = { total, value };
+      this.iconName = isComplete ? 'check_circle' : isFast ? 'bolt' : 'graphic_eq';
+      this.duration = isComplete ? 5000 : 10000;
+      this.buttons =
+        isFast || isComplete
+          ? undefined
+          : [
+              {
+                label: i18n.t('settingsPage.indexQuickly', 'Index quickly'),
+                iconName: 'bolt',
+                className: defaultButtonStyles,
+                clickHandler: () => {
+                  void window.api.recommendations.setFastIndexing(true);
+                }
+              }
+            ];
+
+      return this;
+    }
+  },
+  {
+    trigger: ['AUDIO_FEATURE_INDEXING_PAUSED'],
+    id: 'AUDIO_FEATURE_INDEXING_PROGRESS',
+    duration: 4000,
+    iconName: 'pause_circle',
+    iconClassName: 'material-icons-round-outlined',
+    type: 'DEFAULT',
+    update() {
+      this.buttons = undefined;
+      return this;
+    }
+  },
+  {
     trigger: ['APP_UPDATE_NOT_AVAILABLE'],
     duration: 5000,
     iconName: 'check_circle',
@@ -256,23 +335,33 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     duration: 25000,
     iconName: 'system_update',
     iconClassName: 'material-icons-round-outlined',
-    buttons: [
-      {
-        label: i18n.t('common.updateNow', 'Update now'),
-        iconClassName: 'download',
-        className: defaultButtonStyles,
-        clickHandler: () => window.api.appUpdates.downloadUpdate()
-      },
-      {
-        label: i18n.t('common.viewChangelog', 'View changelog'),
-        iconClassName: 'notes',
-        className: defaultButtonStyles,
-        clickHandler: () => openReleaseNotesPrompt()
-      }
-    ]
+    suppressIf({ data }) {
+      const ignoredVersion = getCachedUiPreferences().noUpdateNotificationForNewUpdate;
+      return Boolean(data?.version && ignoredVersion === data.version);
+    },
+    update() {
+      this.buttons = [
+        {
+          label: i18n.t('common.updateNow', 'Update now'),
+          iconName: 'download',
+          className: defaultButtonStyles,
+          clickHandler: () => {
+            void window.api.appUpdates.downloadUpdate();
+          }
+        },
+        {
+          label: i18n.t('common.viewChangelog', 'View changelog'),
+          iconName: 'notes',
+          className: defaultButtonStyles,
+          clickHandler: () => openReleaseNotesPrompt()
+        }
+      ];
+      return this;
+    }
   },
   {
     trigger: ['APP_UPDATE_PROGRESS'],
+    id: 'APP_UPDATE_PROGRESS',
     duration: 10000,
     iconName: 'downloading',
     iconClassName: 'material-icons-round-outlined',
@@ -282,10 +371,14 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
       return false;
     },
     update({ data }) {
+      const total = (data?.total as number) || 100;
+      const value = (data?.value as number) || 0;
       this.progressBarData = {
-        total: (data?.total as number) || 100,
-        value: (data?.value as number) || 0
+        total,
+        value
       };
+      const baseContent = i18n.t('backend.APP_UPDATE_PROGRESS', 'Downloading update...');
+      this.content = value > 0 ? `${baseContent} (${value}%)` : baseContent;
       return this;
     }
   },
@@ -294,21 +387,26 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     duration: 30000,
     iconName: 'system_update',
     iconClassName: 'material-icons-round-outlined',
-    buttons: [
-      {
-        label: i18n.t('common.restartAndInstall', 'Restart & Install'),
-        iconClassName: 'restart_alt',
-        className: defaultButtonStyles,
-        clickHandler: () => window.api.appUpdates.quitAndInstallUpdate()
-      }
-    ]
+    update() {
+      this.buttons = [
+        {
+          label: i18n.t('common.restartAndInstall', 'Restart & Install'),
+          iconName: 'restart_alt',
+          className: defaultButtonStyles,
+          clickHandler: () => {
+            void window.api.appUpdates.quitAndInstallUpdate();
+          }
+        }
+      ];
+      return this;
+    }
   }
 ];
 
 const parseNotificationFromMain = (
   messageCode: MessageCodes = 'INFO',
   data?: Record<string, unknown>
-) => {
+): AppNotification | undefined => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const messageKey: any = `backend.${messageCode}`;
 
@@ -332,9 +430,11 @@ const parseNotificationFromMain = (
     const obj = { message, messageCode, data };
 
     for (const config of notificationsFromMainConfig) {
-      const { trigger, validate = () => true, update } = config;
+      const { trigger, validate = () => true, suppressIf, update } = config;
 
       if (trigger.includes(messageCode)) {
+        if (suppressIf?.(obj)) return undefined;
+
         const validateFunc = validate.bind(config);
 
         if (validateFunc(obj)) {

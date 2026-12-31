@@ -8,7 +8,10 @@ import { useQuery, useMutation } from '@tanstack/react-query';
  */
 export function useUserPreferences() {
   // Load keyboard shortcuts
-  const { data: keyboardShortcuts } = useQuery(userPreferencesQuery.keyboardShortcuts);
+  const { data: keyboardShortcuts } = useQuery({
+    ...userPreferencesQuery.keyboardShortcuts,
+    staleTime: Infinity
+  });
 
   // Load equalizer preset
   const { data: equalizerPreset } = useQuery(userPreferencesQuery.equalizerPreset);
@@ -27,9 +30,27 @@ export function useUserPreferences() {
   // Mutation: Save keyboard shortcuts
   const saveKeyboardShortcutsMutation = useMutation({
     mutationKey: userPreferencesMutation.saveKeyboardShortcuts.mutationKey,
-    mutationFn: async (shortcuts: Record<string, string>) =>
+    mutationFn: async (shortcuts: ShortcutOverrides) =>
       window.api.settingsHelpers.saveUserKeyboardShortcuts(shortcuts),
-    onSuccess: () => {
+    onMutate: async (shortcuts) => {
+      await queryClient.cancelQueries({
+        queryKey: userPreferencesQuery.keyboardShortcuts.queryKey
+      });
+      const previous = queryClient.getQueryData<ShortcutOverrides>(
+        userPreferencesQuery.keyboardShortcuts.queryKey
+      );
+      queryClient.setQueryData<ShortcutOverrides>(
+        userPreferencesQuery.keyboardShortcuts.queryKey,
+        shortcuts
+      );
+      return { previous };
+    },
+    onError: (_err, _shortcuts, context) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData(userPreferencesQuery.keyboardShortcuts.queryKey, context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: userPreferencesQuery.keyboardShortcuts.queryKey });
     }
   });

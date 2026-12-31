@@ -1,6 +1,7 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,15 +19,17 @@ const DeleteSongsFromSystemConfrimPrompt = lazy(
 );
 
 const CurrentlyPlayingSongInfoContainer = () => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
-  const preferences = useStore(store, (state) => state.localStorage.preferences);
+  const currentSongData = useSelector(store, (state) => state.currentSongData);
+  const { preferences } = useUiPreferences();
   const navigate = useNavigate();
 
   const {
     updateContextMenuData,
     changePromptMenuData,
     toggleMultipleSelections,
-    addNewNotifications
+    addNewNotifications,
+    toggleIsFavorite,
+    toggleIsDisliked
   } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -131,9 +134,30 @@ const CurrentlyPlayingSongInfoContainer = () => {
   }, [currentSongData, t]);
 
   const contextMenuItems = useMemo((): ContextMenuItem[] => {
-    const { title, songId, album, artworkPath, isBlacklisted, isKnownSource } = currentSongData;
+    const { title, songId, album, artworkPath, isBlacklisted, isKnownSource, reaction } =
+      currentSongData;
+    const isLiked = reaction === 'liked';
+    const isDisliked = reaction === 'disliked';
 
     return [
+      {
+        label: t(`song.${isLiked ? 'unlikeSong' : 'likeSong'}`),
+        iconName: 'favorite',
+        iconClassName: isLiked
+          ? 'material-icons-round mr-4 text-xl'
+          : 'material-icons-round-outlined mr-4 text-xl',
+        handlerFunction: () => toggleIsFavorite(!isLiked),
+        isDisabled: !isKnownSource
+      },
+      {
+        label: t(`song.${isDisliked ? 'undislikeSong' : 'dislikeSong'}`),
+        iconName: 'heart_broken',
+        iconClassName: isDisliked
+          ? 'material-icons-round mr-4 text-xl'
+          : 'material-icons-round-outlined mr-4 text-xl',
+        handlerFunction: () => toggleIsDisliked(!isDisliked),
+        isDisabled: !isKnownSource
+      },
       {
         label: t('song.addToPlaylists'),
         iconName: 'playlist_add',
@@ -247,6 +271,8 @@ const CurrentlyPlayingSongInfoContainer = () => {
     preferences?.doNotShowBlacklistSongConfirm,
     showSongInfoPage,
     t,
+    toggleIsDisliked,
+    toggleIsFavorite,
     toggleMultipleSelections
   ]);
 

@@ -1,6 +1,6 @@
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,8 +19,8 @@ type Props = {
 
 const PlaylistSearchResultsContainer = (props: Props) => {
   const { playlists, searchInput, noOfVisiblePlaylists = 4, isSimilaritySearchEnabled } = props;
-  const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const isMultipleSelectionEnabled = useStore(
+  const multipleSelectionsData = useSelector(store, (state) => state.multipleSelectionsData);
+  const isMultipleSelectionEnabled = useSelector(
     store,
     (state) => state.multipleSelectionsData.isEnabled
   );

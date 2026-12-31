@@ -24,6 +24,7 @@ The changelog tracks changes chronologically in reverse order (newest at the top
    - `### Known Issues` (Custom category used in Nora to list unresolved bugs).
 5. **No empty headers**: Do not include subheadings if there are no changes in that category.
 6. **Compare Links**: Add a GitHub comparison link at the bottom of the file comparing the new version with the previous version.
+7. **User-Friendly Wording**: Write entries for end users in plain, clear language—explain _what_ changed and _why it matters_ to someone using Nora. Avoid internal developer jargon (such as config keys, function/component names, npm package names, CI workflows, or test-suite details).
 
 ---
 
@@ -51,7 +52,25 @@ Locate the top version header (below the introduction block and the tip note). I
 - Fixed an issue where the sidebar icons were misaligned.
 ```
 
-### Step 3: Add Comparison Link at the Bottom
+### Step 3: Optional GitHub Release Flags
+
+If the release needs special GitHub Release callouts (for example, a database reset warning or Linux untested notice), add an HTML comment directly below the version header (it is ignored in-app and stripped by CI):
+
+```markdown
+<!-- release-flags: db-reset, incomplete-major, linux-untested -->
+```
+
+Supported flags:
+
+- `prerelease`: Auto-enabled for `-alpha`, `-beta`, and `-rc` tags.
+- `db-reset`: Enables the database upgrade/data-folder reset caution block.
+- `incomplete-major`: Enables the incomplete major-version notice block.
+- `linux-untested`: Enables the Windows/macOS-tested Linux warning block.
+- `macos-signed`: Disables the default `xattr -cr /Applications/Nora.app` unsigned-build note.
+
+Disabled blocks are still included in the draft GitHub release body inside `<!-- ... -->` comments so they can be uncommented before publishing.
+
+### Step 4: Add Comparison Link at the Bottom
 
 Go to the bottom of `CHANGELOG.md` and add the comparison link in alphabetical/version order:
 

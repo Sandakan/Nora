@@ -7,10 +7,7 @@ import {
   DEFAULT_REDUCER_DATA,
   reducer as appReducer
 } from '../other/appReducer';
-import storage from '../utils/localStorage';
-// import hasDataChanged from '../utils/hasDataChanged';
 
-storage.checkLocalStorage();
 export const store = new Store(DEFAULT_REDUCER_DATA);
 
 type StoreSubscriptionState =
@@ -38,25 +35,8 @@ export const reducer = () => {
   return { state: store.state, dispatch };
 };
 
-dispatch({
-  type: 'UPDATE_LOCAL_STORAGE',
-  data: storage.getLocalStorage()
-});
-
 store.subscribe((state) => {
   const currentState = getCurrentStoreState(state as StoreSubscriptionState);
-
-  if (!currentState?.localStorage) {
-    return;
-  }
-
-  storage.setLocalStorage(currentState.localStorage);
-
-  // const modified = hasDataChanged(state.prevVal, state.currentVal);
-  // const onlyModified = Object.groupBy(
-  //   Object.entries(modified),
-  //   ([, value]) => `${value.isModified}`
-  // );
 
   if (window.api.properties.isInDevelopment) {
     console.debug('store state changed:', cloneDeep(currentState));
