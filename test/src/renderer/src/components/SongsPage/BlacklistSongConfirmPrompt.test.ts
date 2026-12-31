@@ -1,29 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  stateSlots,
-  mockSetPreference,
-  mockAddNewNotifications,
-  mockChangePromptMenuData,
-  mockBlacklistSongs
-} = vi.hoisted(() => ({
-  stateSlots: [] as unknown[],
-  mockSetPreference: vi.fn(),
-  mockAddNewNotifications: vi.fn(),
-  mockChangePromptMenuData: vi.fn(),
-  mockBlacklistSongs: vi.fn()
-}));
+const { mockSetPreference, mockAddNewNotifications, mockChangePromptMenuData, mockBlacklistSongs } =
+  vi.hoisted(() => ({
+    mockSetPreference: vi.fn(),
+    mockAddNewNotifications: vi.fn(),
+    mockChangePromptMenuData: vi.fn(),
+    mockBlacklistSongs: vi.fn()
+  }));
 
-let stateIdx = 0;
-
-function resetState() {
-  stateSlots.length = 0;
-  stateIdx = 0;
-}
-
-function beginRender() {
-  stateIdx = 0;
-}
+let doNotShowAgainState: boolean | undefined;
 
 vi.mock('react', async () => {
   const actual = await vi.importActual<typeof import('react')>('react');
@@ -33,16 +18,14 @@ vi.mock('react', async () => {
       addNewNotifications: mockAddNewNotifications,
       changePromptMenuData: mockChangePromptMenuData
     }),
-    useState: <T>(initial: T) => {
-      const idx = stateIdx++;
-      if (!(idx in stateSlots)) {
-        stateSlots[idx] = initial;
-      }
-      const setState = (next: T | ((prev: T) => T)) => {
-        stateSlots[idx] =
-          typeof next === 'function' ? (next as (prev: T) => T)(stateSlots[idx] as T) : next;
-      };
-      return [stateSlots[idx] as T, setState] as const;
+    useState: (initial: boolean) => {
+      if (doNotShowAgainState === undefined) doNotShowAgainState = initial;
+      return [
+        doNotShowAgainState,
+        (next: boolean) => {
+          doNotShowAgainState = next;
+        }
+      ] as const;
     }
   };
 });
@@ -98,10 +81,32 @@ function findElementByProp(
   return undefined;
 }
 
+async function renderAndConfirm(
+  props: { songIds: number[]; title?: string },
+  checkDoNotShowAgain = false
+) {
+  let tree = BlacklistSongConfirmPrompt(props);
+
+  if (checkDoNotShowAgain) {
+    const checkbox = findElementByProp(tree, (p) => p.id === 'doNotShowAgainCheckbox');
+    const onCheckedChange = checkbox?.props?.checkedStateUpdateFunction as
+      | ((state: boolean) => void)
+      | undefined;
+    expect(onCheckedChange).toBeDefined();
+    onCheckedChange?.(true);
+    tree = BlacklistSongConfirmPrompt(props);
+  }
+
+  const button = findElementByProp(tree, (p) => typeof p.clickHandler === 'function');
+  const clickHandler = button?.props?.clickHandler as (() => Promise<void>) | undefined;
+  expect(clickHandler).toBeDefined();
+  await clickHandler?.();
+}
+
 describe('BlacklistSongConfirmPrompt', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetState();
+    doNotShowAgainState = undefined;
     mockBlacklistSongs.mockResolvedValue(undefined);
     (globalThis as unknown as { window: unknown }).window = {
       api: {
@@ -113,23 +118,7 @@ describe('BlacklistSongConfirmPrompt', () => {
   });
 
   it('persists doNotShowBlacklistSongConfirm when checkbox is checked and blacklist succeeds', async () => {
-    beginRender();
-    let tree = BlacklistSongConfirmPrompt({ songIds: [1], title: 'Track 1' });
-
-    const checkbox = findElementByProp(tree, (p) => p.id === 'doNotShowAgainCheckbox');
-    const onCheckedChange = checkbox?.props?.checkedStateUpdateFunction as
-      | ((state: boolean) => void)
-      | undefined;
-    expect(onCheckedChange).toBeDefined();
-    onCheckedChange?.(true);
-
-    beginRender();
-    tree = BlacklistSongConfirmPrompt({ songIds: [1], title: 'Track 1' });
-
-    const button = findElementByProp(tree, (p) => typeof p.clickHandler === 'function');
-    const clickHandler = button?.props?.clickHandler as (() => Promise<void>) | undefined;
-    expect(clickHandler).toBeDefined();
-    await clickHandler?.();
+    await renderAndConfirm({ songIds: [1], title: 'Track 1' }, true);
 
     expect(mockBlacklistSongs).toHaveBeenCalledWith([1]);
     expect(mockSetPreference).toHaveBeenCalledWith('doNotShowBlacklistSongConfirm', true);
@@ -139,13 +128,7 @@ describe('BlacklistSongConfirmPrompt', () => {
   });
 
   it('does not persist preference when checkbox is unchecked', async () => {
-    beginRender();
-    const tree = BlacklistSongConfirmPrompt({ songIds: [2], title: 'Track 2' });
-
-    const button = findElementByProp(tree, (p) => typeof p.clickHandler === 'function');
-    const clickHandler = button?.props?.clickHandler as (() => Promise<void>) | undefined;
-    expect(clickHandler).toBeDefined();
-    await clickHandler?.();
+    await renderAndConfirm({ songIds: [2], title: 'Track 2' });
 
     expect(mockBlacklistSongs).toHaveBeenCalledWith([2]);
     expect(mockSetPreference).not.toHaveBeenCalled();
@@ -156,23 +139,7 @@ describe('BlacklistSongConfirmPrompt', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockBlacklistSongs.mockRejectedValueOnce(new Error('DB failure'));
 
-    beginRender();
-    let tree = BlacklistSongConfirmPrompt({ songIds: [3], title: 'Track 3' });
-
-    const checkbox = findElementByProp(tree, (p) => p.id === 'doNotShowAgainCheckbox');
-    const onCheckedChange = checkbox?.props?.checkedStateUpdateFunction as
-      | ((state: boolean) => void)
-      | undefined;
-    expect(onCheckedChange).toBeDefined();
-    onCheckedChange?.(true);
-
-    beginRender();
-    tree = BlacklistSongConfirmPrompt({ songIds: [3], title: 'Track 3' });
-
-    const button = findElementByProp(tree, (p) => typeof p.clickHandler === 'function');
-    const clickHandler = button?.props?.clickHandler as (() => Promise<void>) | undefined;
-    expect(clickHandler).toBeDefined();
-    await clickHandler?.();
+    await renderAndConfirm({ songIds: [3], title: 'Track 3' }, true);
 
     expect(mockSetPreference).not.toHaveBeenCalled();
     expect(mockChangePromptMenuData).not.toHaveBeenCalled();

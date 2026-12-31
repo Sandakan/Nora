@@ -46,33 +46,21 @@ describe('useDataSync', () => {
     };
   });
 
-  it('invalidates song, search, and home queries on blacklist/songBlacklist events', () => {
-    useDataSync();
+  it.each<DataUpdateEventTypes>(['blacklist/songBlacklist', 'blacklist/folderBlacklist'])(
+    'invalidates song, search, and home queries on %s events',
+    (dataType) => {
+      useDataSync();
 
-    const listener = mockRegisterDataUpdate.mock.calls[0]?.[0] as
-      | ((_: unknown, events: DataUpdateEvent[]) => void)
-      | undefined;
-    expect(listener).toBeDefined();
+      const listener = mockRegisterDataUpdate.mock.calls[0]?.[0] as
+        | ((_: unknown, events: DataUpdateEvent[]) => void)
+        | undefined;
+      expect(listener).toBeDefined();
 
-    listener?.(null, [{ dataType: 'blacklist/songBlacklist' }]);
+      listener?.(null, [{ dataType }]);
 
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: songQuery._def });
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: searchQuery.query._def });
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: homeQuery._def });
-  });
-
-  it('invalidates song, search, and home queries on blacklist/folderBlacklist events', () => {
-    useDataSync();
-
-    const listener = mockRegisterDataUpdate.mock.calls[0]?.[0] as
-      | ((_: unknown, events: DataUpdateEvent[]) => void)
-      | undefined;
-    expect(listener).toBeDefined();
-
-    listener?.(null, [{ dataType: 'blacklist/folderBlacklist' }]);
-
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: songQuery._def });
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: searchQuery.query._def });
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: homeQuery._def });
-  });
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: songQuery._def });
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: searchQuery.query._def });
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: homeQuery._def });
+    }
+  );
 });
