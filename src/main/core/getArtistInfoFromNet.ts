@@ -364,7 +364,7 @@ const getArtistInfoFromNetInternal = async (artistId: number): Promise<ArtistInf
 
     if (!artist.onlineArtworkPaths) {
       await saveArtistOnlineArtworks(artistId, artistArtworks);
-      dataUpdateEvent('artists/artworks');
+      dataUpdateEvent('artists/artworks', [artistId]);
     }
     return {
       artistArtworks,

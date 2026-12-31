@@ -43,6 +43,7 @@ import {
   isDefaultArtworkPath,
   parseAlbumArtworks,
   parseArtistArtworks,
+  parseArtistOnlineArtworks,
   parseGenreArtworks,
   parsePlaylistArtworks,
   parseSongArtworks,
@@ -231,6 +232,33 @@ describe('resolveFilePaths', () => {
     const output = removeDefaultAppProtocolFromFilePath(input, 'win32');
 
     expect(output).toBe('C:/Music/Song.flac');
+  });
+
+  test('parseArtistOnlineArtworks maps saved Deezer dimensions (56, 250, 1000) accurately', () => {
+    const result = parseArtistOnlineArtworks([
+      { source: 'REMOTE', width: 56, height: 56, path: 'https://example.com/56.jpg' },
+      { source: 'REMOTE', width: 250, height: 250, path: 'https://example.com/250.jpg' },
+      { source: 'REMOTE', width: 1000, height: 1000, path: 'https://example.com/1000.jpg' }
+    ] as never);
+
+    expect(result).toEqual({
+      picture_small: 'https://example.com/56.jpg',
+      picture_medium: 'https://example.com/250.jpg',
+      picture_xl: 'https://example.com/1000.jpg'
+    });
+  });
+
+  test('parseArtistOnlineArtworks returns fallback paths when picture_xl is absent', () => {
+    const result = parseArtistOnlineArtworks([
+      { source: 'REMOTE', width: 56, height: 56, path: 'https://example.com/56.jpg' },
+      { source: 'REMOTE', width: 250, height: 250, path: 'https://example.com/250.jpg' }
+    ] as never);
+
+    expect(result).toEqual({
+      picture_small: 'https://example.com/56.jpg',
+      picture_medium: 'https://example.com/250.jpg',
+      picture_xl: undefined
+    });
   });
 
   test('addDefaultAppProtocolToFilePath prefixes nora localfiles path', () => {

@@ -98,6 +98,8 @@ export function useDataSync(): void {
         if (dataEvent.dataType === 'artists/artworks') {
           queryClient.invalidateQueries({ queryKey: artistQuery.all._def });
           queryClient.invalidateQueries({ queryKey: artistQuery.single._def });
+          queryClient.invalidateQueries({ queryKey: songQuery._def });
+          queryClient.invalidateQueries({ queryKey: albumQuery._def });
           queryClient.invalidateQueries({ queryKey: searchQuery.query._def });
           queryClient.invalidateQueries({ queryKey: homeQuery._def });
         } else if (artistEvents.includes(dataEvent.dataType)) {

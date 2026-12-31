@@ -78,8 +78,13 @@ export function ArtistInfoPage() {
     staleTime: 30 * 60 * 1000
   });
 
-  const isSearchingArtistArtwork =
-    isFetchingOnlineArtistInfo && !artistData?.onlineArtworkPaths?.picture_medium;
+  const artistMediumArtwork =
+    artistData?.onlineArtworkPaths?.picture_medium ||
+    onlineArtistInfo?.artistArtworks?.picture_medium;
+  const artistXlArtwork =
+    artistData?.onlineArtworkPaths?.picture_xl || onlineArtistInfo?.artistArtworks?.picture_xl;
+
+  const isSearchingArtistArtwork = isFetchingOnlineArtistInfo && !artistMediumArtwork;
 
   const { data: songs = [] } = useQuery({
     ...songQuery.allSongInfo({
@@ -189,14 +194,13 @@ export function ArtistInfoPage() {
       <div className="artist-img-and-info-container relative mb-12 flex flex-row items-center pl-8 *:z-10">
         <div className="artist-img-container relative mr-10 flex max-h-60 items-center justify-center lg:hidden">
           <Img
-            src={artistData?.onlineArtworkPaths?.picture_medium}
+            src={artistMediumArtwork}
             fallbackSrc={artistData?.artworkPaths?.artworkPath}
             className="aspect-square! h-60 w-60 rounded-full object-cover"
             loading="eager"
             alt="Artist Cover Image"
             onContextMenu={(e) =>
-              (artistData?.onlineArtworkPaths?.picture_xl ||
-                artistData?.onlineArtworkPaths?.picture_medium) &&
+              (artistXlArtwork || artistMediumArtwork) &&
               updateContextMenuData(
                 true,
                 [
@@ -206,9 +210,7 @@ export function ArtistInfoPage() {
                     iconName: 'image',
                     iconClassName: 'material-icons-round-outlined',
                     handlerFunction: () => {
-                      const artworkPath =
-                        artistData?.onlineArtworkPaths?.picture_xl ||
-                        artistData?.onlineArtworkPaths?.picture_medium;
+                      const artworkPath = artistXlArtwork || artistMediumArtwork;
 
                       if (artworkPath)
                         window.api.songUpdates.saveArtworkToSystem(artworkPath, artistData.name);

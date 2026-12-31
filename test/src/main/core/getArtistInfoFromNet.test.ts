@@ -113,7 +113,7 @@ describe('getArtistInfoFromNet', () => {
     expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toEqual(
       expect.objectContaining({ 'User-Agent': expect.stringMatching(/^Nora\//) })
     );
-    expect(dataUpdateEvent).toHaveBeenCalledWith('artists/artworks');
+    expect(dataUpdateEvent).toHaveBeenCalledWith('artists/artworks', [199]);
   });
 
   it('skips placeholder images and sorts multiple Deezer relations by closest name match + nb_fan', async () => {

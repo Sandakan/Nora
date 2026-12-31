@@ -29,6 +29,8 @@ vi.mock('@renderer/hooks/useAudioPlayer', () => ({
 }));
 
 import { useDataSync } from '@renderer/hooks/useDataSync';
+import { albumQuery } from '@renderer/queries/albums';
+import { artistQuery } from '@renderer/queries/aritsts';
 import { homeQuery } from '@renderer/queries/home';
 import { searchQuery } from '@renderer/queries/search';
 import { songQuery } from '@renderer/queries/songs';
@@ -63,4 +65,26 @@ describe('useDataSync', () => {
       expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: homeQuery._def });
     }
   );
+
+  it('invalidates artist list/single, song, album, search, and home queries on artists/artworks without invalidating fetchOnlineInfo', () => {
+    useDataSync();
+
+    const listener = mockRegisterDataUpdate.mock.calls[0]?.[0] as
+      | ((_: unknown, events: DataUpdateEvent[]) => void)
+      | undefined;
+    expect(listener).toBeDefined();
+
+    listener?.(null, [{ dataType: 'artists/artworks' }]);
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: artistQuery.all._def });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: artistQuery.single._def });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: songQuery._def });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: albumQuery._def });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: searchQuery.query._def });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: homeQuery._def });
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({
+      queryKey: artistQuery.fetchOnlineInfo._def
+    });
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: artistQuery._def });
+  });
 });

@@ -27,12 +27,12 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@renderer': path.resolve(__dirname, './src/renderer/src'),
-      '@common': path.resolve(__dirname, './src/common'),
-      '@main': path.resolve(__dirname, './src/main'),
-      '@db': path.resolve(__dirname, './src/main/db'),
-      '@preload': path.resolve(__dirname, './src/preload'),
-      '@types': path.resolve(__dirname, './src/types')
+      '@renderer': path.resolve(import.meta.dirname, './src/renderer/src'),
+      '@common': path.resolve(import.meta.dirname, './src/common'),
+      '@main': path.resolve(import.meta.dirname, './src/main'),
+      '@db': path.resolve(import.meta.dirname, './src/main/db'),
+      '@preload': path.resolve(import.meta.dirname, './src/preload'),
+      '@types': path.resolve(import.meta.dirname, './src/types')
     }
   }
 });

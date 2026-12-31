@@ -202,21 +202,25 @@ export const parseArtistOnlineArtworks = (
 ): OnlineArtistArtworks | undefined => {
   if (!artworks) return undefined;
 
-  const highResImage = artworks.find(
-    (artwork) => artwork.width >= 500 && artwork.height >= 500 && artwork.source === 'REMOTE'
+  const remoteArtworks = artworks.filter((artwork) => artwork.source === 'REMOTE');
+  const highResImage = remoteArtworks.find(
+    (artwork) => artwork.width >= 500 && artwork.height >= 500
   );
-  const mediumResImage = artworks.find(
-    (artwork) => artwork.width >= 300 && artwork.height >= 300 && artwork.source === 'REMOTE'
+  const mediumResImage = remoteArtworks.find(
+    (artwork) =>
+      artwork.width >= 200 && artwork.width < 500 && artwork.height >= 200 && artwork.height < 500
   );
-  const lowResImage = artworks.find(
-    (artwork) => artwork.width >= 100 && artwork.height >= 100 && artwork.source === 'REMOTE'
+  const lowResImage = remoteArtworks.find(
+    (artwork) =>
+      artwork.width >= 50 && artwork.width < 200 && artwork.height >= 50 && artwork.height < 200
   );
 
-  if (mediumResImage && lowResImage) {
+  const fallback = mediumResImage?.path || highResImage?.path || lowResImage?.path;
+  if (fallback) {
     return {
       picture_xl: highResImage?.path,
-      picture_medium: mediumResImage?.path,
-      picture_small: lowResImage?.path || mediumResImage?.path
+      picture_medium: mediumResImage?.path || fallback,
+      picture_small: lowResImage?.path || fallback
     };
   }
   return undefined;

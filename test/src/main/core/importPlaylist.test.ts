@@ -1,4 +1,5 @@
 import path from 'path';
+import { pathToFileURL } from 'url';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -61,10 +62,11 @@ const mockedShowOpenDialog = vi.mocked(showOpenDialog);
 const mockedDataUpdateEvent = vi.mocked(dataUpdateEvent);
 
 const M3U_HEADER = '#EXTM3U';
-const PLAYLIST_FILE = '/music/playlists/test.m3u8';
-const FAVORITES_FILE = '/music/playlists/favorites.m3u8';
-const SONG1_PATH = '/music/song1.mp3';
-const SONG2_PATH = '/music/song2.mp3';
+const PLAYLIST_DIR = path.resolve('/music/playlists');
+const PLAYLIST_FILE = path.join(PLAYLIST_DIR, 'test.m3u8');
+const FAVORITES_FILE = path.join(PLAYLIST_DIR, 'favorites.m3u8');
+const SONG1_PATH = path.resolve('/music/song1.mp3');
+const SONG2_PATH = path.resolve('/music/song2.mp3');
 const SONG1_ID = 101;
 const SONG2_ID = 102;
 const RELATIVE_SONG_PATH = 'subdir/song3.mp3';
@@ -85,26 +87,29 @@ describe('normalizePlaylistEntryPath', () => {
   });
 
   test('strips surrounding double and single quotes', () => {
-    expect(normalizePlaylistEntryPath(`"${SONG1_PATH}"`, '/music/playlists')).toBe(SONG1_PATH);
-    expect(normalizePlaylistEntryPath(`'${SONG1_PATH}'`, '/music/playlists')).toBe(SONG1_PATH);
+    expect(normalizePlaylistEntryPath(`"${SONG1_PATH}"`, PLAYLIST_DIR)).toBe(SONG1_PATH);
+    expect(normalizePlaylistEntryPath(`'${SONG1_PATH}'`, PLAYLIST_DIR)).toBe(SONG1_PATH);
   });
 
   test('converts file:// URIs including percent-encoded characters', () => {
-    expect(normalizePlaylistEntryPath('file:///music/Artist/Track.mp3', '/music/playlists')).toBe(
-      '/music/Artist/Track.mp3'
+    const trackPath = path.resolve('/music/Artist/Track.mp3');
+    const spacedTrackPath = path.resolve('/music/Artist/Track Name.mp3');
+    expect(normalizePlaylistEntryPath(pathToFileURL(trackPath).href, PLAYLIST_DIR)).toBe(trackPath);
+    expect(normalizePlaylistEntryPath(pathToFileURL(spacedTrackPath).href, PLAYLIST_DIR)).toBe(
+      spacedTrackPath
     );
-    expect(
-      normalizePlaylistEntryPath('file:///music/Artist/Track%20Name.mp3', '/music/playlists')
-    ).toBe('/music/Artist/Track Name.mp3');
   });
 
   test('resolves relative entries against playlistDir and normalizes absolute entries', () => {
-    expect(normalizePlaylistEntryPath('../Artist/Track.mp3', '/music/playlists')).toBe(
-      path.resolve('/music/playlists', '../Artist/Track.mp3')
+    expect(normalizePlaylistEntryPath('../Artist/Track.mp3', PLAYLIST_DIR)).toBe(
+      path.resolve(PLAYLIST_DIR, '../Artist/Track.mp3')
     );
-    expect(normalizePlaylistEntryPath('/music/sub/../song1.mp3', '/music/playlists')).toBe(
-      SONG1_PATH
-    );
+    expect(
+      normalizePlaylistEntryPath(
+        path.join(path.resolve('/music'), 'sub', '..', 'song1.mp3'),
+        PLAYLIST_DIR
+      )
+    ).toBe(SONG1_PATH);
   });
 });
 
@@ -127,11 +132,11 @@ describe('validateAndResolvePlaylistFilePath', () => {
 
   test('accepts absolute .m3u and .m3u8 paths and normalizes them', () => {
     expect(validateAndResolvePlaylistFilePath('/music/dir/../test.m3u8')).toEqual({
-      resolvedPath: '/music/test.m3u8',
+      resolvedPath: path.resolve('/music/test.m3u8'),
       ext: '.m3u8'
     });
     expect(validateAndResolvePlaylistFilePath('/music/test.M3U')).toEqual({
-      resolvedPath: '/music/test.M3U',
+      resolvedPath: path.resolve('/music/test.M3U'),
       ext: '.m3u'
     });
   });
@@ -170,12 +175,12 @@ describe('processPlaylistImport', () => {
     });
 
     test('imports file:// URIs, percent-encoded paths, quoted paths, and skips #EXTINF lines', async () => {
-      const spacedPath = '/music/My Artist/My Track.mp3';
+      const spacedPath = path.resolve('/music/My Artist/My Track.mp3');
       mockedReadFile.mockResolvedValue(
         makeM3u8([
           '\uFEFF#EXTM3U',
           '#EXTINF:210,Artist - Fake.mp3',
-          'file:///music/My%20Artist/My%20Track.mp3',
+          pathToFileURL(spacedPath).href,
           `"${SONG1_PATH}"`,
           `'${SONG2_PATH}'`
         ])
