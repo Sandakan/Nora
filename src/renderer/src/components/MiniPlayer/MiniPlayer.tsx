@@ -1,8 +1,9 @@
+import { useAutoHideTitleBar } from '@renderer/hooks/useAutoHideTitleBar';
 import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useSongReactionButton } from '@renderer/hooks/useSongReactionButton';
 import { store } from '@renderer/store/store';
 import { useSelector } from '@tanstack/react-store';
-import { type FocusEvent, useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
@@ -67,11 +68,16 @@ export default function MiniPlayer(props: MiniPlayerProps) {
 
   const [isNextSongPopupVisible, setIsNextSongPopupVisible] = useState(false);
   const [isLyricsVisible, setIsLyricsVisible] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isFocusWithin, setIsFocusWithin] = useState(false);
-
-  const shouldShowTitleBar =
-    !autoHidePlayerTitleBar || !isCurrentSongPlaying || isHovered || isFocusWithin;
+  const {
+    isTitleBarVisible: shouldShowTitleBar,
+    onMouseEnter: handleMouseEnter,
+    onMouseLeave: handleMouseLeave,
+    onFocus: handleFocus,
+    onBlur: handleBlur
+  } = useAutoHideTitleBar({
+    autoHide: autoHidePlayerTitleBar,
+    forceVisible: !isCurrentSongPlaying
+  });
 
   useEffect(() => {
     if (window.api.properties.platform !== 'darwin') return;
@@ -83,15 +89,6 @@ export default function MiniPlayer(props: MiniPlayerProps) {
     return () => {
       window.api.windowControls.setWindowButtonVisibility(true);
     };
-  }, []);
-
-  const handleMouseEnter = useCallback(() => setIsHovered(true), []);
-  const handleMouseLeave = useCallback(() => setIsHovered(false), []);
-  const handleFocus = useCallback(() => setIsFocusWithin(true), []);
-  const handleBlur = useCallback((event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setIsFocusWithin(false);
-    }
   }, []);
 
   const manageKeyboardShortcuts = useCallback(

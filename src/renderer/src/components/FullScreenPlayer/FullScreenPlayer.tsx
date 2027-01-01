@@ -1,8 +1,9 @@
+import { useAutoHideTitleBar } from '@renderer/hooks/useAutoHideTitleBar';
 import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
-import { type FocusEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
 import useMouseActiveState from '../../hooks/useMouseActiveState';
@@ -30,52 +31,25 @@ const FullScreenPlayer = () => {
   const [isLyricsVisible, setIsLyricsVisible] = useState(false);
   const [isLyricsAvailable, setIsLyricsAvailable] = useState(false);
   const [songPos, setSongPos] = useState(0);
-  const [isTitleBarHovered, setIsTitleBarHovered] = useState(false);
-  const [isTitleBarFocused, setIsTitleBarFocused] = useState(false);
 
-  const hideTitleBarTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isExitingRef = useRef(false);
 
-  const isTitleBarVisible = !autoHidePlayerTitleBar || isTitleBarHovered || isTitleBarFocused;
-
-  const clearHideTitleBarTimeout = useCallback(() => {
-    if (hideTitleBarTimeoutRef.current) {
-      clearTimeout(hideTitleBarTimeoutRef.current);
-      hideTitleBarTimeoutRef.current = null;
-    }
-  }, []);
-
-  const handleTitleBarMouseEnter = useCallback(() => {
-    clearHideTitleBarTimeout();
-    setIsTitleBarHovered(true);
-  }, [clearHideTitleBarTimeout]);
-
-  const handleTitleBarMouseLeave = useCallback(() => {
-    clearHideTitleBarTimeout();
-    hideTitleBarTimeoutRef.current = setTimeout(() => {
-      setIsTitleBarHovered(false);
-    }, TITLE_BAR_HIDE_DELAY_MS);
-  }, [clearHideTitleBarTimeout]);
-
-  const handleTitleBarFocus = useCallback(() => {
-    setIsTitleBarFocused(true);
-  }, []);
-
-  const handleTitleBarBlur = useCallback((event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setIsTitleBarFocused(false);
-    }
-  }, []);
+  const {
+    isTitleBarVisible,
+    onMouseEnter: handleTitleBarMouseEnter,
+    onMouseLeave: handleTitleBarMouseLeave,
+    onFocus: handleTitleBarFocus,
+    onBlur: handleTitleBarBlur
+  } = useAutoHideTitleBar({
+    autoHide: autoHidePlayerTitleBar,
+    hideDelayMs: TITLE_BAR_HIDE_DELAY_MS
+  });
 
   const exitFullScreenPlayer = useCallback(() => {
     if (isExitingRef.current) return;
     isExitingRef.current = true;
     void navigate({ to: '/main-player/home' });
   }, [navigate]);
-
-  useEffect(() => {
-    return () => clearHideTitleBarTimeout();
-  }, [clearHideTitleBarTimeout]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
