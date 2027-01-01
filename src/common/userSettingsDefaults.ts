@@ -20,7 +20,9 @@ export const DEFAULT_UI_PREFERENCES: Preferences = {
   doNotShowHelpPageOnLyricsEditorStartUp: false,
   autoTranslateLyrics: false,
   autoConvertLyrics: false,
-  parsingWorkerCount: 4
+  parsingWorkerCount: 4,
+  autoHidePlayerTitleBar: true,
+  useTrueFullScreenInFullScreenPlayer: true
 };
 
 export const DEFAULT_SORTING_STATES: SortingStates = {

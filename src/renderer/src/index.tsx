@@ -82,15 +82,18 @@ declare module '@tanstack/react-router' {
 const container = document.getElementById('root') as HTMLElement;
 const root = createRoot(container);
 
+let lastPlayerType: PlayerTypes | undefined;
 router.subscribe('onRendered', () => {
-  // if (location.href.includes('/fullscreen-player')) {
-  //   return window.api.windowControls.changePlayerType('full');
-  // }
-  if (location.href.includes('/mini-player')) {
-    return window.api.windowControls.changePlayerType('mini');
-  }
+  const nextPlayerType: PlayerTypes = location.href.includes('/fullscreen-player')
+    ? 'full'
+    : location.href.includes('/mini-player')
+      ? 'mini'
+      : 'normal';
 
-  return window.api.windowControls.changePlayerType('normal');
+  if (nextPlayerType !== lastPlayerType) {
+    lastPlayerType = nextPlayerType;
+    void window.api.windowControls.changePlayerType(nextPlayerType);
+  }
 });
 
 async function bootstrap() {

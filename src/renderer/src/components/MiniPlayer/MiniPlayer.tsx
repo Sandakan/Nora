@@ -2,7 +2,7 @@ import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useSongReactionButton } from '@renderer/hooks/useSongReactionButton';
 import { store } from '@renderer/store/store';
 import { useSelector } from '@tanstack/react-store';
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { type FocusEvent, useCallback, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
@@ -25,6 +25,7 @@ export default function MiniPlayer(props: MiniPlayerProps) {
   const currentSongData = useSelector(store, (state) => state.currentSongData);
   const isMuted = useSelector(store, (state) => state.player.volume.isMuted);
   const { preferences } = useUiPreferences();
+  const autoHidePlayerTitleBar = preferences?.autoHidePlayerTitleBar ?? true;
 
   const {
     toggleSongPlayback,
@@ -65,8 +66,33 @@ export default function MiniPlayer(props: MiniPlayerProps) {
         : t('player.likeDislike');
 
   const [isNextSongPopupVisible, setIsNextSongPopupVisible] = useState(false);
-
   const [isLyricsVisible, setIsLyricsVisible] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocusWithin, setIsFocusWithin] = useState(false);
+
+  const shouldShowTitleBar =
+    !autoHidePlayerTitleBar || !isCurrentSongPlaying || isHovered || isFocusWithin;
+
+  useEffect(() => {
+    if (window.api.properties.platform !== 'darwin') return;
+    window.api.windowControls.setWindowButtonVisibility(shouldShowTitleBar);
+  }, [shouldShowTitleBar]);
+
+  useEffect(() => {
+    if (window.api.properties.platform !== 'darwin') return undefined;
+    return () => {
+      window.api.windowControls.setWindowButtonVisibility(true);
+    };
+  }, []);
+
+  const handleMouseEnter = useCallback(() => setIsHovered(true), []);
+  const handleMouseLeave = useCallback(() => setIsHovered(false), []);
+  const handleFocus = useCallback(() => setIsFocusWithin(true), []);
+  const handleBlur = useCallback((event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsFocusWithin(false);
+    }
+  }, []);
 
   const manageKeyboardShortcuts = useCallback(
     (e: KeyboardEvent) => {
@@ -92,6 +118,10 @@ export default function MiniPlayer(props: MiniPlayerProps) {
 
   return (
     <div
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
       className={`mini-player dark group bg-dark-background-color-1! dark:bg-dark-background-color-1! h-full overflow-hidden transition-none! delay-100 select-none ${
         !isCurrentSongPlaying && 'paused'
       } ${
