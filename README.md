@@ -216,7 +216,23 @@ Have feedback, bug reports, or feature requests? Reach out through:
 - [Email](mailto:sandakannipunajith@gmail.com)
 - [GitHub Issues](https://github.com/Sandakan/Nora/issues)
 
-Help translate Nora on [Crowdin](https://crowdin.com/project/nora)!
+### Localization
+
+Want to help translate Nora into your language?
+
+1. **Translate on Crowdin (recommended):** Join the [Nora Crowdin project](https://crowdin.com/project/nora) to translate and review strings directly in the browser.
+2. **Or submit a pull request:**
+   - Locale files live under `src/renderer/src/assets/locales/<locale>/<locale>.json` using BCP-47 / Crowdin codes matching `crowdin.yml` (e.g., `pt-BR/pt-BR.json`, `zh-CN/zh-CN.json`, `de/de.json`).
+   - Keep `{{variable}}`, `$t(...)`, and React tag placeholders (`<Hyperlink>`, `<span/>`, etc.) identical to `src/renderer/src/assets/locales/en/en.json`.
+   - When adding a new language, register it in `src/renderer/src/i18n.ts` (`supportedLanguageCodes`, `lazyLocaleLoaders`, and `supportedLanguagesDropdownOptions`) and add coverage in `test/src/renderer/src/i18n.test.ts`.
+3. **Syncing with Crowdin (maintainers):**
+   - Automated sync runs via `.github/workflows/crowdin.yml` (requires `CROWDIN_PROJECT_ID` and `CROWDIN_PERSONAL_TOKEN` repository secrets and **Allow GitHub Actions to create and approve pull requests** enabled in repository settings).
+   - Manual sync via Crowdin CLI:
+     ```bash
+     crowdin upload sources
+     crowdin upload translations -l <locale>
+     crowdin download
+     ```
 
 ---
 
