@@ -1,55 +1,22 @@
 import type { FocusEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { stateSlots, refSlots, effectCleanups } = vi.hoisted(() => ({
-  stateSlots: [] as unknown[],
-  refSlots: [] as Array<{ current: unknown }>,
-  effectCleanups: [] as Array<() => void>
+import { createHookTestHarness } from './testUtils';
+
+const { harnessRef } = vi.hoisted(() => ({
+  harnessRef: {
+    current: null as ReturnType<typeof createHookTestHarness> | null
+  }
 }));
-
-let stateIdx = 0;
-let refIdx = 0;
-
-function resetHookSlots() {
-  stateSlots.length = 0;
-  refSlots.length = 0;
-  effectCleanups.length = 0;
-  stateIdx = 0;
-  refIdx = 0;
-}
-
-function beginRender() {
-  stateIdx = 0;
-  refIdx = 0;
-}
 
 vi.mock('react', () => ({
   useCallback: (fn: unknown) => fn,
-  useEffect: (fn: () => void | (() => void)) => {
-    const cleanup = fn();
-    if (typeof cleanup === 'function') {
-      effectCleanups.push(cleanup);
-    }
-  },
-  useRef: <T>(initial: T) => {
-    const idx = refIdx++;
-    if (!(idx in refSlots)) {
-      refSlots[idx] = { current: initial };
-    }
-    return refSlots[idx];
-  },
-  useState: <T>(initial: T) => {
-    const idx = stateIdx++;
-    if (!(idx in stateSlots)) {
-      stateSlots[idx] = initial;
-    }
-    const setState = (next: T | ((prev: T) => T)) => {
-      stateSlots[idx] =
-        typeof next === 'function' ? (next as (prev: T) => T)(stateSlots[idx] as T) : next;
-    };
-    return [stateSlots[idx] as T, setState] as const;
-  }
+  useEffect: (fn: () => void | (() => void)) => harnessRef.current?.useEffect(fn),
+  useRef: <T>(initial: T) => harnessRef.current!.useRef(initial),
+  useState: <T>(initial: T) => harnessRef.current!.useState(initial)
 }));
+
+harnessRef.current = createHookTestHarness();
 
 import {
   type UseAutoHideTitleBarOptions,
@@ -57,14 +24,14 @@ import {
 } from '@renderer/hooks/useAutoHideTitleBar';
 
 function renderHook(options?: UseAutoHideTitleBarOptions) {
-  beginRender();
+  harnessRef.current!.beginRender();
   // oxlint-disable-next-line react-hooks/rules-of-hooks
   return useAutoHideTitleBar(options);
 }
 
 describe('useAutoHideTitleBar', () => {
   beforeEach(() => {
-    resetHookSlots();
+    harnessRef.current!.reset();
     vi.useFakeTimers();
   });
 
@@ -136,7 +103,7 @@ describe('useAutoHideTitleBar', () => {
     result = renderHook({ hideDelayMs: 250 });
     result.onMouseLeave();
 
-    effectCleanups.forEach((cleanup) => cleanup());
+    harnessRef.current!.runCleanups();
 
     vi.advanceTimersByTime(500);
     result = renderHook({ hideDelayMs: 250 });
