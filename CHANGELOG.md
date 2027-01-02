@@ -18,14 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an **Index quickly** / **Normal speed** toggle and a live progress bar notification (with a one-click **Index quickly** action) for audio feature indexing.
 - Added custom song reordering inside playlists, including a **Custom order** sort option, drag-and-drop reordering, and **Move to top** / **Move to bottom** actions with your order saved automatically ([#420](https://github.com/Sandakan/Nora/issues/420)).
 - Added a **Pre** (pre-amp) slider (`-12dB` to `+12dB`) and editable numeric input boxes beneath each band in **Settings → Equalizer** for precise gain adjustments, cleanly sized without spin buttons ([#402](https://github.com/Sandakan/Nora/issues/402)).
+- Added automatic title bar hiding for the Mini Player and Full Screen Player, along with true OS fullscreen mode in the Full Screen Player (both enabled by default and configurable in **Settings → Preferences**). Press `Escape` or exit fullscreen to return to the main player with your previous window size and position restored ([#430](https://github.com/Sandakan/Nora/issues/430)).
+- Added support for **German**, **Danish**, and **Traditional Chinese (Taiwan)** languages in the app ([#416](https://github.com/Sandakan/Nora/issues/416)).
 
 ### Changed
 
 - Updated npm and Cargo dependencies to latest compatible versions.
 - Improved database query performance and durability by preparing common queries, flushing pending changes on system sleep and after library updates, and shutting down cleanly on system exit signals.
 - Isolated development builds into a separate data folder so development sessions cannot interfere with your installed Nora library or settings.
-- Significantly sped up music library imports (over **4× faster** for first-time imports and **7.7× faster** when cover art is already cached) by moving song parsing, cover art encoding, and color palette extraction to background worker threads, deduplicating identical album covers across songs, and batching database writes — see the [README Performance section](https://github.com/Sandakan/Nora/blob/master/README.md#-performance) for details.
+- Significantly sped up music library imports (over **4× faster** for first-time imports and **7.7× faster** when cover art is already cached) by moving song parsing, cover art encoding, and color palette extraction to background worker threads, deduplicating identical album covers across songs, and batching database writes — see the [Performance & Benchmarking guide](https://github.com/Sandakan/Nora/blob/master/docs/PERFORMANCE.md) for details.
 - Sped up background audio feature indexing by more than **2×** in gentle mode and up to **4×** faster in **Index quickly** mode while keeping the app responsive during playback.
+- Standardized regional language codes so **Simplified Chinese** (`zh-CN`), **Traditional Chinese** (`zh-TW`), **Brazilian Portuguese** (`pt-BR`), and **European Portuguese** (`pt-PT`) are kept distinct and stay in sync with Crowdin.
 
 ### Fixed
 
@@ -38,6 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a bundling warning so the Release Notes dialog properly lazy-loads when opened.
 - Fixed importing `.m3u` and `.m3u8` playlist files via drag-and-drop and added support for importing multiple playlist files at once ([#361](https://github.com/Sandakan/Nora/issues/361)).
 - Fixed comma-delimited genre tags (such as `"Japanese, Anime"`) being imported as a single genre while preserving slash-separated names like `R&B/Soul` and `Hip-Hop/Rap`, and deduplicated normalized genre names case-insensitively to prevent song import rollbacks ([#407](https://github.com/Sandakan/Nora/issues/407)).
+- Fixed importing `.m3u8` playlists that contain VLC-style percent-encoded file paths, no header line, or no tracks ([#389](https://github.com/Sandakan/Nora/issues/389)).
+- Fixed playback of songs located outside your library and audio files with special characters (such as `%`, `#`, and spaces) in their file paths ([#374](https://github.com/Sandakan/Nora/issues/374)).
+- Fixed broken placeholders and formatting tags across **Turkish**, **French**, and **Brazilian Portuguese** translations, and ensured untranslated or empty strings fall back cleanly to English instead of showing blank labels.
 
 ## [4.0.0-alpha.10] - 2026-12-07
 
