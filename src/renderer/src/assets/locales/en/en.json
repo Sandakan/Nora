@@ -492,6 +492,10 @@
     "playlistArtworksDescription": "Change the behavior of artworks made from song covers.",
     "enablePlaylistArtworks": "Enable artworks made from song covers on playlists",
     "shuffleArtworkFromSongCovers": "Enable shuffling the artwork made from song covers. (The artworks shuffle each time a page refresh happens.)",
+    "autoHidePlayerTitleBarDescription": "Automatically hide the top window bar in the Mini Player and Full Screen Player. In the Full Screen Player, move the cursor to the top edge to reveal it.",
+    "autoHidePlayerTitleBar": "Auto-hide title bar in Mini & Full Screen players",
+    "useTrueFullScreenInFullScreenPlayerDescription": "Enter true OS fullscreen mode when opening the Full Screen Player, hiding the taskbar or dock.",
+    "useTrueFullScreenInFullScreenPlayer": "Use true fullscreen mode",
 
     "accessibility": "Accessibility",
     "reducedMotionDescription": "Removes animation that appears in the app. This will also reduce the smoothness of the app.",

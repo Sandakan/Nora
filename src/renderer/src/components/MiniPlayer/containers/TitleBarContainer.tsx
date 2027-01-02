@@ -1,3 +1,4 @@
+import { useUiPreferences } from '@renderer/hooks/useSettings';
 import { useToggleRoute } from '@renderer/hooks/useToggleRoute';
 import { queryClient } from '@renderer/index';
 import { settingsMutation, settingsQuery } from '@renderer/queries/settings';
@@ -13,6 +14,8 @@ type Props = { isLyricsVisible: boolean };
 const TitleBarContainer = (props: Props) => {
   const isCurrentSongPlaying = useSelector(store, (state) => state.player.isCurrentSongPlaying);
   const { goBackOrHome } = useToggleRoute('/mini-player');
+  const { preferences } = useUiPreferences();
+  const autoHidePlayerTitleBar = preferences?.autoHidePlayerTitleBar ?? true;
   const {
     data: { isMiniPlayerAlwaysOnTop, hideWindowOnClose }
   } = useSuspenseQuery({
@@ -52,16 +55,20 @@ const TitleBarContainer = (props: Props) => {
 
   return (
     <div
-      className={`mini-player-title-bar z-10 flex h-[15%] max-h-9 w-full justify-end opacity-0 transition-[visibility,opacity] select-none group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 ${
-        !isCurrentSongPlaying ? 'visible opacity-100' : ''
+      className={`mini-player-title-bar z-10 flex h-[15%] max-h-9 w-full justify-end transition-[visibility,opacity] select-none ${
+        autoHidePlayerTitleBar
+          ? `opacity-0 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 ${
+              !isCurrentSongPlaying ? 'visible opacity-100' : ''
+            }`
+          : 'visible opacity-100'
       }`}
     >
       <div
         className={`special-controls-container flex transition-[visibility,opacity] ${
-          isLyricsVisible
+          autoHidePlayerTitleBar && isLyricsVisible
             ? 'invisible opacity-0 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100'
             : ''
-        } ${!isCurrentSongPlaying ? 'visible! opacity-100!' : ''}`}
+        } ${!autoHidePlayerTitleBar || !isCurrentSongPlaying ? 'visible! opacity-100!' : ''}`}
       >
         <Button
           className="go-to-main-player-btn text-font-color-white dark:text-font-color-white mt-1! mr-0! rounded-md! border-0! bg-transparent! p-2! outline-offset-1 focus-visible:outline!"

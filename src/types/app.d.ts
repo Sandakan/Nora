@@ -648,6 +648,8 @@ declare global {
     autoTranslateLyrics: boolean;
     autoConvertLyrics: boolean;
     parsingWorkerCount: number;
+    autoHidePlayerTitleBar: boolean;
+    useTrueFullScreenInFullScreenPlayer: boolean;
   }
 
   interface CurrentSong {

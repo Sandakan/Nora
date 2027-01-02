@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { stateSlots, refSlots, mockUpdateContextMenuData, mockStoreState } = vi.hoisted(() => ({
-  stateSlots: [] as unknown[],
-  refSlots: [] as Array<{ current: unknown }>,
+import { createHookTestHarness } from './testUtils';
+
+const { harnessRef, mockUpdateContextMenuData, mockStoreState } = vi.hoisted(() => ({
+  harnessRef: {
+    current: null as ReturnType<typeof createHookTestHarness> | null
+  },
   mockUpdateContextMenuData: vi.fn(),
   mockStoreState: {
     contextMenuData: {
@@ -14,45 +17,25 @@ const { stateSlots, refSlots, mockUpdateContextMenuData, mockStoreState } = vi.h
     }
   }
 }));
-let stateIdx = 0;
-let refIdx = 0;
-
-function resetHookSlots() {
-  stateSlots.length = 0;
-  refSlots.length = 0;
-  stateIdx = 0;
-  refIdx = 0;
-}
-
-function beginRender() {
-  stateIdx = 0;
-  refIdx = 0;
-}
 
 vi.mock('react', () => ({
   createContext: (val: unknown) => val,
   useCallback: (fn: unknown) => fn,
   useContext: () => ({ updateContextMenuData: mockUpdateContextMenuData }),
   useEffect: vi.fn(),
-  useRef: <T>(initial: T) => {
-    const idx = refIdx++;
-    if (!(idx in refSlots)) {
-      refSlots[idx] = { current: initial };
-    }
-    return refSlots[idx];
-  },
-  useState: <T>(initial: T) => {
-    const idx = stateIdx++;
-    if (!(idx in stateSlots)) {
-      stateSlots[idx] = initial;
-    }
-    const setState = (next: T | ((prev: T) => T)) => {
-      stateSlots[idx] =
-        typeof next === 'function' ? (next as (prev: T) => T)(stateSlots[idx] as T) : next;
-    };
-    return [stateSlots[idx] as T, setState] as const;
-  }
+  useRef: <T>(initial: T) => harnessRef.current!.useRef(initial),
+  useState: <T>(initial: T) => harnessRef.current!.useState(initial)
 }));
+
+harnessRef.current = createHookTestHarness();
+
+function resetHookSlots() {
+  harnessRef.current!.reset();
+}
+
+function beginRender() {
+  harnessRef.current!.beginRender();
+}
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

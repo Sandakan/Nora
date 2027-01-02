@@ -17,7 +17,11 @@ import WindowControlsContainer from './WindowControlsContainer';
 
 const appReleasePhase = getVersionInfoFromString(version)?.releasePhase || 'stable';
 
-const TitleBar = memo(() => {
+type TitleBarProps = {
+  className?: string;
+};
+
+const TitleBar = memo(({ className = '' }: TitleBarProps) => {
   const bodyBackgroundImage = useSelector(store, (state) => state.bodyBackgroundImage);
   const location = useLocation();
 
@@ -30,7 +34,7 @@ const TitleBar = memo(() => {
       className={`text-font-color-black dark:text-font-color-white relative top-0 z-40 grid h-10 w-full items-center justify-between overflow-hidden bg-transparent transition-opacity ${
         bodyBackgroundImage &&
         'bg-background-color-1/50 text-font-color-white! dark:bg-dark-background-color-1/70 backdrop-blur-md'
-      } ${isDarwin ? 'grid-cols-[clamp(10rem,30%,17rem)_1fr_auto] pl-24' : 'grid-cols-[clamp(10rem,30%,18rem)_1fr_auto]'}`}
+      } ${isDarwin ? 'grid-cols-[clamp(10rem,30%,17rem)_1fr_auto] pl-24' : 'grid-cols-[clamp(10rem,30%,18rem)_1fr_auto]'} ${className}`}
     >
       <div
         className={`logo-and-app-name-and-navigation-controls-container flex h-full w-full items-center justify-between`}
