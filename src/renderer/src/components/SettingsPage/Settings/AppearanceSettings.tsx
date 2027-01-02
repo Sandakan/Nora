@@ -1,13 +1,14 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex */
 
+import { useChangeTheme } from '@renderer/hooks/useChangeTheme';
 import { useUiPreferences } from '@renderer/hooks/useSettings';
-import { queryClient } from '@renderer/index';
-import { settingsMutation, settingsQuery } from '@renderer/queries/settings';
+import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
-import { type KeyboardEvent, useCallback } from 'react';
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useCallback } from 'react';
+import { startThemeTransition } from '@renderer/utils/themeTransition';
 import { useTranslation } from 'react-i18next';
 
 import HomeImgDark from '../../../assets/images/webp/home-skeleton-dark.webp';
@@ -19,35 +20,7 @@ import DynamicThemeSettings from './DynamicThemeSettings';
 
 const ThemeSettings = () => {
   const { data: userSettings } = useQuery(settingsQuery.all);
-
-  const { mutate: changeAppTheme } = useMutation({
-    mutationKey: settingsMutation.changeAppTheme.mutationKey,
-    mutationFn: async (theme: AppTheme) => window.api.theme.changeAppTheme(theme),
-    // When mutate is called:
-    onMutate: async (theme) => {
-      await queryClient.cancelQueries({ queryKey: settingsQuery.all.queryKey });
-
-      const prevSettings = queryClient.getQueryData<typeof userSettings>(
-        settingsQuery.all.queryKey
-      );
-
-      const newSettings = {
-        ...prevSettings!,
-        isDarkMode:
-          theme === 'dark' ? true : theme === 'light' ? false : (prevSettings?.isDarkMode ?? false),
-        useSystemTheme: theme === 'system'
-      };
-      queryClient.setQueryData<typeof userSettings>(settingsQuery.all.queryKey, newSettings);
-
-      return { prevSettings, newSettings };
-    },
-    onError: (_, __, onMutateResult) =>
-      queryClient.setQueryData<typeof userSettings>(
-        settingsQuery.all.queryKey,
-        onMutateResult?.prevSettings
-      ),
-    onSettled: () => queryClient.invalidateQueries(settingsQuery.all)
-  });
+  const { changeAppTheme } = useChangeTheme();
 
   const currentSongPaletteData = useSelector(store, (state) => state.currentSongData?.paletteData);
   const { preferences, setPreference } = useUiPreferences();
@@ -93,7 +66,11 @@ const ThemeSettings = () => {
                 value="lightTheme"
                 id="lightThemeRadioBtn"
                 defaultChecked={!userSettings.useSystemTheme && !userSettings.isDarkMode}
-                onClick={() => changeAppTheme('light')}
+                onClick={(e: ReactMouseEvent<HTMLInputElement>) =>
+                  startThemeTransition(e.currentTarget.parentElement, userSettings.isDarkMode, () =>
+                    changeAppTheme('light')
+                  )
+                }
               />
               <Img loading="eager" src={HomeImgLight} className="h-24 w-40 shadow-md" />
               <span className="peer-checked:text-font-color-black! dark:peer-checked:text-font-color-black! mt-4">
@@ -118,7 +95,11 @@ const ThemeSettings = () => {
                 value="darkTheme"
                 id="darkThemeRadioBtn"
                 defaultChecked={!userSettings.useSystemTheme && userSettings.isDarkMode}
-                onClick={() => changeAppTheme('dark')}
+                onClick={(e: ReactMouseEvent<HTMLInputElement>) =>
+                  startThemeTransition(e.currentTarget.parentElement, userSettings.isDarkMode, () =>
+                    changeAppTheme('dark')
+                  )
+                }
               />
               <Img loading="eager" src={HomeImgDark} className="h-24 w-40 shadow-md" />
               <span className="peer-checked:text-font-color-black! dark:peer-checked:text-font-color-black! mt-4">
@@ -142,7 +123,11 @@ const ThemeSettings = () => {
                 value="systemTheme"
                 id="systemThemeRadioBtn"
                 defaultChecked={userSettings.useSystemTheme}
-                onClick={() => changeAppTheme('system')}
+                onClick={(e: ReactMouseEvent<HTMLInputElement>) =>
+                  startThemeTransition(e.currentTarget.parentElement, userSettings.isDarkMode, () =>
+                    changeAppTheme('system')
+                  )
+                }
               />
               <Img loading="eager" src={HomeImgLightDark} className="h-24 w-40 shadow-md" />
               <span className="peer-checked:text-font-color-black! dark:peer-checked:text-font-color-black! mt-4">
@@ -158,9 +143,52 @@ const ThemeSettings = () => {
           <Checkbox
             id="toggleEnableImageBasedDynamicThemes"
             isChecked={enableImageBasedDynamicThemes}
-            checkedStateUpdateFunction={(state) =>
-              setPreference('enableImageBasedDynamicThemes', state)
-            }
+            checkedStateUpdateFunction={(state) => {
+              const inputEl = document.getElementById('toggleEnableImageBasedDynamicThemes');
+              const rawRect = inputEl?.getBoundingClientRect();
+              const originEl =
+                rawRect && (rawRect.width > 0 || rawRect.height > 0)
+                  ? inputEl
+                  : (inputEl?.closest('label') ?? inputEl?.parentElement ?? null);
+              if (
+                !originEl ||
+                !document.startViewTransition ||
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ) {
+                setPreference('enableImageBasedDynamicThemes', state);
+                return;
+              }
+
+              const rect = originEl.getBoundingClientRect();
+              const x = rect.left + rect.width / 2;
+              const y = rect.top + rect.height / 2;
+              const endRadius = Math.hypot(
+                Math.max(x, window.innerWidth - x),
+                Math.max(y, window.innerHeight - y)
+              );
+
+              const transition = document.startViewTransition(() => {
+                setPreference('enableImageBasedDynamicThemes', state);
+              });
+
+              transition.ready
+                .then(() => {
+                  document.documentElement.animate(
+                    {
+                      clipPath: [
+                        `circle(0px at ${x}px ${y}px)`,
+                        `circle(${endRadius}px at ${x}px ${y}px)`
+                      ]
+                    },
+                    {
+                      duration: 500,
+                      easing: 'ease-in-out',
+                      pseudoElement: '::view-transition-new(root)'
+                    }
+                  );
+                })
+                .catch(() => {});
+            }}
             labelContent={t('settingsPage.enableImageBasedDynamicThemes')}
           />
           {enableImageBasedDynamicThemes && currentSongPaletteData && (

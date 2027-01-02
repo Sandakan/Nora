@@ -37,7 +37,7 @@ const WindowControlsContainer = () => {
         } `}
         clickHandler={minimize}
         tooltipLabel={t('titleBar.minimize')}
-        iconName="minimize"
+        iconName="horizontal_rule"
         iconClassName="h-fit text-xl font-light! transition-[background] ease-in-out"
       />
       <Button
