@@ -612,7 +612,7 @@
     "mostSoughtFrequency": "Frequência mais buscada",
     "lovedSong": "Você amou esta música",
     "unlovedSong": "Você não gostou desta música",
-    "byArtists": " <Por>por</Por> <span>{{val, list}}</span>"
+    "byArtists": " <By>por</By> <span>{{val, list}}</span>"
   },
 
   "songTagsEditingPage": {

@@ -96,6 +96,7 @@ import {
   restartRenderer,
   revealSongInFileExplorer,
   sendMessageToRenderer,
+  setWindowButtonVisibility,
   stopScreenSleeping,
   toggleAutoLaunch,
   toggleMiniPlayerAlwaysOnTop,
@@ -169,8 +170,17 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     ipcMain.on('app/minimize', () => mainWindow.minimize());
 
-    ipcMain.on('app/toggleMaximize', () =>
-      mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize()
+    ipcMain.on('app/toggleMaximize', () => {
+      if (mainWindow.isFullScreen()) {
+        mainWindow.setFullScreen(false);
+        return;
+      }
+      if (mainWindow.isMaximized()) mainWindow.unmaximize();
+      else mainWindow.maximize();
+    });
+
+    ipcMain.on('app/setWindowButtonVisibility', (_, visible: boolean) =>
+      setWindowButtonVisibility(visible)
     );
 
     ipcMain.on('app/hide', () => mainWindow.hide());

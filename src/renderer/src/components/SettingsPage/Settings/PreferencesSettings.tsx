@@ -100,6 +100,34 @@ const PreferencesSettings = () => {
             />
           </div>
         </li>
+
+        <li className="checkbox-container">
+          <div className="secondary-container auto-hide-player-title-bar mb-4">
+            <div className="description">{t('settingsPage.autoHidePlayerTitleBarDescription')}</div>
+            <Checkbox
+              id="autoHidePlayerTitleBar"
+              isChecked={preferences?.autoHidePlayerTitleBar}
+              checkedStateUpdateFunction={(state) => setPreference('autoHidePlayerTitleBar', state)}
+              labelContent={t('settingsPage.autoHidePlayerTitleBar')}
+            />
+          </div>
+        </li>
+
+        <li className="checkbox-container">
+          <div className="secondary-container use-true-fullscreen-mode mb-4">
+            <div className="description">
+              {t('settingsPage.useTrueFullScreenInFullScreenPlayerDescription')}
+            </div>
+            <Checkbox
+              id="useTrueFullScreenInFullScreenPlayer"
+              isChecked={preferences?.useTrueFullScreenInFullScreenPlayer}
+              checkedStateUpdateFunction={(state) =>
+                setPreference('useTrueFullScreenInFullScreenPlayer', state)
+              }
+              labelContent={t('settingsPage.useTrueFullScreenInFullScreenPlayer')}
+            />
+          </div>
+        </li>
       </ul>
     </li>
   );

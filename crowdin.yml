@@ -1,3 +1,16 @@
+project_id: '621674'
+api_token_env: CROWDIN_PERSONAL_TOKEN
+preserve_hierarchy: true
+
 files:
-  - source: src/renderer/src/assets/locales/en/en.json
-    translation: src/renderer/src/assets/locales/%two_letters_code%/%two_letters_code%.json
+  - source: /src/renderer/src/assets/locales/en/en.json
+    translation: /src/renderer/src/assets/locales/%locale%/%locale%.json
+    languages_mapping:
+      locale:
+        fr: fr
+        tr: tr
+        vi: vi
+        pl: pl
+        de: de
+        da: da
+        as: as

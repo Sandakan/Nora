@@ -113,6 +113,8 @@ export let mainWindow: BrowserWindow;
 let tray: Tray;
 let trayContextMenu: Electron.Menu;
 let playerType: PlayerTypes = 'normal';
+let wasMaximizedBeforeFullScreen = false;
+let pendingLeaveFullScreenRestore: (() => void) | null = null;
 // let isConnectedToInternet = false;
 let isAudioPlaying = false;
 let isOnBatteryPower = false;
@@ -905,6 +907,8 @@ export async function showSaveDialog(saveDialogOptions = DEFAULT_SAVE_DIALOG_OPT
 }
 
 function manageAppMoveEvent() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen() || playerType === 'full')
+    return;
   const [x, y] = mainWindow.getPosition();
   logger.debug(`User moved the player`, { playerType, coordinates: { x, y } });
 
@@ -913,6 +917,8 @@ function manageAppMoveEvent() {
 }
 
 function manageAppResizeEvent() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen() || playerType === 'full')
+    return;
   const [x, y] = mainWindow.getSize();
   logger.debug(`User resized the player`, { playerType, coordinates: { x, y } });
 
@@ -1106,10 +1112,27 @@ async function watchForSystemThemeChanges() {
   else logger.debug(`System theme changed`, { theme });
 }
 
+export function setWindowButtonVisibility(visible: boolean) {
+  if (
+    process.platform === 'darwin' &&
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
+    typeof mainWindow.setWindowButtonVisibility === 'function'
+  ) {
+    mainWindow.setWindowButtonVisibility(visible);
+  }
+}
+
 export async function changePlayerType(type: PlayerTypes) {
-  if (mainWindow) {
-    logger.debug(`Changed player type.`, { type });
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const previousPlayerType = playerType;
+    logger.debug(`Changed player type.`, { type, previousPlayerType });
     playerType = type;
+
+    if (pendingLeaveFullScreenRestore) {
+      mainWindow.removeListener('leave-full-screen', pendingLeaveFullScreenRestore);
+      pendingLeaveFullScreenRestore = null;
+    }
 
     const {
       mainWindowHeight,
@@ -1120,11 +1143,16 @@ export async function changePlayerType(type: PlayerTypes) {
       mainWindowY,
       miniPlayerX,
       miniPlayerY,
-      isMiniPlayerAlwaysOnTop
+      isMiniPlayerAlwaysOnTop,
+      uiPreferences
     } = await getUserSettings();
 
+    const shouldAutoHideTitleBar = uiPreferences?.autoHidePlayerTitleBar ?? true;
+    const shouldUseTrueFullScreen = uiPreferences?.useTrueFullScreenInFullScreenPlayer ?? true;
+
     if (type === 'mini') {
-      if (mainWindow.fullScreen) mainWindow.setFullScreen(false);
+      if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
+      wasMaximizedBeforeFullScreen = false;
 
       mainWindow.setMaximumSize(MINI_PLAYER_MAX_SIZE_X, MINI_PLAYER_MAX_SIZE_Y);
       mainWindow.setMinimumSize(MINI_PLAYER_MIN_SIZE_X, MINI_PLAYER_MIN_SIZE_Y);
@@ -1143,29 +1171,64 @@ export async function changePlayerType(type: PlayerTypes) {
       }
       manageWindowOnDisplayMetricsChange();
       mainWindow.setAspectRatio(MINI_PLAYER_ASPECT_RATIO);
+      setWindowButtonVisibility(!shouldAutoHideTitleBar);
     } else if (type === 'normal') {
-      mainWindow.setMaximumSize(MAIN_WINDOW_MAX_SIZE_X, MAIN_WINDOW_MAX_SIZE_Y);
-      mainWindow.setMinimumSize(MAIN_WINDOW_MIN_SIZE_X, MAIN_WINDOW_MIN_SIZE_Y);
-      mainWindow.setAlwaysOnTop(false);
-      mainWindow.setFullScreen(false);
+      setWindowButtonVisibility(true);
 
-      if (mainWindowWidth !== null && mainWindowHeight !== null) {
-        mainWindow.setSize(mainWindowWidth, mainWindowHeight, true);
-      } else mainWindow.setSize(MAIN_WINDOW_DEFAULT_SIZE_X, MAIN_WINDOW_DEFAULT_SIZE_Y, true);
+      const restoreNormalWindowBounds = () => {
+        pendingLeaveFullScreenRestore = null;
+        if (!mainWindow || mainWindow.isDestroyed()) return;
 
-      if (mainWindowX !== null && mainWindowY !== null) {
-        mainWindow.setPosition(mainWindowX, mainWindowY, true);
+        mainWindow.setMaximumSize(MAIN_WINDOW_MAX_SIZE_X, MAIN_WINDOW_MAX_SIZE_Y);
+        mainWindow.setMinimumSize(MAIN_WINDOW_MIN_SIZE_X, MAIN_WINDOW_MIN_SIZE_Y);
+        mainWindow.setAlwaysOnTop(false);
+
+        if (mainWindowWidth !== null && mainWindowHeight !== null) {
+          mainWindow.setSize(mainWindowWidth, mainWindowHeight, true);
+        } else mainWindow.setSize(MAIN_WINDOW_DEFAULT_SIZE_X, MAIN_WINDOW_DEFAULT_SIZE_Y, true);
+
+        if (mainWindowX !== null && mainWindowY !== null) {
+          mainWindow.setPosition(mainWindowX, mainWindowY, true);
+        } else {
+          mainWindow.center();
+          const [x, y] = mainWindow.getPosition();
+          void saveUserSettings({ mainWindowX: x, mainWindowY: y });
+        }
+        manageWindowOnDisplayMetricsChange();
+        mainWindow.setAspectRatio(MAIN_WINDOW_ASPECT_RATIO);
+
+        if (wasMaximizedBeforeFullScreen) {
+          wasMaximizedBeforeFullScreen = false;
+          mainWindow.maximize();
+        }
+      };
+
+      if (mainWindow.isFullScreen()) {
+        if (process.platform === 'darwin') {
+          pendingLeaveFullScreenRestore = restoreNormalWindowBounds;
+          mainWindow.once('leave-full-screen', restoreNormalWindowBounds);
+          mainWindow.setFullScreen(false);
+        } else {
+          mainWindow.setFullScreen(false);
+          restoreNormalWindowBounds();
+        }
       } else {
-        mainWindow.center();
-        const [x, y] = mainWindow.getPosition();
-        await saveUserSettings({ mainWindowX: x, mainWindowY: y });
+        restoreNormalWindowBounds();
       }
-      manageWindowOnDisplayMetricsChange();
-      mainWindow.setAspectRatio(MAIN_WINDOW_ASPECT_RATIO);
     } else {
+      if (previousPlayerType === 'normal') {
+        wasMaximizedBeforeFullScreen = mainWindow.isMaximized();
+      }
+
       mainWindow.setMaximumSize(MAIN_WINDOW_MAX_SIZE_X, MAIN_WINDOW_MAX_SIZE_Y);
       mainWindow.setMinimumSize(MAIN_WINDOW_MIN_SIZE_X, MAIN_WINDOW_MIN_SIZE_Y);
-      mainWindow.setFullScreen(true);
+      mainWindow.setAspectRatio(MAIN_WINDOW_ASPECT_RATIO);
+
+      if (shouldUseTrueFullScreen) {
+        mainWindow.setFullScreen(true);
+      } else {
+        setWindowButtonVisibility(!shouldAutoHideTitleBar);
+      }
     }
   }
 }

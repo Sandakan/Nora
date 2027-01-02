@@ -28,3 +28,8 @@
 - **Transaction Compatibility & `$count`**: When a query accepts `trx = db`, share one builder helper and use the prepared path only when `trx === db`. Drizzle `1.0.0-rc.6`'s `db.$count()` does not support `.prepare()`; use `select({ count: count() })` instead.
 - **Module-Load Guard**: `test/src/main/db/prepared.test.ts` imports every file in `src/main/db/queries/` before `initDatabase()` runs. Keep that test passing whenever adding query modules.
 - **Windows Directory Move Fallback**: When archiving or deleting a PGlite data directory after a failed `PGlite.create()`, PGlite may leave `FILE_SHARE_DELETE` handles open inside `base`/`pg_wal`. Always handle `EPERM`/`EBUSY`/`EXDEV` on `fs.rename()` by falling back to `fs.cp` + `fs.rm(..., { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })` (see `archiveCorruptedDatabase()` in `src/main/db/backup.ts`).
+
+## Agent Skills Tracking
+
+- **Custom vs. Third-Party Skills**: Keep only Nora's custom repository skills tracked in git under `.agents/skills/`. Third-party skills recorded in `skills-lock.json` are explicitly listed in `.gitignore` and should not be committed.
+- **Restoring Skills**: Run `npx skills install` to restore all locked third-party skills locally. When adding a new third-party skill, add its `.agents/skills/<name>/` path to `.gitignore` and keep `skills-lock.json` updated.

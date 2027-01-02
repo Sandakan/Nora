@@ -1,20 +1,125 @@
 {
-  "version": 2,
   "skills": {
+    "context-extraction": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "889709c8f7872ebb37a4438da4a1eac5f993dab8753fb3656eaf3bbd4fbde3f7",
+      "skillPath": "skills/context-extraction/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "croql": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "2451a542a5693ec06e0a01590bb0b75062abb025d16e720abff0106143804ccb",
+      "skillPath": "skills/croql/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "crowdin-api-client": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "d4f93d1f7426d8d0fabb7397e90d5f085dbb8aee3f61bc767a587946db38dd0a",
+      "skillPath": "skills/crowdin-api-client/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "crowdin-cli": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "1d59edc94e87fbf63c0653fcf1c18265c2a4d44c2175afb8899f256c928582ab",
+      "skillPath": "skills/crowdin-cli/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
     "drizzle": {
+      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9",
       "source": "./node_modules/drizzle-kit/skills",
-      "sourceType": "local",
-      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9"
+      "sourceType": "local"
+    },
+    "feedback": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "356bd41a44de40e805562b878af3404e4ae6d7a7a6ffd0233d6615a5e0b007cd",
+      "skillPath": "skills/feedback/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "generate-screenshots": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "3a4a004664a678bb8fd493d3098f5c4df6c5e65d01360d0720755b66ca172541",
+      "skillPath": "skills/generate-screenshots/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "github-action": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "dac6b438e443a78de597ac17d58ec4e4eb2ca6a9d85804e4b25922e870a0edf4",
+      "skillPath": "skills/github-action/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "glossary-term-translations": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "74b53ba37d6a7c68f6cda441731040dfcc46e1eb5bf548c0153a8a3cb0a375f0",
+      "skillPath": "skills/glossary-term-translations/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "glossary-terms-extraction": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "b369019366802b72988e4da75700868fc18fb44bc729b562481f64c8871ee801",
+      "skillPath": "skills/glossary-terms-extraction/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "graphql": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "2176697c77b6e5ec3e087ce80f2e6d1fd8cd1a16297bbdb144b9acfcbc684788",
+      "skillPath": "skills/graphql/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "how-to-crowdin": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "cbe0545f4f3069b3fe30b17a7065b714339a23a48db339ff336ae5265e1531c8",
+      "skillPath": "skills/how-to-crowdin/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "i18n-setup": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "4c0e4d33d7ed6fe74e97b3a6742a7948fd3713c78e93af0d94d9af63bb5a7f13",
+      "skillPath": "skills/i18n-setup/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "integration-sync": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "731f7b8e2402d7445c972e83feb9cbdde1808c18cf7e16a3e2906da5562796dd",
+      "skillPath": "skills/integration-sync/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
+    },
+    "lqa-evaluation": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "72d93c67cd701fd8f1e3ac36b27ed139e819ddf1669cc1777786308b4ccf229c",
+      "skillPath": "skills/lqa-evaluation/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
     },
     "migrate-oxfmt": {
+      "computedHash": "fc449b4f93e2735ee0826d99d84c6a3b2d615fa9fece4153db9246a8dd497c09",
       "source": "oxc-project/oxc",
-      "sourceType": "github",
-      "computedHash": "fc449b4f93e2735ee0826d99d84c6a3b2d615fa9fece4153db9246a8dd497c09"
+      "sourceType": "github"
     },
     "migrate-oxlint": {
+      "computedHash": "cda2f068d90f131aa28a1838c42c43bdad1be0c5a522dd0901dd938c0878efcb",
       "source": "oxc-project/oxc",
-      "sourceType": "github",
-      "computedHash": "cda2f068d90f131aa28a1838c42c43bdad1be0c5a522dd0901dd938c0878efcb"
+      "sourceType": "github"
+    },
+    "translate": {
+      "commit": "df9714ac3157fe812cbcaa99db523bb50b536781",
+      "computedHash": "280ed77c9fc7197e7b0d40bd8e8ae1c0c8471ca490f8b79e310e59f35b00242d",
+      "skillPath": "skills/translate/SKILL.md",
+      "source": "crowdin/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

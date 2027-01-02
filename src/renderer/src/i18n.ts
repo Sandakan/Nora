@@ -13,7 +13,9 @@ export const supportedLanguageCodes = [
   'fr',
   'as',
   'pl',
-  'zh'
+  'zh-CN',
+  'de',
+  'da'
 ] as const;
 
 export type SupportedLanguageCode = (typeof supportedLanguageCodes)[number];
@@ -26,12 +28,14 @@ export type LocaleLoaderMap = Partial<Record<string, () => Promise<LocaleResourc
 const lazyLocaleLoaders: Record<LazyLocaleCode, () => Promise<LocaleResourceModule>> = {
   tr: () => import('./assets/locales/tr/tr.json'),
   vi: () => import('./assets/locales/vi/vi.json'),
-  'pt-BR': () => import('./assets/locales/pt-br/pt-br.json'),
+  'pt-BR': () => import('./assets/locales/pt-BR/pt-BR.json'),
   'pt-PT': () => import('./assets/locales/pt-PT/pt-PT.json'),
   fr: () => import('./assets/locales/fr/fr.json'),
   as: () => import('./assets/locales/as/as.json'),
-  zh: () => import('./assets/locales/zh/zh.json'),
-  pl: () => import('./assets/locales/pl/pl.json')
+  'zh-CN': () => import('./assets/locales/zh-CN/zh-CN.json'),
+  pl: () => import('./assets/locales/pl/pl.json'),
+  de: () => import('./assets/locales/de/de.json'),
+  da: () => import('./assets/locales/da/da.json')
 };
 
 export const resources = {
@@ -47,7 +51,9 @@ export const supportedLanguagesDropdownOptions: DropdownOption<SupportedLanguage
   { label: 'Français', value: 'fr' },
   { label: 'Polski', value: 'pl' },
   { label: 'অসমীয়া', value: 'as' },
-  { label: '简体中文', value: 'zh' }
+  { label: '简体中文', value: 'zh-CN' },
+  { label: 'Deutsch', value: 'de' },
+  { label: 'Dansk', value: 'da' }
 ];
 
 export function createLazyLocaleBackend(
@@ -92,6 +98,7 @@ i18n
     load: 'currentOnly',
     lng: 'en',
     fallbackLng: 'en',
+    returnEmptyString: false,
     interpolation: { escapeValue: false } // React is safe from xss attacks
   });
 

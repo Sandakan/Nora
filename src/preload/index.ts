@@ -21,6 +21,8 @@ const windowControls = {
   showApp: (): void => ipcRenderer.send('app/show'),
   changePlayerType: (type: PlayerTypes): Promise<void> =>
     ipcRenderer.invoke('app/changePlayerType', type),
+  setWindowButtonVisibility: (visible: boolean): void =>
+    ipcRenderer.send('app/setWindowButtonVisibility', visible),
   onWindowFocus: (callback: (e: unknown) => void) => {
     ipcRenderer.on('app/focused', callback);
     return () => {
