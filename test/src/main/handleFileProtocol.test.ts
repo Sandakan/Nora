@@ -87,4 +87,39 @@ describe('handleFileProtocol', () => {
     expect(res.status).toBe(206);
     await expect(res.body?.cancel()).resolves.toBeUndefined();
   });
+
+  it('serves files with %, #, ?, and spaces via percent-encoded nora:// URLs', async () => {
+    const specialName = '100% Track #1? mix.mp3';
+    const specialFile = path.join(tempDir, specialName);
+    const content = 'special-audio-data';
+    writeFileSync(specialFile, content);
+
+    const encodedSegments = specialFile
+      .replace(/\\/g, '/')
+      .split('/')
+      .filter(Boolean)
+      .map((segment) => encodeURIComponent(segment).replace(/%3A/gi, ':'))
+      .join('/');
+    const req = new Request(`nora://localfiles/${encodedSegments}`, {
+      headers: { range: `bytes=0-${content.length - 1}` }
+    });
+    const res = await handleFileProtocol(req);
+
+    expect(res.status).toBe(206);
+    expect(await res.text()).toBe(content);
+  });
+
+  it('falls back gracefully instead of returning 500 for unencoded literal % in URL', async () => {
+    const unencodedFile = path.join(tempDir, '100%raw.mp3');
+    writeFileSync(unencodedFile, 'raw-percent');
+
+    const req = new Request(toNoraUrl(unencodedFile), {
+      headers: { range: 'bytes=0-10' }
+    });
+    const res = await handleFileProtocol(req);
+
+    expect(res.status).not.toBe(500);
+    expect(res.status).toBe(206);
+    expect(await res.text()).toBe('raw-percent');
+  });
 });

@@ -21,9 +21,16 @@ vi.mock('../../../../src/main/logger', () => ({
   }
 }));
 
+const { outsideLibrarySongs } = vi.hoisted(() => ({
+  outsideLibrarySongs: [] as AudioPlayerData[]
+}));
+
 vi.mock('../../../../src/main/main', () => ({
   sendMessageToRenderer: vi.fn(),
-  addToSongsOutsideLibraryData: vi.fn()
+  addToSongsOutsideLibraryData: vi.fn((data: AudioPlayerData) => {
+    outsideLibrarySongs.push(data);
+  }),
+  getSongsOutsideLibraryData: vi.fn(() => outsideLibrarySongs)
 }));
 
 vi.mock('../../../../src/main/other/artworks', () => ({
@@ -43,7 +50,9 @@ import { getSongIdFromSongPath } from '@main/db/queries/songs';
 import { File } from 'node-taglib-sharp';
 
 import sendAudioData from '../../../../src/main/core/sendAudioData';
-import sendAudioDataFromPath from '../../../../src/main/core/sendAudioDataFromPath';
+import sendAudioDataFromPath, {
+  findSongOutsideLibraryByPath
+} from '../../../../src/main/core/sendAudioDataFromPath';
 import { addToSongsOutsideLibraryData, sendMessageToRenderer } from '../../../../src/main/main';
 import { createTempArtwork } from '../../../../src/main/other/artworks';
 
@@ -140,5 +149,54 @@ describe('sendAudioDataFromPath', () => {
     await expect(sendAudioDataFromPath('C:/music/unknown.flac')).rejects.toThrow(
       'SONG_DATA_SEND_FAILED'
     );
+  });
+
+  test('falls back cleanly to default cover when metadata.pictures is empty', async () => {
+    outsideLibrarySongs.length = 0;
+    mockedGetSongIdFromSongPath.mockResolvedValue(undefined);
+    mockedCreateFromPath.mockReturnValue({
+      tag: {
+        title: 'No Art Song',
+        performers: ['Solo Artist'],
+        pictures: []
+      },
+      properties: { durationMilliseconds: 180000 }
+    } as never);
+
+    const result = await sendAudioDataFromPath('C:/downloads/no-art.mp3');
+
+    expect(result.artworkPath).toBe('nora://localfiles/song_cover_default.webp');
+    expect(mockedCreateTempArtwork).not.toHaveBeenCalled();
+  });
+
+  test('supports uppercase file extensions like .MP3 and .FLAC', async () => {
+    outsideLibrarySongs.length = 0;
+    mockedGetSongIdFromSongPath.mockResolvedValue(undefined);
+    mockedCreateFromPath.mockReturnValue({
+      tag: { title: 'Loud Track', performers: [], pictures: [] },
+      properties: { durationMilliseconds: 120000 }
+    } as never);
+
+    const mp3 = await sendAudioDataFromPath('C:/downloads/TRACK.MP3');
+    const flac = await sendAudioDataFromPath('C:/downloads/TRACK.FLAC');
+
+    expect(mp3.isKnownSource).toBe(false);
+    expect(flac.isKnownSource).toBe(false);
+  });
+
+  test('encodes %, #, and spaces in returned path and matches findSongOutsideLibraryByPath', async () => {
+    outsideLibrarySongs.length = 0;
+    const rawPath = 'C:/downloads/100% Track #1.mp3';
+    mockedGetSongIdFromSongPath.mockResolvedValue(undefined);
+    mockedCreateFromPath.mockReturnValue({
+      tag: { title: '100% Track #1', performers: [], pictures: [] },
+      properties: { durationMilliseconds: 90000 }
+    } as never);
+
+    const result = await sendAudioDataFromPath(rawPath);
+
+    expect(result.path).toBe('nora://localfiles/C:/downloads/100%25%20Track%20%231.mp3');
+    expect(findSongOutsideLibraryByPath(rawPath)).toBe(result);
+    expect(findSongOutsideLibraryByPath(result.path)).toBe(result);
   });
 });

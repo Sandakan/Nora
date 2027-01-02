@@ -9,7 +9,12 @@ import logger from './logger';
 export const handleFileProtocol = async (req: GlobalRequest) => {
   try {
     const { pathname } = new URL(req.url);
-    const decodedPath = decodeURIComponent(pathname);
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(pathname);
+    } catch {
+      decodedPath = pathname;
+    }
     // Only strip leading slashes on Windows where the drive letter path (e.g. "C:/Users/...")
     // must not start with a slash. On Linux/macOS the path is absolute and REQUIRES the
     // leading slash, otherwise it becomes a cwd-relative path and breaks when the app

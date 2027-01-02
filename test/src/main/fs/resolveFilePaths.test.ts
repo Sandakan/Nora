@@ -268,4 +268,50 @@ describe('resolveFilePaths', () => {
     expect(output).toContain('C:/Music/Song.flac');
     expect(output.startsWith('nora:')).toBe(true);
   });
+
+  test('round-trips special characters (%, literal %20, #, ?, spaces, Unicode) on win32 and posix', () => {
+    const winPath = 'C:/Music/100% Mix/Track #1? [literal %20] 日本語.mp3';
+    const winUrl = addDefaultAppProtocolToFilePath(winPath);
+    expect(winUrl).toBe(
+      'nora://localfiles/C:/Music/100%25%20Mix/Track%20%231%3F%20%5Bliteral%20%2520%5D%20%E6%97%A5%E6%9C%AC%E8%AA%9E.mp3'
+    );
+    expect(removeDefaultAppProtocolFromFilePath(winUrl, 'win32')).toBe(winPath);
+
+    const resolvedWinUrl = resolveSongFilePath(winPath, false, false);
+    expect(removeDefaultAppProtocolFromFilePath(resolvedWinUrl, 'win32')).toBe(winPath);
+
+    const posixPath = '/home/ada/Music/100% Mix/Track #1? [literal %20] 日本語.flac';
+    const posixUrl = addDefaultAppProtocolToFilePath(posixPath);
+    expect(removeDefaultAppProtocolFromFilePath(posixUrl, 'linux')).toBe(posixPath);
+    expect(removeDefaultAppProtocolFromFilePath(posixUrl, 'darwin')).toBe(posixPath);
+  });
+
+  test('removeDefaultAppProtocolFromFilePath is idempotent and does not double-decode or double-slash', () => {
+    const winUrl = 'nora://localfiles/C:/Music/literal%20%2520%20name%3F.mp3?ts=1';
+    const onceWin = removeDefaultAppProtocolFromFilePath(winUrl, 'win32');
+    expect(onceWin).toBe('C:/Music/literal %20 name?.mp3');
+    expect(removeDefaultAppProtocolFromFilePath(onceWin, 'win32')).toBe(onceWin);
+
+    const posixUrl = 'nora://localfiles/home/ada/literal%20%2520%20name%3F.mp3?ts=1';
+    const oncePosix = removeDefaultAppProtocolFromFilePath(posixUrl, 'linux');
+    expect(oncePosix).toBe('/home/ada/literal %20 name?.mp3');
+    expect(removeDefaultAppProtocolFromFilePath(oncePosix, 'linux')).toBe(oncePosix);
+    expect(removeDefaultAppProtocolFromFilePath(oncePosix, 'darwin')).toBe(oncePosix);
+  });
+
+  test('removeDefaultAppProtocolFromFilePath handles malformed unencoded % safely', () => {
+    expect(
+      removeDefaultAppProtocolFromFilePath('nora://localfiles/C:/Music/100% song.mp3', 'win32')
+    ).toBe('C:/Music/100% song.mp3');
+    expect(
+      removeDefaultAppProtocolFromFilePath('nora://localfiles/home/ada/100% song.mp3', 'linux')
+    ).toBe('/home/ada/100% song.mp3');
+  });
+
+  test('addDefaultAppProtocolToFilePath does not double-prefix or double-encode nora URLs', () => {
+    const encoded = 'nora://localfiles/C:/Music/100%25%20Track%20%231.mp3?ts=123';
+    expect(addDefaultAppProtocolToFilePath(encoded)).toBe(
+      'nora://localfiles/C:/Music/100%25%20Track%20%231.mp3'
+    );
+  });
 });

@@ -611,9 +611,19 @@ const utils = {
     return base;
   },
   removeDefaultAppProtocolFromFilePath: (filePath: string) => {
-    const withoutProtocol = filePath.replace(/nora:[/\\]{1,2}localfiles[/\\]{1,2}/g, '');
-    const queryIndex = withoutProtocol.indexOf('?');
-    return queryIndex === -1 ? withoutProtocol : withoutProtocol.slice(0, queryIndex);
+    const protocolPrefixRegex = /^nora:[/\\]{1,2}localfiles[/\\]{1,2}/i;
+    if (protocolPrefixRegex.test(filePath)) {
+      const queryIndex = filePath.indexOf('?');
+      const pathWithoutQuery = queryIndex === -1 ? filePath : filePath.slice(0, queryIndex);
+      const strippedPath = pathWithoutQuery.replace(protocolPrefixRegex, '');
+      try {
+        return decodeURIComponent(strippedPath);
+      } catch {
+        return strippedPath;
+      }
+    }
+    if (filePath.startsWith('?')) return '';
+    return filePath;
   },
   pathToFileURL: (filePath: string) => {
     if (!filePath) return '';

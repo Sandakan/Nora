@@ -2,7 +2,7 @@ import { BrowserWindow } from 'electron';
 
 import audioEngine, { type EngineTickPayload } from '../core/audioEngine';
 import sendAudioData, { recordSongPlayback } from '../core/sendAudioData';
-import sendAudioDataFromPath from '../core/sendAudioDataFromPath';
+import sendAudioDataFromPath, { findSongOutsideLibraryByPath } from '../core/sendAudioDataFromPath';
 import { getUserSettings } from '../db/queries/settings';
 import { getAllSongs } from '../db/queries/songs';
 import { getUserEqualizerPreset } from '../db/queries/userPreferences';
@@ -308,6 +308,15 @@ export class PlaybackService {
   }
 
   async playUnknownSource(filePath: string, autoPlay = true): Promise<AudioPlayerData> {
+    const cachedSong = findSongOutsideLibraryByPath(filePath);
+    if (cachedSong) {
+      if (cachedSong.isKnownSource) {
+        return this.playSong(cachedSong.songId, autoPlay, true);
+      }
+      await this.loadSongData(cachedSong, { autoPlay, chosenByUser: true });
+      return cachedSong;
+    }
+
     const cleanPath = removeDefaultAppProtocolFromFilePath(filePath);
     const songData = await sendAudioDataFromPath(cleanPath);
     if (songData.isKnownSource) {
