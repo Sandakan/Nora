@@ -89,7 +89,9 @@ describe('handleFileProtocol', () => {
   });
 
   it('serves files with %, #, ?, and spaces via percent-encoded nora:// URLs', async () => {
-    const specialName = '100% Track #1? mix.mp3';
+    // `?` is disallowed in filenames on Windows NTFS, so omit it there while keeping full coverage on POSIX.
+    const specialName =
+      process.platform === 'win32' ? '100% Track #1 mix.mp3' : '100% Track #1? mix.mp3';
     const specialFile = path.join(tempDir, specialName);
     const content = 'special-audio-data';
     writeFileSync(specialFile, content);
