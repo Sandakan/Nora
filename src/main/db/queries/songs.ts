@@ -678,6 +678,14 @@ export const getPlayableSongById = async (songId: number, trx: DB | DBTransactio
 export const getSongsInPathList = async (songPaths: string[], trx: DB | DBTransaction = db) => {
   if (songPaths.length === 0) return [];
 
+  if (process.platform === 'win32') {
+    const lowerPaths = songPaths.map((songPath) => songPath.toLowerCase());
+    return trx
+      .select({ id: songs.id, path: songs.path })
+      .from(songs)
+      .where(inArray(sql`lower(${songs.path})`, lowerPaths));
+  }
+
   const data = await trx.query.songs.findMany({
     where: { path: { in: songPaths } },
     columns: { id: true, path: true }

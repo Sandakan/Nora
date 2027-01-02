@@ -111,6 +111,21 @@ describe('normalizePlaylistEntryPath', () => {
       )
     ).toBe(SONG1_PATH);
   });
+
+  test('decodes percent-encoded relative paths (VLC-style) and preserves literal % characters', () => {
+    expect(normalizePlaylistEntryPath('VANDA%20-%20LASERBURN.mp3', PLAYLIST_DIR)).toBe(
+      path.resolve(PLAYLIST_DIR, 'VANDA - LASERBURN.mp3')
+    );
+    expect(normalizePlaylistEntryPath('100% Pure.mp3', PLAYLIST_DIR)).toBe(
+      path.resolve(PLAYLIST_DIR, '100% Pure.mp3')
+    );
+  });
+
+  test('skips remote stream URLs', () => {
+    expect(normalizePlaylistEntryPath('https://example.com/stream.mp3', PLAYLIST_DIR)).toBeNull();
+    expect(normalizePlaylistEntryPath('http://example.com/radio.m3u8', PLAYLIST_DIR)).toBeNull();
+    expect(normalizePlaylistEntryPath('rtsp://example.com/live.ogg', PLAYLIST_DIR)).toBeNull();
+  });
 });
 
 describe('validateAndResolvePlaylistFilePath', () => {
@@ -217,6 +232,51 @@ describe('processPlaylistImport', () => {
       });
     });
 
+    test('imports VLC-style CRLF M3U8 with #EXTVLCOPT and relative percent-encoded filenames', async () => {
+      const track1 = path.resolve(PLAYLIST_DIR, 'VANDA - LASERBURN.mp3');
+      const track2 = path.resolve(PLAYLIST_DIR, 'Viperactive - Set Me Free.mp3');
+      mockedReadFile.mockResolvedValue(
+        [
+          '#EXTM3U',
+          '#EXTINF:216,VANDA - LASERBURN',
+          '#EXTVLCOPT:file-caching=1000',
+          'VANDA%20-%20LASERBURN.mp3',
+          '#EXTINF:211,Viperactive - Viperactive - Set Me Free',
+          '#EXTVLCOPT:file-caching=1000',
+          'Viperactive%20-%20Set%20Me%20Free.mp3'
+        ].join('\r\n')
+      );
+      mockedGetSongsInPathList.mockResolvedValue([
+        { id: SONG1_ID, path: track1 } as never,
+        { id: SONG2_ID, path: track2 } as never
+      ]);
+      mockedGetPlaylistByName.mockResolvedValue(null);
+      mockedAddNewPlaylist.mockResolvedValue({ success: true, message: 'created' });
+
+      await processPlaylistImport(path.join(PLAYLIST_DIR, 'testplaylist.m3u8'));
+
+      expect(mockedGetSongsInPathList).toHaveBeenCalledWith([track1, track2]);
+      expect(mockedAddNewPlaylist).toHaveBeenCalledWith('testplaylist', ['101', '102']);
+      expect(mockedSendMessageToRenderer).toHaveBeenCalledTimes(1);
+      expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
+        messageCode: 'PLAYLIST_IMPORT_SUCCESS',
+        data: { name: 'testplaylist' }
+      });
+    });
+
+    test('supports uppercase audio extensions', async () => {
+      const upperSongPath = path.resolve(PLAYLIST_DIR, 'TRACK.FLAC');
+      mockedReadFile.mockResolvedValue(makeM3u8([M3U_HEADER, 'TRACK.FLAC']));
+      mockedGetSongsInPathList.mockResolvedValue([{ id: SONG3_ID, path: upperSongPath } as never]);
+      mockedGetPlaylistByName.mockResolvedValue(null);
+      mockedAddNewPlaylist.mockResolvedValue({ success: true, message: 'created' });
+
+      await processPlaylistImport(PLAYLIST_FILE);
+
+      expect(mockedGetSongsInPathList).toHaveBeenCalledWith([upperSongPath]);
+      expect(mockedAddNewPlaylist).toHaveBeenCalledWith('test', ['103']);
+    });
+
     test('skips raw text lines that are neither valid paths nor audio files', async () => {
       mockedReadFile.mockResolvedValue(
         makeM3u8([M3U_HEADER, '', '# comment line', '  ', 'not-a-path'])
@@ -224,6 +284,20 @@ describe('processPlaylistImport', () => {
 
       await processPlaylistImport(PLAYLIST_FILE);
 
+      expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
+        messageCode: 'PLAYLIST_IMPORT_FAILED_DUE_TO_INVALID_FILE_DATA'
+      });
+    });
+
+    test('rejects remote-only HLS stream M3U8 playlists as INVALID_FILE_DATA', async () => {
+      mockedReadFile.mockResolvedValue(
+        makeM3u8([M3U_HEADER, '#EXTINF:-1,Live Stream', 'https://example.com/stream.mp3'])
+      );
+
+      await processPlaylistImport(PLAYLIST_FILE);
+
+      expect(mockedGetSongsInPathList).not.toHaveBeenCalled();
+      expect(mockedSendMessageToRenderer).toHaveBeenCalledTimes(1);
       expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
         messageCode: 'PLAYLIST_IMPORT_FAILED_DUE_TO_INVALID_FILE_DATA'
       });
@@ -257,15 +331,60 @@ describe('processPlaylistImport', () => {
       });
     });
 
-    test('unavailable = 0, available = 0 — sends INVALID_FILE_DATA', async () => {
+    test('empty M3U8 with only #EXTM3U creates an empty playlist', async () => {
       mockedReadFile.mockResolvedValue(makeM3u8([M3U_HEADER]));
-      mockedGetSongsInPathList.mockResolvedValue([]);
+      mockedGetPlaylistByName.mockResolvedValue(null);
+      mockedAddNewPlaylist.mockResolvedValue({ success: true, message: 'created' });
 
       await processPlaylistImport(PLAYLIST_FILE);
 
+      expect(mockedGetSongsInPathList).not.toHaveBeenCalled();
+      expect(mockedAddNewPlaylist).toHaveBeenCalledWith('test', []);
       expect(mockedSendMessageToRenderer).toHaveBeenCalledTimes(1);
       expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
-        messageCode: 'PLAYLIST_IMPORT_FAILED_DUE_TO_INVALID_FILE_DATA'
+        messageCode: 'PLAYLIST_IMPORT_SUCCESS',
+        data: { name: 'test' }
+      });
+    });
+
+    test('completely empty M3U8 file creates an empty playlist', async () => {
+      mockedReadFile.mockResolvedValue('   \r\n  ');
+      mockedGetPlaylistByName.mockResolvedValue(null);
+      mockedAddNewPlaylist.mockResolvedValue({ success: true, message: 'created' });
+
+      await processPlaylistImport(PLAYLIST_FILE);
+
+      expect(mockedAddNewPlaylist).toHaveBeenCalledWith('test', []);
+      expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
+        messageCode: 'PLAYLIST_IMPORT_SUCCESS',
+        data: { name: 'test' }
+      });
+    });
+
+    test('empty M3U8 for existing playlist skips linking and reports count 0', async () => {
+      mockedReadFile.mockResolvedValue(makeM3u8([M3U_HEADER]));
+      mockedGetPlaylistByName.mockResolvedValue({ id: 7, name: 'test' } as never);
+
+      await processPlaylistImport(PLAYLIST_FILE);
+
+      expect(mockedLinkSongsWithPlaylist).not.toHaveBeenCalled();
+      expect(mockedDataUpdateEvent).not.toHaveBeenCalled();
+      expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
+        messageCode: 'PLAYLIST_IMPORT_TO_EXISTING_PLAYLIST',
+        data: { count: 0, name: 'test' }
+      });
+    });
+
+    test('empty M3U8 for Favorites skips reaction updates and reports count 0', async () => {
+      mockedReadFile.mockResolvedValue(makeM3u8([M3U_HEADER]));
+
+      await processPlaylistImport(FAVORITES_FILE);
+
+      expect(mockedUpdateSongReactions).not.toHaveBeenCalled();
+      expect(mockedDataUpdateEvent).not.toHaveBeenCalled();
+      expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
+        messageCode: 'PLAYLIST_IMPORT_SUCCESS',
+        data: { name: 'Favorites', count: 0 }
       });
     });
 
@@ -313,14 +432,22 @@ describe('processPlaylistImport', () => {
       });
     });
 
-    test('M3U8 without #EXTM3U header sends INVALID_FILE_DATA', async () => {
+    test('supports headerless .m3u8 playlists', async () => {
+      const resolvedSongPath = path.resolve(PLAYLIST_DIR, 'song1.mp3');
       mockedReadFile.mockResolvedValue('# My playlist\nsong1.mp3');
+      mockedGetSongsInPathList.mockResolvedValue([
+        { id: SONG1_ID, path: resolvedSongPath } as never
+      ]);
+      mockedGetPlaylistByName.mockResolvedValue(null);
+      mockedAddNewPlaylist.mockResolvedValue({ success: true, message: 'created' });
 
       await processPlaylistImport(PLAYLIST_FILE);
 
+      expect(mockedAddNewPlaylist).toHaveBeenCalledWith('test', ['101']);
       expect(mockedSendMessageToRenderer).toHaveBeenCalledTimes(1);
       expect(mockedSendMessageToRenderer).toHaveBeenCalledWith({
-        messageCode: 'PLAYLIST_IMPORT_FAILED_DUE_TO_INVALID_FILE_DATA'
+        messageCode: 'PLAYLIST_IMPORT_SUCCESS',
+        data: { name: 'test' }
       });
     });
   });

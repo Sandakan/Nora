@@ -30,6 +30,19 @@ const hasSupportedMusicExtension = (filePath: string) => {
   return ext.length > 0 && appPreferences.supportedMusicExtensions.includes(ext);
 };
 
+const REMOTE_URL_SCHEME_REGEX = /^[a-z][a-z\d+.-]*:\/\//i;
+
+const safeDecodeURIComponent = (value: string): string => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
+const toPathLookupKey = (filePath: string, platform: NodeJS.Platform = process.platform) =>
+  platform === 'win32' ? filePath.toLowerCase() : filePath;
+
 export const normalizePlaylistEntryPath = (line: string, playlistDir?: string): string | null => {
   const trimmed = line.trim();
   if (!trimmed || trimmed.startsWith('#')) return null;
@@ -49,6 +62,10 @@ export const normalizePlaylistEntryPath = (line: string, playlistDir?: string): 
     } catch {
       return null;
     }
+  } else if (REMOTE_URL_SCHEME_REGEX.test(candidate)) {
+    return null;
+  } else {
+    candidate = safeDecodeURIComponent(candidate);
   }
 
   if (path.isAbsolute(candidate)) {
@@ -89,6 +106,7 @@ type ResolvedSongIds = {
   unavailablePaths: string[];
   deduplicatedCount: number;
   totalExtracted: number;
+  isEmpty: boolean;
 };
 
 const validatePlaylistFile = async (
@@ -111,7 +129,7 @@ const validatePlaylistFile = async (
     return null;
   }
 
-  const { resolvedPath, ext } = pathCheck;
+  const { resolvedPath } = pathCheck;
   const fileName = path.basename(resolvedPath).replace(/\.m3u8?$/i, '');
 
   // Reject non-files and oversized files before reading into memory.
@@ -137,19 +155,7 @@ const validatePlaylistFile = async (
   }
 
   const text = await readFile(resolvedPath, 'utf-8');
-  const textArr = text.replaceAll('\r', '').split('\n');
-
-  // .m3u8 is the extended format and requires the #EXTM3U header. A basic
-  // .m3u file may be a plain list of media paths with no header, so only
-  // reject it after parsing finds no valid media paths (handled downstream).
-  if (ext === '.m3u8' && textArr[0].replace(/^\uFEFF/, '').trim() !== '#EXTM3U') {
-    logger.warn(
-      `Failed to import the playlist because user selected a file with invalid file data.`,
-      { filePath: resolvedPath, firstLine: textArr[0] }
-    );
-    sendMessageToRenderer({ messageCode: 'PLAYLIST_IMPORT_FAILED_DUE_TO_INVALID_FILE_DATA' });
-    return null;
-  }
+  const textArr = text.replace(/^\uFEFF/, '').split(/\r?\n/);
 
   return { fileName, resolvedPath, textArr };
 };
@@ -158,23 +164,48 @@ const resolveSongIds = async (
   textArr: string[],
   playlistDir?: string
 ): Promise<ResolvedSongIds> => {
+  const nonCommentLines = textArr
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'));
+
+  if (nonCommentLines.length === 0) {
+    return {
+      availableIds: [],
+      unavailablePaths: [],
+      deduplicatedCount: 0,
+      totalExtracted: 0,
+      isEmpty: true
+    };
+  }
+
   const songPathsRaw: string[] = [];
-  for (const line of textArr) {
+  for (const line of nonCommentLines) {
     const resolved = normalizePlaylistEntryPath(line, playlistDir);
     if (resolved && hasSupportedMusicExtension(resolved)) {
       songPathsRaw.push(resolved);
     }
   }
 
-  const songPaths = Array.from(new Set(songPathsRaw));
-  const availableSongs = await getSongsInPathList(songPaths);
-  const songsByPath = new Map(availableSongs.map((song) => [path.normalize(song.path), song]));
+  const seenKeys = new Set<string>();
+  const songPaths: string[] = [];
+  for (const songPath of songPathsRaw) {
+    const key = toPathLookupKey(songPath);
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      songPaths.push(songPath);
+    }
+  }
+
+  const availableSongs = songPaths.length > 0 ? await getSongsInPathList(songPaths) : [];
+  const songsByPath = new Map(
+    availableSongs.map((song) => [toPathLookupKey(path.normalize(song.path)), song])
+  );
 
   const availableIds: number[] = [];
   const unavailablePaths: string[] = [];
 
   for (const songPath of songPaths) {
-    const songData = songsByPath.get(songPath);
+    const songData = songsByPath.get(toPathLookupKey(songPath));
     if (songData) availableIds.push(Number(songData.id));
     else unavailablePaths.push(songPath);
   }
@@ -183,7 +214,8 @@ const resolveSongIds = async (
     availableIds,
     unavailablePaths,
     deduplicatedCount: songPathsRaw.length - songPaths.length,
-    totalExtracted: songPaths.length
+    totalExtracted: songPaths.length,
+    isEmpty: false
   };
 };
 
@@ -194,8 +226,10 @@ const importToFavorites = async (
   deduplicatedCount: number
 ) => {
   try {
-    await updateSongReactions(songIdNumbers, 'liked');
-    dataUpdateEvent('songs/likes', songIdNumbers);
+    if (songIdNumbers.length > 0) {
+      await updateSongReactions(songIdNumbers, 'liked');
+      dataUpdateEvent('songs/likes', songIdNumbers);
+    }
 
     logger.info(`Imported ${songIdNumbers.length} songs to Favorites playlist.`, {
       fileName,
@@ -219,8 +253,10 @@ const importToPlaylist = async (songIdNumbers: number[], playlistName: string) =
 
   if (availablePlaylist) {
     try {
-      await linkSongsWithPlaylist(songIdNumbers, availablePlaylist.id);
-      dataUpdateEvent('playlists/newSong', songIdNumbers);
+      if (songIdNumbers.length > 0) {
+        await linkSongsWithPlaylist(songIdNumbers, availablePlaylist.id);
+        dataUpdateEvent('playlists/newSong', songIdNumbers);
+      }
 
       logger.debug(
         `Imported ${songIdNumbers.length} songs to the existing '${availablePlaylist.name}' playlist.`,
@@ -265,7 +301,7 @@ export const processPlaylistImport = async (filePath: string, targetPlaylistId?:
 
     const { fileName, resolvedPath, textArr } = validated;
     const playlistDir = path.dirname(resolvedPath);
-    const { availableIds, unavailablePaths, deduplicatedCount, totalExtracted } =
+    const { availableIds, unavailablePaths, deduplicatedCount, totalExtracted, isEmpty } =
       await resolveSongIds(textArr, playlistDir);
 
     if (unavailablePaths.length > 0) {
@@ -273,6 +309,17 @@ export const processPlaylistImport = async (filePath: string, targetPlaylistId?:
         `Found ${unavailablePaths.length} songs outside the library when importing a playlist.`,
         { unavailablePaths }
       );
+    }
+
+    const isImportingToFavorites =
+      targetPlaylistId === SpecialPlaylists.Favorites ||
+      fileName.toLowerCase().includes('favorites');
+
+    if (isEmpty) {
+      if (isImportingToFavorites) {
+        return importToFavorites([], fileName, 0, 0);
+      }
+      return importToPlaylist([], fileName);
     }
 
     if (availableIds.length === 0) {
@@ -286,10 +333,6 @@ export const processPlaylistImport = async (filePath: string, targetPlaylistId?:
         data: { count: unavailablePaths.length }
       });
     }
-
-    const isImportingToFavorites =
-      targetPlaylistId === SpecialPlaylists.Favorites ||
-      fileName.toLowerCase().includes('favorites');
 
     if (isImportingToFavorites) {
       return importToFavorites(availableIds, fileName, unavailablePaths.length, deduplicatedCount);
