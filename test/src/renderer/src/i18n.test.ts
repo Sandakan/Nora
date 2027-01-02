@@ -27,7 +27,7 @@ describe('i18n lazy locale loading', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps only en bundled synchronously at startup and exposes all 9 supported languages', async () => {
+  it('keeps only en bundled synchronously at startup and exposes all 11 supported languages', async () => {
     const instance = await createIsolatedI18n();
 
     expect(supportedLanguageCodes).toEqual([
@@ -39,10 +39,24 @@ describe('i18n lazy locale loading', () => {
       'fr',
       'as',
       'pl',
-      'zh'
+      'zh-CN',
+      'de',
+      'da'
     ]);
     expect(supportedLanguagesDropdownOptions.map((o) => o.value)).toEqual(
-      expect.arrayContaining(['en', 'tr', 'vi', 'pt-BR', 'pt-PT', 'fr', 'as', 'pl', 'zh'])
+      expect.arrayContaining([
+        'en',
+        'tr',
+        'vi',
+        'pt-BR',
+        'pt-PT',
+        'fr',
+        'as',
+        'pl',
+        'zh-CN',
+        'de',
+        'da'
+      ])
     );
     expect(instance.hasResourceBundle('en', 'translation')).toBe(true);
     for (const code of supportedLanguageCodes.filter((c) => c !== 'en')) {
@@ -50,7 +64,7 @@ describe('i18n lazy locale loading', () => {
     }
   });
 
-  it('lazily loads pl, as, and regional pt-BR without requesting base pt', async () => {
+  it('lazily loads pl, as, zh-CN, de, da, and regional pt-BR without requesting base pt or zh', async () => {
     const instance = await createIsolatedI18n();
 
     await instance.changeLanguage('pl');
@@ -65,6 +79,16 @@ describe('i18n lazy locale loading', () => {
     expect(instance.hasResourceBundle('pt-BR', 'translation')).toBe(true);
     expect(instance.hasResourceBundle('pt', 'translation')).toBe(false);
     expect(instance.t('common.song_one')).toBe('música');
+
+    await instance.changeLanguage('zh-CN');
+    expect(instance.hasResourceBundle('zh-CN', 'translation')).toBe(true);
+    expect(instance.hasResourceBundle('zh', 'translation')).toBe(false);
+
+    await instance.changeLanguage('de');
+    expect(instance.hasResourceBundle('de', 'translation')).toBe(true);
+
+    await instance.changeLanguage('da');
+    expect(instance.hasResourceBundle('da', 'translation')).toBe(true);
   });
 
   it('falls back to bundled en for keys missing in a lazily loaded locale', async () => {

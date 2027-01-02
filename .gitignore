@@ -21,4 +21,24 @@ test/assets/sample.*
 # Manual benchmark reports
 test/benchmarks/reports/
 
+# Third-party agent skills (restored via npx skills install)
+.agents/skills/context-extraction/
+.agents/skills/croql/
+.agents/skills/crowdin-api-client/
+.agents/skills/crowdin-cli/
+.agents/skills/drizzle/
+.agents/skills/feedback/
+.agents/skills/generate-screenshots/
+.agents/skills/github-action/
+.agents/skills/glossary-term-translations/
+.agents/skills/glossary-terms-extraction/
+.agents/skills/graphql/
+.agents/skills/how-to-crowdin/
+.agents/skills/i18n-setup/
+.agents/skills/integration-sync/
+.agents/skills/lqa-evaluation/
+.agents/skills/migrate-oxfmt/
+.agents/skills/migrate-oxlint/
+.agents/skills/translate/
+
 

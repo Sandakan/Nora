@@ -1,0 +1,42 @@
+name: Crowdin
+
+on:
+  push:
+    branches:
+      - master
+      - 'release/*'
+    paths:
+      - 'src/renderer/src/assets/locales/en/en.json'
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: crowdin
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Synchronize with Crowdin
+        uses: crowdin/github-action@v3
+        with:
+          upload_sources: true
+          upload_translations: false
+          download_translations: true
+
+          localization_branch_name: l10n_crowdin
+          create_pull_request: true
+          pull_request_title: 'chore(i18n): sync Crowdin translations'
+          pull_request_base_branch_name: ${{ github.event_name == 'push' && github.ref_name || 'master' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
+          CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}

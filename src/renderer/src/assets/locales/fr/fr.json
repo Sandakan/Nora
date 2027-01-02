@@ -757,7 +757,7 @@
     "effectTitle": "Effet de la liste noire",
     "effect1": "Apparaîtra grisée avec un symbole '<span/>'.",
     "effect2": "Ne sera pas ajoutée automatiquement à la file, sauf si vous l'ajoutez explicitement via <span>'$t(common.shuffleAndPlay)'</span> ou <span>'$t(common.playAll)'</span>.",
-    "effect3": "Peut toujours être lue via double-clic, '$t(common.play)' ou '$t(common.playNext)'.",
+    "effect3": "Peut toujours être lue via double-clic, <span>'$t(common.play)'</span> ou <span>'$t(common.playNext)'.</span>",
     "songsBlacklisted": "$t(common.songWithCount, {\"count\":{{count}}}) mise(s) en liste noire"
   },
 
@@ -1021,8 +1021,8 @@
     "RESET_CONVERTED_LYRICS_FAILED": "Échec de la réinitialisation.",
     "MUSIC_FOLDER_DELETED": "Le dossier `{{name}}` a été supprimé du système. $t(common.songWithCount, {\"count\":{{count}}}) liée(s) sera(ont) retirée(s).",
     "EMPTY_MUSIC_FOLDER_DELETED": "Le dossier `{{name}}` a été supprimé. Aucune chanson concernée.",
-    "WHITELISTING_FOLDER_FAILED_DUE_TO_BLACKLISTED_PARENT_FOLDER": "Impossible de mettre en liste blanche `{{folderName}}` car son dossier parent est en liste noire.",
-    "WHITELISTING_SONG_FAILED_DUE_TO_BLACKLISTED_DIRECTORY": "Impossible de mettre en liste blanche `{{songName}}` car son dossier est en liste noire.",
+    "WHITELISTING_FOLDER_FAILED_DUE_TO_BLACKLISTED_PARENT_FOLDER": "Impossible de mettre en liste blanche `{{folderName}}` car son dossier parent '{{parentFolderName}}' est également en liste noire. Mettez d'abord le dossier parent en liste blanche.",
+    "WHITELISTING_SONG_FAILED_DUE_TO_BLACKLISTED_DIRECTORY": "Impossible de mettre en liste blanche `{{songName}}` car son dossier '{{directoryName}}' est également en liste noire. Mettez d'abord le dossier en liste blanche.",
     "SONG_WHITELISTED": "$t(common.songWithCount, {\"count\":{{count}}}) restaurée(s) de la liste noire.",
     "ARTWORK_SAVED": "Illustration sauvegardée.",
     "DESTINATION_NOT_SELECTED": "Aucune destination sélectionnée.",
