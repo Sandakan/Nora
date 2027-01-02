@@ -12,10 +12,8 @@ const checkForStartUpSongs = async () => {
   songsOnStartUp = [];
   for (let i = 0; i < process.argv.length; i += 1) {
     const argPath = process.argv[i];
-    if (
-      typeof argPath === 'string' &&
-      appPreferences.supportedMusicExtensions.some((ext) => path.extname(argPath).includes(ext))
-    ) {
+    const ext = typeof argPath === 'string' ? path.extname(argPath).slice(1).toLowerCase() : '';
+    if (ext && appPreferences.supportedMusicExtensions.includes(ext)) {
       try {
         const stats = statSync(argPath);
         if (stats.isFile()) {

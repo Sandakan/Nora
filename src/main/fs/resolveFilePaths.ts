@@ -45,16 +45,52 @@ const DEFAULT_ARTWORK_ASSETS = [
   historyPlaylistCoverImage
 ];
 
+const PROTOCOL_PREFIX_REGEX = /^nora:[/\\]{1,2}localfiles[/\\]{1,2}/i;
+
+const encodeFilePathForProtocol = (filePath: string): string => {
+  const normalizedPath = filePath.replaceAll('\\', '/').replace(/^\/+/, '');
+  return normalizedPath
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment).replace(/%3A/gi, ':'))
+    .join('/');
+};
+
+const safeDecodeURIComponent = (value: string): string => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
 export const removeDefaultAppProtocolFromFilePath = (
   filePath: string,
   currentPlatform: NodeJS.Platform = platform
 ) => {
-  const queryIndex = filePath.indexOf('?');
-  const pathWithoutQuery = queryIndex !== -1 ? filePath.slice(0, queryIndex) : filePath;
-  const strippedPath = pathWithoutQuery.replace(/^nora:[/\\]{1,2}localfiles[/\\]{1,2}/, '');
+  if (PROTOCOL_PREFIX_REGEX.test(filePath)) {
+    const queryIndex = filePath.indexOf('?');
+    const pathWithoutQuery = queryIndex !== -1 ? filePath.slice(0, queryIndex) : filePath;
+    const strippedPath = pathWithoutQuery.replace(PROTOCOL_PREFIX_REGEX, '');
+    const decodedPath = safeDecodeURIComponent(strippedPath);
 
-  if (currentPlatform === 'linux' || currentPlatform === 'darwin') return `/${strippedPath}`;
-  return strippedPath;
+    if (currentPlatform === 'linux' || currentPlatform === 'darwin') {
+      return decodedPath ? (decodedPath.startsWith('/') ? decodedPath : `/${decodedPath}`) : '';
+    }
+    return decodedPath;
+  }
+
+  if (filePath.startsWith('?')) return '';
+
+  if (currentPlatform === 'linux' || currentPlatform === 'darwin') {
+    return filePath ? (filePath.startsWith('/') ? filePath : `/${filePath}`) : '';
+  }
+  return filePath;
+};
+
+const resolveProtocolPath = (useProtocol: boolean, ...segments: string[]): string => {
+  const joined = joinPath(...segments);
+  return useProtocol ? addDefaultAppProtocolToFilePath(joined) : joined;
 };
 
 const normalizeAssetComparisonPath = (targetPath: string): string => {
@@ -73,11 +109,10 @@ export const isDefaultArtworkPath = (targetPath: string): boolean => {
 export const resolveSongFilePath = (songPath: string, resetCache = true, sendRealPath = false) => {
   if (resetCache) resetArtworkCache('songs');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
-  const timestampStr = sendRealPath ? '' : `?ts=${timestamps.songs}`;
+  if (sendRealPath) return songPath;
 
-  const resolvedFilePath = joinPath(FILE_URL, songPath) + timestampStr;
-  return resolvedFilePath;
+  const timestampStr = `?ts=${timestamps.songs}`;
+  return addDefaultAppProtocolToFilePath(songPath) + timestampStr;
 };
 
 export const getSongArtworkPath = (
@@ -88,18 +123,21 @@ export const getSongArtworkPath = (
 ): ArtworkPaths => {
   if (resetCache) resetArtworkCache('songArtworks');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
+  const useProtocol = !sendRealPath;
   const timestampStr = sendRealPath ? '' : `?ts=${timestamps.songArtworks}`;
 
   if (isArtworkAvailable) {
     return {
       isDefaultArtwork: !isArtworkAvailable,
-      artworkPath: joinPath(FILE_URL, DEFAULT_ARTWORK_SAVE_LOCATION, `${id}.webp`) + timestampStr,
+      artworkPath:
+        resolveProtocolPath(useProtocol, DEFAULT_ARTWORK_SAVE_LOCATION, `${id}.webp`) +
+        timestampStr,
       optimizedArtworkPath:
-        joinPath(FILE_URL, DEFAULT_ARTWORK_SAVE_LOCATION, `${id}-optimized.webp`) + timestampStr
+        resolveProtocolPath(useProtocol, DEFAULT_ARTWORK_SAVE_LOCATION, `${id}-optimized.webp`) +
+        timestampStr
     };
   }
-  const defaultPath = joinPath(FILE_URL, songCoverImage) + timestampStr;
+  const defaultPath = resolveProtocolPath(useProtocol, songCoverImage) + timestampStr;
   return {
     isDefaultArtwork: !isArtworkAvailable,
     artworkPath: defaultPath,
@@ -114,7 +152,7 @@ export const parseSongArtworks = (
 ): ArtworkPaths => {
   if (resetCache) resetArtworkCache('songArtworks');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
+  const useProtocol = !sendRealPath;
   const timestampStr = sendRealPath ? '' : `?ts=${timestamps.songArtworks}`;
   const isArtworkAvailable = artworks.length > 0;
 
@@ -126,13 +164,13 @@ export const parseSongArtworks = (
       return {
         isDefaultArtwork:
           isDefaultArtworkPath(highResImage.path) || isDefaultArtworkPath(lowResImage.path),
-        artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
-        optimizedArtworkPath: joinPath(FILE_URL, lowResImage.path) + timestampStr
+        artworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr,
+        optimizedArtworkPath: resolveProtocolPath(useProtocol, lowResImage.path) + timestampStr
       };
     }
   }
 
-  const defaultPath = joinPath(FILE_URL, songCoverImage) + timestampStr;
+  const defaultPath = resolveProtocolPath(useProtocol, songCoverImage) + timestampStr;
   return {
     isDefaultArtwork: true,
     artworkPath: defaultPath,
@@ -149,16 +187,16 @@ export const getArtistArtworkPath = (artworkName?: string, resetCache = false): 
     return {
       isDefaultArtwork: !artworkName,
       artworkPath:
-        joinPath(DEFAULT_FILE_URL, DEFAULT_ARTWORK_SAVE_LOCATION, `${artworkName}`) + timestampStr,
+        resolveProtocolPath(true, DEFAULT_ARTWORK_SAVE_LOCATION, `${artworkName}`) + timestampStr,
       optimizedArtworkPath:
-        joinPath(
-          DEFAULT_FILE_URL,
+        resolveProtocolPath(
+          true,
           DEFAULT_ARTWORK_SAVE_LOCATION,
           `${artworkName.replace(/\.webp^/, '-optimized.webp')}`
         ) + timestampStr
     };
   }
-  const defaultPath = joinPath(DEFAULT_FILE_URL, artistCoverImage);
+  const defaultPath = resolveProtocolPath(true, artistCoverImage);
   return {
     isDefaultArtwork: !artworkName,
     artworkPath: defaultPath,
@@ -173,7 +211,7 @@ export const parseArtistArtworks = (
 ): ArtworkPaths => {
   if (resetCache) resetArtworkCache('artistArtworks');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
+  const useProtocol = !sendRealPath;
   const timestampStr = sendRealPath ? '' : `?ts=${timestamps.artistArtworks}`;
   const isArtworkAvailable = artworks.length > 0;
 
@@ -183,13 +221,13 @@ export const parseArtistArtworks = (
     if (highResImage) {
       return {
         isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
-        artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
-        optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
+        artworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr,
+        optimizedArtworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr
       };
     }
   }
 
-  const defaultPath = joinPath(FILE_URL, artistCoverImage) + timestampStr;
+  const defaultPath = resolveProtocolPath(useProtocol, artistCoverImage) + timestampStr;
   return {
     isDefaultArtwork: true,
     artworkPath: defaultPath,
@@ -235,16 +273,16 @@ export const getAlbumArtworkPath = (artworkName?: string, resetCache = false): A
     return {
       isDefaultArtwork: !artworkName,
       artworkPath:
-        joinPath(DEFAULT_FILE_URL, DEFAULT_ARTWORK_SAVE_LOCATION, `${artworkName}`) + timestampStr,
+        resolveProtocolPath(true, DEFAULT_ARTWORK_SAVE_LOCATION, `${artworkName}`) + timestampStr,
       optimizedArtworkPath:
-        joinPath(
-          DEFAULT_FILE_URL,
+        resolveProtocolPath(
+          true,
           DEFAULT_ARTWORK_SAVE_LOCATION,
           `${artworkName.replace(/\.webp^/, '-optimized.webp')}`
         ) + timestampStr
     };
   }
-  const defaultPath = joinPath(DEFAULT_FILE_URL, albumCoverImage);
+  const defaultPath = resolveProtocolPath(true, albumCoverImage);
   return {
     isDefaultArtwork: !artworkName,
     artworkPath: defaultPath,
@@ -259,7 +297,7 @@ export const parseAlbumArtworks = (
 ): ArtworkPaths => {
   if (resetCache) resetArtworkCache('albumArtworks');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
+  const useProtocol = !sendRealPath;
   const timestampStr = sendRealPath ? '' : `?ts=${timestamps.albumArtworks}`;
   const isArtworkAvailable = artworks.length > 0;
 
@@ -269,13 +307,13 @@ export const parseAlbumArtworks = (
     if (highResImage) {
       return {
         isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
-        artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
-        optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
+        artworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr,
+        optimizedArtworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr
       };
     }
   }
 
-  const defaultPath = joinPath(FILE_URL, albumCoverImage) + timestampStr;
+  const defaultPath = resolveProtocolPath(useProtocol, albumCoverImage) + timestampStr;
   return {
     isDefaultArtwork: true,
     artworkPath: defaultPath,
@@ -292,16 +330,16 @@ export const getGenreArtworkPath = (artworkName?: string, resetCache = false): A
     return {
       isDefaultArtwork: !artworkName,
       artworkPath:
-        joinPath(DEFAULT_FILE_URL, DEFAULT_ARTWORK_SAVE_LOCATION, `${artworkName}`) + timestampStr,
+        resolveProtocolPath(true, DEFAULT_ARTWORK_SAVE_LOCATION, `${artworkName}`) + timestampStr,
       optimizedArtworkPath:
-        joinPath(
-          DEFAULT_FILE_URL,
+        resolveProtocolPath(
+          true,
           DEFAULT_ARTWORK_SAVE_LOCATION,
           `${artworkName.replace(/\.webp^/, '-optimized.webp')}`
         ) + timestampStr
     };
   }
-  const defaultPath = joinPath(DEFAULT_FILE_URL, songCoverImage);
+  const defaultPath = resolveProtocolPath(true, songCoverImage);
   return {
     isDefaultArtwork: !artworkName,
     artworkPath: defaultPath,
@@ -316,7 +354,7 @@ export const parseGenreArtworks = (
 ): ArtworkPaths => {
   if (resetCache) resetArtworkCache('genreArtworks');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
+  const useProtocol = !sendRealPath;
   const timestampStr = sendRealPath ? '' : `?ts=${timestamps.genreArtworks}`;
   const isArtworkAvailable = artworks.length > 0;
 
@@ -326,13 +364,13 @@ export const parseGenreArtworks = (
     if (highResImage) {
       return {
         isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
-        artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
-        optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
+        artworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr,
+        optimizedArtworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr
       };
     }
   }
 
-  const defaultPath = joinPath(FILE_URL, songCoverImage) + timestampStr;
+  const defaultPath = resolveProtocolPath(useProtocol, songCoverImage) + timestampStr;
   return {
     isDefaultArtwork: true,
     artworkPath: defaultPath,
@@ -351,13 +389,13 @@ export const getPlaylistArtworkPath = (
 
   const artworkPath =
     playlistId === 'History'
-      ? joinPath(DEFAULT_FILE_URL, historyPlaylistCoverImage) + timestampStr
+      ? resolveProtocolPath(true, historyPlaylistCoverImage) + timestampStr
       : playlistId === 'Favorites'
-        ? joinPath(DEFAULT_FILE_URL, favoritesPlaylistCoverImage) + timestampStr
+        ? resolveProtocolPath(true, favoritesPlaylistCoverImage) + timestampStr
         : isArtworkAvailable
-          ? joinPath(DEFAULT_FILE_URL, DEFAULT_ARTWORK_SAVE_LOCATION, `${playlistId}.webp`) +
+          ? resolveProtocolPath(true, DEFAULT_ARTWORK_SAVE_LOCATION, `${playlistId}.webp`) +
             timestampStr
-          : joinPath(DEFAULT_FILE_URL, playlistCoverImage) + timestampStr;
+          : resolveProtocolPath(true, playlistCoverImage) + timestampStr;
   return {
     isDefaultArtwork: !isArtworkAvailable,
     artworkPath,
@@ -372,7 +410,7 @@ export const parsePlaylistArtworks = (
 ): ArtworkPaths => {
   if (resetCache) resetArtworkCache('playlistArtworks');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
+  const useProtocol = !sendRealPath;
   const timestampStr = sendRealPath ? '' : `?ts=${timestamps.playlistArtworks}`;
   const isArtworkAvailable = artworks.length > 0;
 
@@ -382,13 +420,13 @@ export const parsePlaylistArtworks = (
     if (highResImage) {
       return {
         isDefaultArtwork: isDefaultArtworkPath(highResImage.path),
-        artworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr,
-        optimizedArtworkPath: joinPath(FILE_URL, highResImage.path) + timestampStr
+        artworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr,
+        optimizedArtworkPath: resolveProtocolPath(useProtocol, highResImage.path) + timestampStr
       };
     }
   }
 
-  const defaultPath = joinPath(FILE_URL, playlistCoverImage) + timestampStr;
+  const defaultPath = resolveProtocolPath(useProtocol, playlistCoverImage) + timestampStr;
   return {
     isDefaultArtwork: true,
     artworkPath: defaultPath,
@@ -397,5 +435,8 @@ export const parsePlaylistArtworks = (
 };
 
 export const addDefaultAppProtocolToFilePath = (filePath: string) => {
-  return joinPath('nora://localfiles/', filePath);
+  const rawPath = PROTOCOL_PREFIX_REGEX.test(filePath)
+    ? removeDefaultAppProtocolFromFilePath(filePath)
+    : filePath;
+  return `${DEFAULT_FILE_URL}${encodeFilePathForProtocol(rawPath)}`;
 };

@@ -12,8 +12,17 @@ vi.mock('../../../../src/main/db/db', () => ({
 }));
 
 vi.mock('../../../../src/main/fs/resolveFilePaths', () => ({
-  removeDefaultAppProtocolFromFilePath: (p: string) =>
-    p.replace(/^nora:[/\\]+localfiles[/\\]+/i, '').split('?')[0]
+  removeDefaultAppProtocolFromFilePath: (p: string) => {
+    const protocolPrefix = /^nora:[/\\]+localfiles[/\\]+/i;
+    if (!protocolPrefix.test(p)) return p;
+    const withoutQuery = p.split('?')[0];
+    const stripped = withoutQuery.replace(protocolPrefix, '');
+    try {
+      return decodeURIComponent(stripped);
+    } catch {
+      return stripped;
+    }
+  }
 }));
 
 vi.mock('../../../../src/main/core/audioEngine', () => ({
@@ -74,7 +83,8 @@ vi.mock('../../../../src/main/core/sendAudioDataFromPath', () => ({
     reaction: 'neutral',
     isKnownSource: false,
     isBlacklisted: false
-  }))
+  })),
+  findSongOutsideLibraryByPath: vi.fn(() => undefined)
 }));
 
 vi.mock('../../../../src/main/db/queries/playback', () => ({
@@ -411,5 +421,53 @@ describe('PlaybackService', () => {
     expect(skippedAtEnd).toBe(false);
     expect(service.getStateSnapshot().currentSong?.songId).toBe(30);
     expect(service.getStateSnapshot().isPlaying).toBe(true);
+  });
+
+  it('decodes percent-encoded nora:// URLs in playUnknownSource before loading', async () => {
+    const sendAudioDataFromPathMod =
+      await import('../../../../src/main/core/sendAudioDataFromPath');
+    const audioEngineMod = await import('../../../../src/main/core/audioEngine');
+    vi.mocked(sendAudioDataFromPathMod.findSongOutsideLibraryByPath).mockReturnValueOnce(undefined);
+    vi.mocked(sendAudioDataFromPathMod.default).mockClear();
+    vi.mocked(audioEngineMod.default.load).mockClear();
+
+    const encodedUrl = 'nora://localfiles/C:/Downloads/100%25%20My%20Track.mp3';
+    await service.playUnknownSource(encodedUrl, true);
+
+    expect(sendAudioDataFromPathMod.default).toHaveBeenCalledWith('C:/Downloads/100% My Track.mp3');
+    expect(audioEngineMod.default.load).toHaveBeenCalledWith(
+      'C:/Downloads/100% My Track.mp3',
+      expect.objectContaining({ autoPlay: true })
+    );
+  });
+
+  it('reuses cached outside-library entry in playUnknownSource without re-parsing', async () => {
+    const sendAudioDataFromPathMod =
+      await import('../../../../src/main/core/sendAudioDataFromPath');
+    const audioEngineMod = await import('../../../../src/main/core/audioEngine');
+    const cachedSong = {
+      songId: 4242,
+      title: 'Cached External Song',
+      duration: 150,
+      path: 'nora://localfiles/C:/Downloads/100%25%20Cached.mp3',
+      reaction: 'neutral',
+      isKnownSource: false,
+      isBlacklisted: false
+    } as AudioPlayerData;
+
+    vi.mocked(sendAudioDataFromPathMod.findSongOutsideLibraryByPath).mockReturnValueOnce(
+      cachedSong
+    );
+    vi.mocked(sendAudioDataFromPathMod.default).mockClear();
+    vi.mocked(audioEngineMod.default.load).mockClear();
+
+    const result = await service.playUnknownSource(cachedSong.path, true);
+
+    expect(result).toBe(cachedSong);
+    expect(sendAudioDataFromPathMod.default).not.toHaveBeenCalled();
+    expect(audioEngineMod.default.load).toHaveBeenCalledWith(
+      'C:/Downloads/100% Cached.mp3',
+      expect.objectContaining({ autoPlay: true })
+    );
   });
 });
