@@ -14,6 +14,7 @@ export const supportedLanguageCodes = [
   'as',
   'pl',
   'zh-CN',
+  'zh-TW',
   'de',
   'da'
 ] as const;
@@ -33,6 +34,7 @@ const lazyLocaleLoaders: Record<LazyLocaleCode, () => Promise<LocaleResourceModu
   fr: () => import('./assets/locales/fr/fr.json'),
   as: () => import('./assets/locales/as/as.json'),
   'zh-CN': () => import('./assets/locales/zh-CN/zh-CN.json'),
+  'zh-TW': () => import('./assets/locales/zh-TW/zh-TW.json'),
   pl: () => import('./assets/locales/pl/pl.json'),
   de: () => import('./assets/locales/de/de.json'),
   da: () => import('./assets/locales/da/da.json')
@@ -52,6 +54,7 @@ export const supportedLanguagesDropdownOptions: DropdownOption<SupportedLanguage
   { label: 'Polski', value: 'pl' },
   { label: 'অসমীয়া', value: 'as' },
   { label: '简体中文', value: 'zh-CN' },
+  { label: '繁體中文', value: 'zh-TW' },
   { label: 'Deutsch', value: 'de' },
   { label: 'Dansk', value: 'da' }
 ];

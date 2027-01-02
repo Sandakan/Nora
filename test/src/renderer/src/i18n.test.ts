@@ -27,7 +27,7 @@ describe('i18n lazy locale loading', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps only en bundled synchronously at startup and exposes all 11 supported languages', async () => {
+  it('keeps only en bundled synchronously at startup and exposes all 12 supported languages', async () => {
     const instance = await createIsolatedI18n();
 
     expect(supportedLanguageCodes).toEqual([
@@ -40,6 +40,7 @@ describe('i18n lazy locale loading', () => {
       'as',
       'pl',
       'zh-CN',
+      'zh-TW',
       'de',
       'da'
     ]);
@@ -54,6 +55,7 @@ describe('i18n lazy locale loading', () => {
         'as',
         'pl',
         'zh-CN',
+        'zh-TW',
         'de',
         'da'
       ])
@@ -64,7 +66,7 @@ describe('i18n lazy locale loading', () => {
     }
   });
 
-  it('lazily loads pl, as, zh-CN, de, da, and regional pt-BR without requesting base pt or zh', async () => {
+  it('lazily loads pl, as, zh-CN, zh-TW, de, da, and regional pt-BR without requesting base pt or zh', async () => {
     const instance = await createIsolatedI18n();
 
     await instance.changeLanguage('pl');
@@ -83,6 +85,9 @@ describe('i18n lazy locale loading', () => {
     await instance.changeLanguage('zh-CN');
     expect(instance.hasResourceBundle('zh-CN', 'translation')).toBe(true);
     expect(instance.hasResourceBundle('zh', 'translation')).toBe(false);
+
+    await instance.changeLanguage('zh-TW');
+    expect(instance.hasResourceBundle('zh-TW', 'translation')).toBe(true);
 
     await instance.changeLanguage('de');
     expect(instance.hasResourceBundle('de', 'translation')).toBe(true);
